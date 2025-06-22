@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --watch start.ts",
-    "start": "bun run start.ts",
+    "start": "bun run dev",
     "build": "bun build ./start.ts --outdir ./dist --target node",
     "test": "bun test",
     "test:coverage": "bun scripts/run-tests-with-coverage.ts",

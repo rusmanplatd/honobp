@@ -16,8 +16,6 @@ import metricsMiddleware from './middlewares/metrics';
 import { tenantMiddleware } from './middlewares/tenant';
 import { rateLimitMiddleware } from './middlewares/rateLimit';
 import { db, runMigrations } from './db';
-import { swaggerUI } from './utils/swagger-ui';
-import { swaggerDoc } from './utils/swagger';
 
 // Create Hono app
 const app = new Hono();
@@ -57,9 +55,9 @@ app.route('/', routes);
 
 // Serve Swagger UI
 app.get('/docs', (c) => c.redirect('/docs/index.html'));
-app.get('/docs/openapi.json', (c) => {
-  return c.json(swaggerDoc);
-});
+
+// Serve static files for docs
+app.get('/docs/*', serveStatic({ root: './public' }));
 
 // Error handling
 app.onError(errorHandler);
