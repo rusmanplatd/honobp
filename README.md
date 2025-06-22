@@ -109,6 +109,36 @@ WebSocket-based real-time notification system:
 - Token refresh mechanism
 - Secure authentication
 
+## Multi-tenant User Support
+
+Users can now belong to multiple tenants simultaneously:
+
+- Each user can be associated with multiple tenants
+- One tenant is designated as the "primary" tenant for each user
+- When authenticating, users can specify which tenant they want to access
+- Permissions and roles are tenant-specific
+- API endpoints are available to add/remove users to/from tenants and set primary tenant
+
+### Migration
+
+To migrate from the single-tenant to the multi-tenant model, run:
+
+```
+bun scripts/migrate-to-multi-tenant.ts
+```
+
+This script will:
+1. Create the necessary tables if they don't exist
+2. Migrate existing user-tenant relationships
+3. Set primary tenants for existing users
+4. Optionally remove the old tenant_id column from the users table
+
+### API Endpoints
+
+- `POST /api/tenants/:tenantId/users` - Add a user to a tenant
+- `DELETE /api/tenants/:tenantId/users/:userId` - Remove a user from a tenant
+- `PUT /api/tenants/:tenantId/users/:userId/primary` - Set a tenant as the user's primary tenant
+
 ## Getting Started
 
 ### Prerequisites

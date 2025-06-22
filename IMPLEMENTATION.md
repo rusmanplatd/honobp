@@ -399,3 +399,45 @@ The logging system provides structured logs with different levels and contextual
 - JSON formatting for production
 - Error stack traces
 - Performance metrics
+
+## Multi-tenant User Implementation
+
+### Overview
+
+The multi-tenant user feature allows users to belong to multiple tenants simultaneously. This is a significant enhancement over the previous model where a user could only belong to a single tenant.
+
+### Key Components
+
+1. **Database Schema Changes**
+   - Removed `tenantId` from the `users` table
+   - Added a new `user_tenants` junction table with a many-to-many relationship
+   - Added `isPrimary` flag to designate one tenant as the user's primary tenant
+
+2. **Authentication Updates**
+   - JWT tokens now include `tenantIds` array, `primaryTenantId`, and `currentTenantId`
+   - Users can specify which tenant they want to access during login
+   - Auth middleware checks if user belongs to the requested tenant
+
+3. **Tenant Management**
+   - New API endpoints for adding/removing users to/from tenants
+   - Endpoint for setting a user's primary tenant
+   - Updated tenant middleware to work with multi-tenant users
+
+4. **Migration Path**
+   - Migration script to transition from single-tenant to multi-tenant model
+   - Preserves existing user-tenant relationships
+   - Sets primary tenant for existing users
+
+### Benefits
+
+- Users can access multiple organizations/tenants with a single account
+- Organizations can share users without duplicating accounts
+- Simplified user management for multi-organization scenarios
+- Better support for B2B SaaS applications
+
+### Technical Details
+
+- The `userTenants` table stores the many-to-many relationship
+- Each user can have only one primary tenant (enforced by the application)
+- When a user is removed from their primary tenant, another tenant is automatically set as primary
+- Tenant-specific permissions are preserved with the existing role-based permission system
