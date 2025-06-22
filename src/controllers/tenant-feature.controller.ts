@@ -50,7 +50,7 @@ const errorResponseSchema = z.object({
 });
 
 // Routes
-export const tenantFeatureRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   // Get all feature flags for a tenant
   .openapi(
     createRoute({

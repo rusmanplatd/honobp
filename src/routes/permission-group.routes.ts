@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { permissionGroupRoutes } from '../controllers/permission-group.controller';
+import { router } from '../controllers/permission-group.controller';
 import { permissionMiddleware as hasPermission } from '../middlewares/permission';
 import { authMiddleware } from '../middlewares/auth';
 
@@ -12,6 +12,6 @@ router.use('*', authMiddleware);
 router.use('/*', hasPermission('permissions.view'));
 
 // Mount permission group routes
-router.route('/', permissionGroupRoutes);
+router.route('/', router);
 
 export default router; 

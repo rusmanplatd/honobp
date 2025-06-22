@@ -54,34 +54,6 @@ Routes define the API endpoints and connect them to the appropriate controller f
 
 Routes are located in the `src/routes` directory and follow the naming convention `*.routes.ts`.
 
-Example route definition:
-
-```typescript
-// src/routes/user.routes.ts
-import { OpenAPIHono } from '@hono/zod-openapi';
-import { 
-  getAllUsers, 
-  getUserById, 
-  createUser 
-} from '../controllers/user.controller';
-import { authenticate, hasPermission } from '../middlewares/auth';
-
-const app = new OpenAPIHono();
-
-// Apply authentication middleware to all routes
-app.use('/*', authenticate);
-
-// Define routes
-const userRoutes = new OpenAPIHono()
-  .get('/', getAllUsers)
-  .get('/:id', getUserById)
-  .post('/', createUser);
-
-// Mount user routes
-app.route('/', userRoutes);
-
-export default app;
-```
 
 ## Benefits of Separation
 

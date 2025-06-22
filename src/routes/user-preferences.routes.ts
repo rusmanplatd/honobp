@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
-import { userPreferencesRoutes } from '../controllers/user-preferences.controller';
+import { router } from '../controllers/user-preferences.controller';
 
 // Create router
 const router = new OpenAPIHono();
@@ -13,6 +13,6 @@ router.use('*', authMiddleware);
 router.use('*', tenantMiddleware);
 
 // Mount user preferences routes
-router.route('/', userPreferencesRoutes);
+router.route('/', router);
 
 export default router; 

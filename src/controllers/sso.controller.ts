@@ -153,7 +153,7 @@ export const errorResponseSchema = z.object({
 });
 
 // Routes
-export const ssoRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   // Get all SSO providers
   .openapi(
     createRoute({

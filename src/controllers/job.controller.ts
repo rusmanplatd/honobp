@@ -2,6 +2,33 @@ import type { Context } from 'hono';
 import { jobService } from '../services/job.service';
 import { JobStatus } from '../utils/queue';
 import { logger } from '../utils/observability';
+import { z } from 'zod';
+
+// Define validation schemas
+export const queueParamSchema = z.object({
+  queueName: z.string().min(1, "Queue name is required"),
+});
+
+export const jobParamSchema = z.object({
+  queueName: z.string().min(1, "Queue name is required"),
+  jobId: z.string().min(1, "Job ID is required"),
+});
+
+export const jobStatusParamSchema = z.object({
+  queueName: z.string().min(1, "Queue name is required"),
+  status: z.enum([
+    JobStatus.PENDING,
+    JobStatus.ACTIVE,
+    JobStatus.COMPLETED,
+    JobStatus.FAILED,
+    JobStatus.DELAYED,
+  ], { errorMap: () => ({ message: "Invalid job status" }) }),
+});
+
+export const paginationQuerySchema = z.object({
+  page: z.string().regex(/^\d+$/).transform(val => parseInt(val, 10)).optional().default("1"),
+  limit: z.string().regex(/^\d+$/).transform(val => parseInt(val, 10)).optional().default("10"),
+});
 
 /**
  * Job Controller - Handles job and queue management API endpoints
@@ -38,7 +65,18 @@ export class JobController {
    */
   async getQueueDetails(c: Context) {
     try {
-      const queueName = c.req.param('queueName');
+      // Validate parameters
+      const validationResult = queueParamSchema.safeParse({
+        queueName: c.req.param('queueName')
+      });
+      
+      if (!validationResult.success) {
+        return c.json({ 
+          error: validationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { queueName } = validationResult.data;
       const queue = jobService.getQueue(queueName);
       
       if (!queue) {
@@ -81,16 +119,33 @@ export class JobController {
    */
   async getJobsByStatus(c: Context) {
     try {
-      const queueName = c.req.param('queueName');
-      const status = c.req.param('status') as JobStatus;
-      const page = parseInt(c.req.query('page') || '1', 10);
-      const limit = parseInt(c.req.query('limit') || '10', 10);
-      const offset = (page - 1) * limit;
+      // Validate path parameters
+      const pathValidationResult = jobStatusParamSchema.safeParse({
+        queueName: c.req.param('queueName'),
+        status: c.req.param('status')
+      });
       
-      // Validate status
-      if (!Object.values(JobStatus).includes(status)) {
-        return c.json({ error: 'Invalid status' }, 400);
+      if (!pathValidationResult.success) {
+        return c.json({ 
+          error: pathValidationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
       }
+      
+      // Validate query parameters
+      const queryValidationResult = paginationQuerySchema.safeParse({
+        page: c.req.query('page') || "1",
+        limit: c.req.query('limit') || "10"
+      });
+      
+      if (!queryValidationResult.success) {
+        return c.json({ 
+          error: queryValidationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { queueName, status } = pathValidationResult.data;
+      const { page, limit } = queryValidationResult.data;
+      const offset = (page - 1) * limit;
       
       const jobs = await jobService.getJobsByStatus(queueName, status, offset, limit);
       const total = await jobService.countJobsByStatus(queueName, status);
@@ -119,9 +174,19 @@ export class JobController {
    */
   async getJobDetails(c: Context) {
     try {
-      const queueName = c.req.param('queueName');
-      const jobId = c.req.param('jobId');
+      // Validate parameters
+      const validationResult = jobParamSchema.safeParse({
+        queueName: c.req.param('queueName'),
+        jobId: c.req.param('jobId')
+      });
       
+      if (!validationResult.success) {
+        return c.json({ 
+          error: validationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { queueName, jobId } = validationResult.data;
       const job = await jobService.getJob(queueName, jobId);
       
       if (!job) {
@@ -144,9 +209,19 @@ export class JobController {
    */
   async retryJob(c: Context) {
     try {
-      const queueName = c.req.param('queueName');
-      const jobId = c.req.param('jobId');
+      // Validate parameters
+      const validationResult = jobParamSchema.safeParse({
+        queueName: c.req.param('queueName'),
+        jobId: c.req.param('jobId')
+      });
       
+      if (!validationResult.success) {
+        return c.json({ 
+          error: validationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { queueName, jobId } = validationResult.data;
       const success = await jobService.retryJob(queueName, jobId);
       
       if (!success) {
@@ -169,9 +244,19 @@ export class JobController {
    */
   async deleteJob(c: Context) {
     try {
-      const queueName = c.req.param('queueName');
-      const jobId = c.req.param('jobId');
+      // Validate parameters
+      const validationResult = jobParamSchema.safeParse({
+        queueName: c.req.param('queueName'),
+        jobId: c.req.param('jobId')
+      });
       
+      if (!validationResult.success) {
+        return c.json({ 
+          error: validationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { queueName, jobId } = validationResult.data;
       const success = await jobService.removeJob(queueName, jobId);
       
       if (!success) {

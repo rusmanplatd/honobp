@@ -5,43 +5,43 @@ import { JobStatus } from '../utils/queue';
 import { OpenAPIHono } from '@hono/zod-openapi';
 
 // Create router
-const jobRouter = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply auth middleware to all routes
-jobRouter.use('*', authMiddleware);
+router.use('*', authMiddleware);
 
 // Queue management routes (admin only)
-jobRouter.get(
+router.get(
   '/', 
   anyPermissionMiddleware(['admin.jobs.view']), 
   jobController.getQueues.bind(jobController)
 );
 
-jobRouter.get(
+router.get(
   '/:queueName', 
   anyPermissionMiddleware(['admin.jobs.view']), 
   jobController.getQueueDetails.bind(jobController)
 );
 
-jobRouter.get(
+router.get(
   '/:queueName/jobs/:status', 
   anyPermissionMiddleware(['admin.jobs.view']), 
   jobController.getJobsByStatus.bind(jobController)
 );
 
-jobRouter.get(
+router.get(
   '/:queueName/jobs/:jobId/details', 
   anyPermissionMiddleware(['admin.jobs.view']), 
   jobController.getJobDetails.bind(jobController)
 );
 
-jobRouter.post(
+router.post(
   '/:queueName/jobs/:jobId/retry', 
   anyPermissionMiddleware(['admin.jobs.manage']), 
   jobController.retryJob.bind(jobController)
 );
 
-jobRouter.delete(
+router.delete(
   '/:queueName/jobs/:jobId', 
   anyPermissionMiddleware(['admin.jobs.manage']), 
   jobController.deleteJob.bind(jobController)
@@ -395,4 +395,4 @@ export const jobOpenApiSchema = {
   },
 };
 
-export default jobRouter; 
+export default router; 

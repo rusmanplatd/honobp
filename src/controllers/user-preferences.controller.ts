@@ -75,7 +75,7 @@ const errorResponseSchema = z.object({
 });
 
 // Routes
-export const userPreferencesRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   // Get user preferences
   .openapi(
     createRoute({

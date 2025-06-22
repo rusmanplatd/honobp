@@ -12,9 +12,9 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 export async function getAllPermissionGroups(c: Context) {
   try {
     const tenantId = c.get('tenantId');
-    
+
     const query = db.select().from(permissionGroups);
-    
+
     if (tenantId) {
       query.where(
         and(
@@ -22,9 +22,9 @@ export async function getAllPermissionGroups(c: Context) {
         )
       );
     }
-    
+
     const groups = await query;
-    
+
     return c.json(groups);
   } catch (error) {
     logger.error('Get all permission groups error:', {
@@ -39,28 +39,28 @@ export async function getAllPermissionGroups(c: Context) {
 export async function getPermissionGroupById(c: Context) {
   try {
     const groupId = Number(c.req.param('id'));
-    
+
     if (isNaN(groupId)) {
       throw new HTTPException(400, { message: 'Invalid permission group ID' });
     }
-    
+
     const tenantId = c.get('tenantId');
-    
+
     const query = db
       .select()
       .from(permissionGroups)
       .where(eq(permissionGroups.id, groupId));
-    
+
     if (tenantId) {
       query.where(eq(permissionGroups.tenantId, tenantId));
     }
-    
+
     const group = await query.then(rows => rows[0]);
-    
+
     if (!group) {
       throw new HTTPException(404, { message: 'Permission group not found' });
     }
-    
+
     // Get permissions in this group
     const groupPermissions = await db
       .select({
@@ -69,7 +69,7 @@ export async function getPermissionGroupById(c: Context) {
       .from(permissionGroupMappings)
       .innerJoin(permissions, eq(permissionGroupMappings.permissionId, permissions.id))
       .where(eq(permissionGroupMappings.groupId, groupId));
-    
+
     return c.json({
       ...group,
       permissions: groupPermissions.map(p => p.permission),
@@ -97,13 +97,13 @@ const createPermissionGroupSchema = z.object({
 export async function createPermissionGroup(c: Context) {
   try {
     const { success, data, error } = await validateRequest(c, createPermissionGroupSchema);
-    
+
     if (!success || !data) {
       return c.json({ error }, 400);
     }
-    
+
     const tenantId = c.get('tenantId');
-    
+
     // Check if group name is already taken
     const existingGroup = await db
       .select()
@@ -115,11 +115,11 @@ export async function createPermissionGroup(c: Context) {
         )
       )
       .limit(1);
-    
+
     if (existingGroup.length > 0) {
       throw new HTTPException(400, { message: 'Permission group name already exists' });
     }
-    
+
     // Create group
     const newGroup = await db
       .insert(permissionGroups)
@@ -130,11 +130,11 @@ export async function createPermissionGroup(c: Context) {
       })
       .returning()
       .then(rows => rows[0]);
-    
+
     if (!newGroup) {
       throw new HTTPException(500, { message: 'Failed to create permission group' });
     }
-    
+
     // Add permissions to group if provided
     if (data.permissions && data.permissions.length > 0) {
       // Get permission IDs
@@ -142,7 +142,7 @@ export async function createPermissionGroup(c: Context) {
         .select()
         .from(permissions)
         .where(inArray(permissions.name, data.permissions));
-      
+
       // Add permissions to group
       if (permissionsList.length > 0) {
         await Promise.all(
@@ -157,10 +157,10 @@ export async function createPermissionGroup(c: Context) {
         );
       }
     }
-    
+
     // Get the created group with permissions
     const groupWithPermissions = await getPermissionGroupWithPermissions(newGroup.id);
-    
+
     return c.json({
       message: 'Permission group created successfully',
       group: groupWithPermissions
@@ -188,19 +188,19 @@ const updatePermissionGroupSchema = z.object({
 export async function updatePermissionGroup(c: Context) {
   try {
     const groupId = Number(c.req.param('id'));
-    
+
     if (isNaN(groupId)) {
       throw new HTTPException(400, { message: 'Invalid permission group ID' });
     }
-    
+
     const { success, data, error } = await validateRequest(c, updatePermissionGroupSchema);
-    
+
     if (!success || !data) {
       return c.json({ error }, 400);
     }
-    
+
     const tenantId = c.get('tenantId');
-    
+
     // Check if group exists
     const existingGroup = await db
       .select()
@@ -213,11 +213,11 @@ export async function updatePermissionGroup(c: Context) {
       )
       .limit(1)
       .then(rows => rows[0]);
-    
+
     if (!existingGroup) {
       throw new HTTPException(404, { message: 'Permission group not found' });
     }
-    
+
     if (data.name) {
       // Check if name is already taken by another group
       const nameExists = await db
@@ -231,17 +231,17 @@ export async function updatePermissionGroup(c: Context) {
           )
         )
         .limit(1);
-      
+
       if (nameExists.length > 0) {
         throw new HTTPException(400, { message: 'Permission group name already exists' });
       }
     }
-    
+
     // Update group
     const updateData: any = {};
     if (data.name !== undefined) updateData.name = data.name;
     if (data.description !== undefined) updateData.description = data.description;
-    
+
     const updatedGroup = await db
       .update(permissionGroups)
       .set({
@@ -251,18 +251,18 @@ export async function updatePermissionGroup(c: Context) {
       .where(eq(permissionGroups.id, groupId))
       .returning()
       .then(rows => rows[0]);
-    
+
     if (!updatedGroup) {
       throw new HTTPException(500, { message: 'Failed to update permission group' });
     }
-    
+
     // Update permissions if provided
     if (data.permissions !== undefined) {
       // Remove all existing permissions
       await db
         .delete(permissionGroupMappings)
         .where(eq(permissionGroupMappings.groupId, groupId));
-      
+
       // Add new permissions
       if (data.permissions.length > 0) {
         // Get permission IDs
@@ -270,7 +270,7 @@ export async function updatePermissionGroup(c: Context) {
           .select()
           .from(permissions)
           .where(inArray(permissions.name, data.permissions));
-        
+
         // Add permissions to group
         if (permissionsList.length > 0) {
           await Promise.all(
@@ -286,10 +286,10 @@ export async function updatePermissionGroup(c: Context) {
         }
       }
     }
-    
+
     // Get the updated group with permissions
     const groupWithPermissions = await getPermissionGroupWithPermissions(groupId);
-    
+
     return c.json({
       message: 'Permission group updated successfully',
       group: groupWithPermissions
@@ -310,13 +310,13 @@ export async function updatePermissionGroup(c: Context) {
 export async function deletePermissionGroup(c: Context) {
   try {
     const groupId = Number(c.req.param('id'));
-    
+
     if (isNaN(groupId)) {
       throw new HTTPException(400, { message: 'Invalid permission group ID' });
     }
-    
+
     const tenantId = c.get('tenantId');
-    
+
     // Check if group exists
     const existingGroup = await db
       .select()
@@ -329,16 +329,16 @@ export async function deletePermissionGroup(c: Context) {
       )
       .limit(1)
       .then(rows => rows[0]);
-    
+
     if (!existingGroup) {
       throw new HTTPException(404, { message: 'Permission group not found' });
     }
-    
+
     // Delete group
     await db
       .delete(permissionGroups)
       .where(eq(permissionGroups.id, groupId));
-    
+
     return c.json({
       message: 'Permission group deleted successfully'
     });
@@ -362,11 +362,11 @@ async function getPermissionGroupWithPermissions(groupId: number) {
     .where(eq(permissionGroups.id, groupId))
     .limit(1)
     .then(rows => rows[0]);
-  
+
   if (!group) {
     return null;
   }
-  
+
   // Get permissions in this group
   const groupPermissions = await db
     .select({
@@ -375,7 +375,7 @@ async function getPermissionGroupWithPermissions(groupId: number) {
     .from(permissionGroupMappings)
     .innerJoin(permissions, eq(permissionGroupMappings.permissionId, permissions.id))
     .where(eq(permissionGroupMappings.groupId, groupId));
-  
+
   return {
     ...group,
     permissions: groupPermissions.map(p => p.permission),
@@ -383,7 +383,7 @@ async function getPermissionGroupWithPermissions(groupId: number) {
 }
 
 // Create OpenAPIHono instance for permission group routes
-export const permissionGroupRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   .openapi(
     createRoute({
       method: 'get',

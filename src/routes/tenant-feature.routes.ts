@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { tenantFeatureRoutes } from '../controllers/tenant-feature.controller';
+import { router } from '../controllers/tenant-feature.controller';
 import { authMiddleware } from '../middlewares/auth';
 
 const router = new OpenAPIHono();
@@ -8,6 +8,6 @@ const router = new OpenAPIHono();
 router.use('*', authMiddleware);
 
 // Mount tenant feature routes
-router.route('/', tenantFeatureRoutes);
+router.route('/', router);
 
 export default router; 

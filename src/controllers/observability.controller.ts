@@ -145,7 +145,7 @@ export const runJob = async (c: Context) => {
 };
 
 // Define routes
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Get traces
 export const getTraces = async (c: Context) => {
@@ -503,13 +503,13 @@ export const resetRateLimitHandler = async (c: Context) => {
 };
 
 // Register routes with OpenAPI
-app.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
-app.openapi(blockIpSchema, blockIpHandler);
-app.openapi(unblockIpSchema, unblockIpHandler);
-app.openapi(resetRateLimitSchema, resetRateLimitHandler);
+router.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
+router.openapi(blockIpSchema, blockIpHandler);
+router.openapi(unblockIpSchema, unblockIpHandler);
+router.openapi(resetRateLimitSchema, resetRateLimitHandler);
 
 // Create OpenAPIHono instance for observability routes
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/observability/status',
@@ -582,7 +582,7 @@ app.openapi(
   getObservabilityStatus
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/tracing/config',
@@ -625,12 +625,12 @@ app.openapi(
   getTracingConfig
 );
 
-app.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
-app.openapi(blockIpSchema, blockIpHandler);
-app.openapi(unblockIpSchema, unblockIpHandler);
-app.openapi(resetRateLimitSchema, resetRateLimitHandler);
+router.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
+router.openapi(blockIpSchema, blockIpHandler);
+router.openapi(unblockIpSchema, unblockIpHandler);
+router.openapi(resetRateLimitSchema, resetRateLimitHandler);
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/websocket/status',
@@ -669,7 +669,7 @@ app.openapi(
   getWebSocketStatus
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/jobs/run',
@@ -727,7 +727,7 @@ app.openapi(
   runJob
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/health',
@@ -762,7 +762,7 @@ app.openapi(
   getHealth
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/cache-dashboard',
@@ -791,4 +791,4 @@ app.openapi(
   getCacheDashboard
 );
 
-export { app }; 
+export default router; 

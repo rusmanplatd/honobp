@@ -42,7 +42,7 @@ const successResponseSchema = z.object({
 });
 
 // Routes
-export const tenantRoleTemplateRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   // Get all role templates
   .openapi(
     createRoute({
