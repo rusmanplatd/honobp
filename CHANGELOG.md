@@ -130,5 +130,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remember device functionality for MFA
 - Login attempt tracking for security analysis
 - Suspicious login detection (new IP, device, location, unusual time)
+- OAuth 2.0 Device Flow support for authentication on devices with limited input capabilities
+- OAuth 2.0 Implicit Flow support for browser-based applications
+- Token revocation endpoint for revoking access and refresh tokens
+- Token refresh endpoint for obtaining new access tokens
+- Flow management API for configuring supported OAuth flows per provider
+- New example: `device-flow-client.js` demonstrating the Device Flow
+
+### Changed
+- Enhanced OAuth utility functions with additional flow support
+- Updated database schema to support device flow and token management
+- Expanded documentation with comprehensive OAuth flow examples
 
 // ... rest of existing content ... 

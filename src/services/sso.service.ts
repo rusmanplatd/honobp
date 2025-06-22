@@ -1,19 +1,25 @@
 import { db } from '../db';
-import { ssoProviders, users, oauthStates } from '../db/schema';
+import { ssoProviders, users, oauthStates, oauthDeviceCodes } from '../db/schema';
 import { eq, and, lt, sql } from 'drizzle-orm';
 import { generateToken } from '../utils/jwt';
 import { TenantService } from './tenant.service';
 import { UserService } from './user.service';
 import { 
   generateOAuthState, 
-  generateAuthorizationUrl, 
+  generateAuthorizationUrl,
+  generateImplicitFlowUrl,
   exchangeCodeForToken, 
   fetchUserProfile, 
   extractUserInfo,
   discoverOIDCEndpoints,
   generatePKCE,
-  validateIdToken
+  validateIdToken,
+  requestDeviceCode,
+  pollForDeviceToken,
+  refreshAccessToken,
+  revokeToken
 } from '../utils/oauth';
+import { logger } from '../utils/observability';
 
 const tenantService = new TenantService();
 const userService = new UserService();
@@ -562,5 +568,521 @@ export class SSOService {
     }
     
     return logoutUrl.toString();
+  }
+
+  /**
+   * Generate OAuth implicit flow URL
+   */
+  async generateImplicitFlowUrl(
+    tenantId: number, 
+    providerId: number, 
+    redirectUrl: string
+  ) {
+    const provider = await this.getProviderById(providerId);
+    if (!provider || provider.tenantId !== tenantId) {
+      throw new Error('Provider not found or does not belong to tenant');
+    }
+    
+    // Check if provider supports implicit flow
+    const supportedFlows = JSON.parse(provider.supportedFlows?.toString() || '["authorization_code"]');
+    if (!supportedFlows.includes('implicit')) {
+      throw new Error('Provider does not support implicit flow');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Get authorization endpoint - prefer direct field over config
+    const authorizationEndpoint = provider.authorizationEndpoint || config.authorizationEndpoint;
+    if (!authorizationEndpoint) {
+      throw new Error('Authorization endpoint not configured for provider');
+    }
+    
+    // Generate state parameter for CSRF protection
+    const state = generateOAuthState();
+    
+    // Generate nonce for implicit flow
+    const nonce = generateOAuthState();
+    
+    // Store state in database
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10); // State expires in 10 minutes
+    
+    await db.insert(oauthStates).values({
+      state,
+      tenantId,
+      providerId,
+      redirectUrl,
+      nonce,
+      expiresAt,
+    });
+    
+    // Generate authorization URL
+    const scope = config.scope || (provider.isOidc ? 'openid profile email' : 'profile email');
+    const responseType = config.implicitResponseType || 'token id_token';
+    
+    // Use configured redirect URI or fallback
+    const appRedirectUri = config.redirectUri || redirectUrl;
+    
+    return generateImplicitFlowUrl(
+      authorizationEndpoint,
+      provider.clientId,
+      appRedirectUri,
+      scope,
+      state,
+      responseType,
+      nonce,
+      config.additionalParams || {}
+    );
+  }
+
+  /**
+   * Initialize device flow
+   */
+  async initializeDeviceFlow(
+    tenantId: number,
+    providerId: number,
+    scope: string = ''
+  ) {
+    const provider = await this.getProviderById(providerId);
+    if (!provider || provider.tenantId !== tenantId) {
+      throw new Error('Provider not found or does not belong to tenant');
+    }
+    
+    // Check if provider supports device flow
+    const supportedFlows = JSON.parse(provider.supportedFlows?.toString() || '["authorization_code"]');
+    if (!supportedFlows.includes('device_code')) {
+      throw new Error('Provider does not support device flow');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Get device authorization endpoint
+    const deviceAuthorizationEndpoint = provider.deviceAuthorizationEndpoint || config.deviceAuthorizationEndpoint;
+    if (!deviceAuthorizationEndpoint) {
+      throw new Error('Device authorization endpoint not configured for provider');
+    }
+    
+    // Use scope from parameter or config or default
+    const finalScope = scope || config.scope || (provider.isOidc ? 'openid profile email' : 'profile email');
+    
+    // Request device code
+    const deviceCodeResponse = await requestDeviceCode(
+      deviceAuthorizationEndpoint,
+      provider.clientId,
+      finalScope,
+      config.additionalParams || {}
+    );
+    
+    // Store device code in database
+    const expiresAt = new Date();
+    expiresAt.setSeconds(expiresAt.getSeconds() + deviceCodeResponse.expires_in || 1800);
+    
+    await db.insert(oauthDeviceCodes).values({
+      deviceCode: deviceCodeResponse.device_code,
+      userCode: deviceCodeResponse.user_code,
+      verificationUri: deviceCodeResponse.verification_uri,
+      verificationUriComplete: deviceCodeResponse.verification_uri_complete,
+      tenantId,
+      providerId,
+      scope: finalScope,
+      status: 'pending',
+      expiresAt,
+    });
+    
+    return {
+      userCode: deviceCodeResponse.user_code,
+      verificationUri: deviceCodeResponse.verification_uri,
+      verificationUriComplete: deviceCodeResponse.verification_uri_complete,
+      expiresIn: deviceCodeResponse.expires_in,
+      interval: deviceCodeResponse.interval || 5,
+    };
+  }
+
+  /**
+   * Check device flow status and complete authentication if authorized
+   */
+  async checkDeviceFlowStatus(
+    tenantId: number,
+    userCode: string
+  ) {
+    // Get device code from database
+    const deviceCodeRecord = await db
+      .select()
+      .from(oauthDeviceCodes)
+      .where(
+        and(
+          eq(oauthDeviceCodes.userCode, userCode),
+          eq(oauthDeviceCodes.tenantId, tenantId),
+          eq(oauthDeviceCodes.status, 'pending')
+        )
+      )
+      .limit(1);
+    
+    if (!deviceCodeRecord.length) {
+      throw new Error('Device code not found or already used');
+    }
+    
+    const record = deviceCodeRecord[0];
+    
+    // Check if expired
+    const now = new Date();
+    if (now > record.expiresAt) {
+      // Update status to expired
+      await db
+        .update(oauthDeviceCodes)
+        .set({ status: 'expired', updatedAt: now })
+        .where(eq(oauthDeviceCodes.id, record.id));
+      
+      throw new Error('Device code expired');
+    }
+    
+    // Get provider
+    const provider = await this.getProviderById(record.providerId);
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Get token endpoint
+    const tokenEndpoint = provider.tokenEndpoint || config.tokenEndpoint;
+    if (!tokenEndpoint) {
+      throw new Error('Token endpoint not configured for provider');
+    }
+    
+    try {
+      // Try to exchange device code for token
+      const tokenResponse = await pollForDeviceToken(
+        tokenEndpoint,
+        provider.clientId,
+        provider.clientSecret,
+        record.deviceCode,
+        5,
+        config.additionalParams || {}
+      );
+      
+      // If successful, update status to used
+      await db
+        .update(oauthDeviceCodes)
+        .set({ status: 'used', updatedAt: now })
+        .where(eq(oauthDeviceCodes.id, record.id));
+      
+      // Process user info
+      let userInfo;
+      
+      // For OIDC, validate and use ID token if available
+      if (provider.isOidc && tokenResponse.id_token) {
+        try {
+          const jwksUri = provider.jwksUri || config.jwksUri;
+          const issuer = provider.issuerUrl || config.issuer;
+          
+          if (jwksUri && issuer) {
+            // Validate the ID token
+            const idTokenPayload = await validateIdToken(
+              tokenResponse.id_token,
+              jwksUri,
+              provider.clientId,
+              issuer
+            );
+            
+            // Extract user info from ID token
+            userInfo = extractUserInfo(
+              idTokenPayload,
+              provider.provider,
+              config.attributeMappings || {}
+            );
+          }
+        } catch (error) {
+          logger.error('Error validating ID token in device flow:', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            stack: error instanceof Error ? error.stack : undefined,
+          });
+          // Fall back to userinfo endpoint
+        }
+      }
+      
+      // If we don't have user info from ID token, use userinfo endpoint
+      if (!userInfo) {
+        // Get user info endpoint
+        const userInfoEndpoint = provider.userInfoEndpoint || config.userInfoEndpoint;
+        if (!userInfoEndpoint) {
+          throw new Error('User info endpoint not configured for provider');
+        }
+        
+        // Fetch user profile
+        const userProfile = await fetchUserProfile(
+          userInfoEndpoint,
+          tokenResponse.access_token
+        );
+        
+        // Extract user information
+        const attributeMappings = config.attributeMappings || {};
+        userInfo = extractUserInfo(
+          userProfile,
+          provider.provider,
+          attributeMappings
+        );
+      }
+      
+      // Handle SSO authentication
+      const authResult = await this.handleSSOAuth(
+        tenantId,
+        provider.provider,
+        userInfo.externalId,
+        userInfo.email,
+        userInfo.name,
+        userInfo.profileData
+      );
+      
+      // Update device code record with user ID
+      if (authResult.user && authResult.user.id) {
+        await db
+          .update(oauthDeviceCodes)
+          .set({ userId: authResult.user.id })
+          .where(eq(oauthDeviceCodes.id, record.id));
+      }
+      
+      return {
+        status: 'authorized',
+        user: authResult.user,
+        token: authResult.token,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'authorization_pending') {
+          return { status: 'pending' };
+        } else if (error.message === 'slow_down') {
+          return { status: 'pending', slowDown: true };
+        } else {
+          throw error;
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Handle implicit flow callback
+   */
+  async handleImplicitCallback(
+    state: string,
+    accessToken: string,
+    idToken?: string
+  ) {
+    // Validate state parameter
+    const stateRecord = await this.getAndValidateState(state);
+    if (!stateRecord) {
+      throw new Error('Invalid or expired state parameter');
+    }
+    
+    const { tenantId, providerId, redirectUrl, nonce } = stateRecord;
+    
+    // Get provider
+    const provider = await this.getProviderById(providerId);
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Process user info
+    let userInfo;
+    
+    // For OIDC, validate and use ID token if available
+    if (provider.isOidc && idToken) {
+      try {
+        const jwksUri = provider.jwksUri || config.jwksUri;
+        const issuer = provider.issuerUrl || config.issuer;
+        
+        if (!jwksUri || !issuer) {
+          logger.warn('Missing JWKS URI or issuer for OIDC token validation');
+        } else {
+          // Validate the ID token
+          const idTokenPayload = await validateIdToken(
+            idToken,
+            jwksUri,
+            provider.clientId,
+            issuer
+          );
+          
+          // Verify nonce if provided
+          if (nonce && idTokenPayload.nonce !== nonce) {
+            throw new Error('Invalid nonce in ID token');
+          }
+          
+          // Extract user info from ID token
+          userInfo = extractUserInfo(
+            idTokenPayload,
+            provider.provider,
+            config.attributeMappings || {}
+          );
+        }
+      } catch (error) {
+        logger.error('Error validating ID token:', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+        });
+        // Fall back to userinfo endpoint
+      }
+    }
+    
+    // If we don't have user info from ID token, use userinfo endpoint
+    if (!userInfo) {
+      // Get user info endpoint
+      const userInfoEndpoint = provider.userInfoEndpoint || config.userInfoEndpoint;
+      if (!userInfoEndpoint) {
+        throw new Error('User info endpoint not configured for provider');
+      }
+      
+      // Fetch user profile
+      const userProfile = await fetchUserProfile(
+        userInfoEndpoint,
+        accessToken
+      );
+      
+      // Extract user information
+      const attributeMappings = config.attributeMappings || {};
+      userInfo = extractUserInfo(
+        userProfile,
+        provider.provider,
+        attributeMappings
+      );
+    }
+    
+    // Handle SSO authentication
+    const authResult = await this.handleSSOAuth(
+      tenantId,
+      provider.provider,
+      userInfo.externalId,
+      userInfo.email,
+      userInfo.name,
+      userInfo.profileData
+    );
+    
+    // Clean up used state
+    await this.deleteState(state);
+    
+    return {
+      ...authResult,
+      redirectUrl,
+    };
+  }
+
+  /**
+   * Revoke OAuth token
+   */
+  async revokeToken(
+    providerId: number,
+    token: string,
+    tokenType: 'access_token' | 'refresh_token' = 'access_token'
+  ): Promise<boolean> {
+    const provider = await this.getProviderById(providerId);
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Get revocation endpoint
+    const revocationEndpoint = provider.revocationEndpoint || config.revocationEndpoint;
+    if (!revocationEndpoint) {
+      throw new Error('Revocation endpoint not configured for provider');
+    }
+    
+    return await revokeToken(
+      revocationEndpoint,
+      provider.clientId,
+      provider.clientSecret,
+      token,
+      tokenType
+    );
+  }
+
+  /**
+   * Refresh an access token
+   */
+  async refreshAccessToken(
+    providerId: number,
+    refreshToken: string
+  ): Promise<any> {
+    const provider = await this.getProviderById(providerId);
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
+    
+    // Parse provider config
+    const configJson = provider.configJson || '{}';
+    const config = JSON.parse(configJson);
+    
+    // Get token endpoint
+    const tokenEndpoint = provider.tokenEndpoint || config.tokenEndpoint;
+    if (!tokenEndpoint) {
+      throw new Error('Token endpoint not configured for provider');
+    }
+    
+    return await refreshAccessToken(
+      tokenEndpoint,
+      provider.clientId,
+      provider.clientSecret,
+      refreshToken,
+      config.scope || '',
+      config.additionalParams || {}
+    );
+  }
+
+  /**
+   * Get supported flows for a provider
+   */
+  async getProviderSupportedFlows(providerId: number): Promise<string[]> {
+    const provider = await this.getProviderById(providerId);
+    if (!provider) {
+      throw new Error('Provider not found');
+    }
+    
+    return JSON.parse(provider.supportedFlows?.toString() || '["authorization_code"]');
+  }
+
+  /**
+   * Update supported flows for a provider
+   */
+  async updateProviderSupportedFlows(
+    providerId: number, 
+    flows: string[]
+  ): Promise<boolean> {
+    const validFlows = [
+      'authorization_code',
+      'implicit',
+      'password',
+      'client_credentials',
+      'refresh_token',
+      'device_code'
+    ];
+    
+    // Validate flows
+    const invalidFlows = flows.filter(flow => !validFlows.includes(flow));
+    if (invalidFlows.length) {
+      throw new Error(`Invalid flows: ${invalidFlows.join(', ')}`);
+    }
+    
+    // Update provider
+    await db
+      .update(ssoProviders)
+      .set({ 
+        supportedFlows: JSON.stringify(flows),
+        updatedAt: new Date()
+      })
+      .where(eq(ssoProviders.id, providerId));
+    
+    return true;
   }
 } 

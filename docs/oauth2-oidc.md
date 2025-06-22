@@ -1,156 +1,22 @@
-# OAuth 2.0 and OpenID Connect (OIDC) Implementation
+# OAuth 2.0 and OpenID Connect (OIDC) Integration
 
-This document describes the OAuth 2.0 and OpenID Connect (OIDC) implementation in the authentication system.
+This document describes how to use the OAuth 2.0 and OpenID Connect (OIDC) features in honobp for authentication and authorization.
 
 ## Overview
 
-The system supports both standard OAuth 2.0 and OpenID Connect (OIDC) for Single Sign-On (SSO) integration with various identity providers. This allows users to authenticate using their existing accounts from providers like Google, GitHub, Microsoft, Okta, Auth0, and more.
+honobp provides comprehensive support for OAuth 2.0 and OpenID Connect (OIDC) protocols, enabling:
 
-## Supported Features
-
-- **OAuth 2.0 Authorization Code Flow**: Standard OAuth 2.0 authorization code flow for authentication
-- **OpenID Connect**: Extended OAuth 2.0 with identity layer
-- **PKCE Support**: Enhanced security with Proof Key for Code Exchange
-- **Auto-Discovery**: Automatic endpoint discovery for OIDC providers
-- **Multiple Identity Providers**: Support for various identity providers
-- **JWT Validation**: Validation of ID tokens from OIDC providers
-- **User Account Linking**: Link existing accounts with external identity providers
-- **Single Sign-On**: Seamless authentication across applications
-- **Logout Support**: OIDC RP-initiated logout
-
-## Configuration
-
-### Creating an OAuth/OIDC Provider
-
-To create a new OAuth/OIDC provider, use the SSO management API:
-
-```json
-POST /api/sso
-{
-  "name": "Google SSO",
-  "provider": "google",
-  "clientId": "your-client-id",
-  "clientSecret": "your-client-secret",
-  "isOidc": true,
-  "issuerUrl": "https://accounts.google.com"
-}
-```
-
-For OIDC providers, you can specify the `issuerUrl` and the system will automatically discover the necessary endpoints.
-
-For OAuth 2.0 providers, you can specify the endpoints manually in the `configJson` field:
-
-```json
-{
-  "authorizationEndpoint": "https://example.com/oauth/authorize",
-  "tokenEndpoint": "https://example.com/oauth/token",
-  "userInfoEndpoint": "https://example.com/oauth/userinfo",
-  "scope": "profile email",
-  "redirectUri": "https://your-app.com/oauth/callback",
-  "attributeMappings": {
-    "externalId": "id",
-    "email": "email",
-    "name": "name"
-  }
-}
-```
-
-### OIDC Discovery
-
-For OIDC providers, you can use the discovery endpoint to automatically configure the provider:
-
-```json
-POST /api/sso/oidc/discover
-{
-  "issuerUrl": "https://accounts.google.com"
-}
-```
-
-The system will fetch the configuration from the `.well-known/openid-configuration` endpoint and return the discovered endpoints.
-
-## Authentication Flow
-
-### Initiating OAuth Flow
-
-To initiate the OAuth flow, use the following endpoint:
-
-```json
-POST /api/sso/oauth/init
-{
-  "providerId": 1,
-  "redirectUrl": "https://your-app.com/oauth/callback"
-}
-```
-
-This will return an authorization URL that the user should be redirected to:
-
-```json
-{
-  "success": true,
-  "data": {
-    "authUrl": "https://accounts.google.com/o/oauth2/auth?client_id=..."
-  }
-}
-```
-
-### Handling OAuth Callback
-
-When the user is redirected back to your application, handle the callback by sending the authorization code and state to:
-
-```json
-POST /api/sso/oauth/callback
-{
-  "code": "authorization-code",
-  "state": "state-from-auth-request"
-}
-```
-
-This will:
-1. Validate the state parameter
-2. Exchange the authorization code for tokens
-3. Fetch the user profile from the provider
-4. Create or link a user account
-5. Generate a JWT token for authentication
-
-The response will include the user information and authentication token:
-
-```json
-{
-  "success": true,
-  "data": {
-    "user": {
-      "id": 123,
-      "name": "John Doe",
-      "email": "john@example.com"
-    },
-    "token": "jwt-token",
-    "redirectUrl": "https://your-app.com/dashboard"
-  }
-}
-```
-
-### OIDC Logout
-
-For OIDC providers that support logout, you can initiate a logout flow:
-
-```json
-POST /api/sso/logout/1
-```
-
-This will return a logout URL that the user should be redirected to:
-
-```json
-{
-  "success": true,
-  "data": {
-    "logoutUrl": "https://accounts.google.com/logout?post_logout_redirect_uri=..."
-  }
-}
-```
+1. Authentication with external identity providers (IdPs)
+2. Acting as an OAuth 2.0 / OIDC provider for your applications
+3. Supporting various OAuth 2.0 flows:
+   - Authorization Code Flow (with PKCE)
+   - Implicit Flow
+   - Device Flow
+   - Refresh Token Flow
 
 ## Supported Identity Providers
 
-The system includes built-in support for the following identity providers:
+honobp supports integration with many popular identity providers, including:
 
 - Google
 - GitHub
@@ -161,32 +27,317 @@ The system includes built-in support for the following identity providers:
 - Keycloak
 - Facebook
 - Apple
+- Any standard OAuth 2.0 or OIDC-compliant provider
 
-For other providers, you can configure custom attribute mappings in the provider configuration.
+## Configuration
+
+### Setting Up an OAuth Provider
+
+To set up an OAuth provider in honobp:
+
+1. Navigate to the SSO settings in your tenant administration panel
+2. Click "Add Provider"
+3. Fill in the required details:
+   - Provider name (for display purposes)
+   - Provider type (google, github, etc.)
+   - Client ID and Client Secret (obtained from the provider)
+   - Additional configuration options
+
+For OIDC providers, you can enable auto-discovery by providing the issuer URL.
+
+### Provider Configuration Options
+
+The `configJson` field allows for additional provider-specific configuration:
+
+```json
+{
+  "scope": "openid profile email",
+  "redirectUri": "https://your-app.com/callback",
+  "attributeMappings": {
+    "externalId": "sub",
+    "email": "email",
+    "name": "name"
+  },
+  "additionalParams": {
+    "access_type": "offline",
+    "prompt": "consent"
+  }
+}
+```
+
+## OAuth 2.0 Flows
+
+### Authorization Code Flow
+
+The Authorization Code Flow is the most common and secure OAuth 2.0 flow, recommended for server-side applications.
+
+#### Flow Steps:
+
+1. Redirect the user to the authorization URL
+2. User authenticates with the provider and grants permissions
+3. Provider redirects back to your application with an authorization code
+4. Your application exchanges the code for access and refresh tokens
+5. Use the access token to access protected resources
+
+#### Example Usage:
+
+```javascript
+// Initialize OAuth flow
+const response = await fetch('/api/sso/oauth/init', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Tenant-ID': '1'
+  },
+  body: JSON.stringify({
+    providerId: 1,
+    redirectUrl: 'https://your-app.com/callback'
+  })
+});
+
+const { authUrl } = await response.json();
+
+// Redirect user to authorization URL
+window.location.href = authUrl;
+
+// On callback page
+const urlParams = new URLSearchParams(window.location.search);
+const code = urlParams.get('code');
+const state = urlParams.get('state');
+
+// Exchange code for tokens
+const tokenResponse = await fetch('/api/sso/oauth/callback', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Tenant-ID': '1'
+  },
+  body: JSON.stringify({ code, state })
+});
+
+const { token, user } = await tokenResponse.json();
+```
+
+### Implicit Flow
+
+The Implicit Flow is designed for client-side applications (like SPAs) where the client secret cannot be securely stored. It returns tokens directly in the URL fragment.
+
+#### Flow Steps:
+
+1. Redirect the user to the authorization URL with `response_type=token` or `response_type=id_token token`
+2. User authenticates with the provider and grants permissions
+3. Provider redirects back to your application with tokens in the URL fragment
+4. Your application extracts and uses the tokens
+
+#### Example Usage:
+
+```javascript
+// Initialize OAuth implicit flow
+const response = await fetch('/api/sso/oauth/implicit', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Tenant-ID': '1'
+  },
+  body: JSON.stringify({
+    providerId: 1,
+    redirectUrl: 'https://your-app.com/callback'
+  })
+});
+
+const { authUrl } = await response.json();
+
+// Redirect user to authorization URL
+window.location.href = authUrl;
+
+// On callback page - extract tokens from URL fragment
+const fragmentParams = new URLSearchParams(window.location.hash.substring(1));
+const accessToken = fragmentParams.get('access_token');
+const idToken = fragmentParams.get('id_token');
+const state = fragmentParams.get('state');
+
+// Validate tokens with backend
+const validateResponse = await fetch('/api/sso/oauth/implicit/callback', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    access_token: accessToken,
+    id_token: idToken,
+    state
+  })
+});
+
+const { token, user } = await validateResponse.json();
+```
+
+### Device Flow
+
+The Device Flow is designed for devices with limited input capabilities or without a browser, such as IoT devices, CLI applications, or smart TVs.
+
+#### Flow Steps:
+
+1. Device requests a device code and user code
+2. Device displays the user code and verification URL to the user
+3. User visits the verification URL on another device and enters the code
+4. Device polls for authorization status
+5. Once authorized, device receives access and refresh tokens
+
+#### Example Usage:
+
+```javascript
+// Initialize device flow
+const initResponse = await fetch('/api/sso/device/init', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Tenant-ID': '1'
+  },
+  body: JSON.stringify({
+    providerId: 1,
+    scope: 'openid profile email'
+  })
+});
+
+const {
+  userCode,
+  verificationUri,
+  verificationUriComplete,
+  expiresIn,
+  interval
+} = await initResponse.json();
+
+// Display instructions to the user
+console.log(`Please visit: ${verificationUri}`);
+console.log(`And enter code: ${userCode}`);
+
+// Poll for authorization status
+let isAuthorized = false;
+while (!isAuthorized) {
+  // Wait for the polling interval
+  await new Promise(resolve => setTimeout(resolve, interval * 1000));
+  
+  const checkResponse = await fetch('/api/sso/device/check', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Tenant-ID': '1'
+    },
+    body: JSON.stringify({ userCode })
+  });
+  
+  const result = await checkResponse.json();
+  
+  if (result.status === 'authorized') {
+    isAuthorized = true;
+    const { token, user } = result;
+    // Use token and user info
+  }
+}
+```
+
+### Refresh Token Flow
+
+Use refresh tokens to obtain new access tokens without requiring user interaction.
+
+```javascript
+const response = await fetch('/api/sso/token/refresh', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    providerId: 1,
+    refreshToken: 'your-refresh-token'
+  })
+});
+
+const { access_token, expires_in } = await response.json();
+```
+
+## Token Revocation
+
+To revoke an access or refresh token:
+
+```javascript
+const response = await fetch('/api/sso/token/revoke', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    providerId: 1,
+    token: 'token-to-revoke',
+    tokenType: 'access_token' // or 'refresh_token'
+  })
+});
+
+const { revoked } = await response.json();
+```
+
+## Managing OAuth Flows
+
+Each provider can be configured to support specific OAuth flows:
+
+```javascript
+// Get supported flows
+const getResponse = await fetch('/api/sso/1/flows', {
+  headers: {
+    'X-Tenant-ID': '1'
+  }
+});
+
+const { flows } = await getResponse.json();
+
+// Update supported flows
+const updateResponse = await fetch('/api/sso/1/flows', {
+  method: 'PUT',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Tenant-ID': '1'
+  },
+  body: JSON.stringify({
+    flows: ['authorization_code', 'implicit', 'device_code', 'refresh_token']
+  })
+});
+```
 
 ## Security Considerations
 
-- **PKCE**: For public clients, PKCE is automatically used for OIDC providers to prevent authorization code interception attacks
-- **State Parameter**: A cryptographically secure random state parameter is used to prevent CSRF attacks
-- **Nonce**: For OIDC providers, a nonce is included in the authentication request and validated in the ID token
-- **Token Validation**: ID tokens from OIDC providers are validated for signature, expiration, audience, and issuer
-- **HTTPS**: All communication with identity providers must be over HTTPS
+When implementing OAuth 2.0 and OIDC, consider the following security best practices:
+
+1. **Always validate state parameters** to prevent CSRF attacks
+2. **Use PKCE** with the Authorization Code Flow
+3. **Validate ID tokens** properly, checking the signature, expiration, issuer, and audience
+4. **Keep client secrets secure** and never expose them in client-side code
+5. **Use the most secure flow** appropriate for your application type
+6. **Implement proper token storage** using secure cookies or other secure storage mechanisms
+7. **Set appropriate token lifetimes** and implement token rotation
+8. **Validate all user input** and parameters
 
 ## Troubleshooting
 
-### Common Issues
+Common issues and solutions:
 
-1. **Invalid Redirect URI**: Ensure the redirect URI configured in the provider matches the one used in the application
-2. **Missing Scopes**: Ensure the provider is configured with the necessary scopes (e.g., `openid profile email`)
-3. **Invalid Client Credentials**: Verify the client ID and secret are correct
-4. **CORS Issues**: For single-page applications, ensure CORS is properly configured
+1. **Invalid redirect URI**: Ensure the redirect URI matches exactly what's registered with the provider
+2. **Invalid client credentials**: Double-check client ID and secret
+3. **Scope not authorized**: Ensure the requested scopes are enabled for your application
+4. **Token validation errors**: Check that the clock on your server is synchronized
+5. **CORS issues**: For browser-based applications, ensure proper CORS headers are set
 
-### Debugging
+For more detailed logs and debugging, enable debug logging in the application configuration.
 
-You can enable debug logging by setting the appropriate log level in the application configuration.
+## Examples
+
+See the `examples` directory for complete code examples:
+
+- `oauth-client.js`: Example of Authorization Code Flow
+- `device-flow-client.js`: Example of Device Flow
 
 ## References
 
-- [OAuth 2.0 Specification](https://oauth.net/2/)
-- [OpenID Connect Specification](https://openid.net/connect/)
-- [OAuth 2.0 PKCE](https://oauth.net/2/pkce/) 
+- [OAuth 2.0 Specification](https://tools.ietf.org/html/rfc6749)
+- [OpenID Connect Core Specification](https://openid.net/specs/openid-connect-core-1_0.html)
+- [OAuth 2.0 Device Authorization Grant](https://tools.ietf.org/html/rfc8628)
+- [OAuth 2.0 Token Revocation](https://tools.ietf.org/html/rfc7009) 

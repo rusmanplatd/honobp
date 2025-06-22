@@ -20,6 +20,24 @@ A modern, secure REST API boilerplate built with Bun and Hono, featuring multi-t
 - **Rate Limiting**: Protection against abuse with configurable rate limits
 - **Enhanced Security**: Comprehensive security headers and protections
 
+## Features
+
+### Authentication
+- Local authentication with username/password
+- OAuth 2.0 and OpenID Connect (OIDC) integration
+  - Authorization Code Flow with PKCE
+  - Implicit Flow for browser-based applications
+  - Device Flow for IoT and CLI applications
+  - Support for token refresh and revocation
+- Email verification
+- Multi-factor authentication (MFA)
+  - Time-based one-time passwords (TOTP)
+  - SMS verification codes
+  - WebAuthn/FIDO2 support
+- Risk-based authentication
+- Password security policies
+- Login attempt tracking
+
 ## Multi-tenancy
 
 This API supports multi-tenancy through domain-based tenant identification. Each tenant has isolated:
@@ -406,3 +424,24 @@ The health check system monitors:
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Multi-tenancy
+
+honobp is designed with multi-tenancy at its core, allowing you to:
+
+- Isolate data and users between tenants
+- Configure tenant-specific settings and features
+- Manage tenant-specific roles and permissions
+- Provide tenant-level administration
+
+## Examples
+
+The `examples` directory contains sample code demonstrating how to use various features:
+
+- `oauth-client.js`: Example OAuth 2.0 client implementation using the Authorization Code flow
+- `device-flow-client.js`: Example OAuth 2.0 client implementation using the Device flow for IoT and CLI applications
+- `websocket-client.js`: Example WebSocket client for real-time notifications
+
+## Documentation
+
+Detailed documentation is available in the `docs` directory:

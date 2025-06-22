@@ -208,6 +208,9 @@ export const ssoProviders = pgTable('sso_providers', {
   userInfoEndpoint: varchar('userinfo_endpoint', { length: 255 }), // OAuth/OIDC user info endpoint
   jwksUri: varchar('jwks_uri', { length: 255 }), // OIDC JWKS URI for token validation
   endSessionEndpoint: varchar('end_session_endpoint', { length: 255 }), // OIDC logout endpoint
+  deviceAuthorizationEndpoint: varchar('device_authorization_endpoint', { length: 255 }), // OAuth 2.0 device authorization endpoint
+  revocationEndpoint: varchar('revocation_endpoint', { length: 255 }), // OAuth 2.0 token revocation endpoint
+  supportedFlows: jsonb('supported_flows').default('["authorization_code"]'), // Array of supported OAuth flows
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -232,6 +235,27 @@ export const oauthStates = pgTable('oauth_states', {
 // Define OAuth State type
 export type OAuthState = typeof oauthStates.$inferSelect;
 export type NewOAuthState = typeof oauthStates.$inferInsert;
+
+// OAuth Device Codes
+export const oauthDeviceCodes = pgTable('oauth_device_codes', {
+  id: serial('id').primaryKey(),
+  deviceCode: varchar('device_code', { length: 255 }).notNull().unique(),
+  userCode: varchar('user_code', { length: 20 }).notNull().unique(),
+  verificationUri: varchar('verification_uri', { length: 255 }).notNull(),
+  verificationUriComplete: varchar('verification_uri_complete', { length: 512 }),
+  tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  providerId: integer('provider_id').notNull().references(() => ssoProviders.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  scope: varchar('scope', { length: 255 }),
+  status: varchar('status', { length: 20 }).notNull().default('pending'), // pending, authorized, expired, used
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define OAuth Device Code type
+export type OAuthDeviceCode = typeof oauthDeviceCodes.$inferSelect;
+export type NewOAuthDeviceCode = typeof oauthDeviceCodes.$inferInsert;
 
 // MFA Settings
 export const mfaSettings = pgTable('mfa_settings', {

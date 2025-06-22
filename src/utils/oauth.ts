@@ -25,6 +25,32 @@ export function generateAuthorizationUrl(
 }
 
 /**
+ * Generate an OAuth 2.0 implicit flow authorization URL
+ */
+export function generateImplicitFlowUrl(
+  authUrl: string,
+  clientId: string,
+  redirectUri: string,
+  scope: string = 'openid profile email',
+  state: string,
+  responseType: string = 'token id_token',
+  nonce: string,
+  additionalParams: Record<string, string> = {}
+): string {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope,
+    state,
+    response_type: responseType,
+    nonce,
+    ...additionalParams,
+  });
+
+  return `${authUrl}?${params.toString()}`;
+}
+
+/**
  * Exchange authorization code for token
  */
 export async function exchangeCodeForToken(
@@ -55,6 +81,124 @@ export async function exchangeCodeForToken(
   if (!response.ok) {
     const error = await response.text();
     throw new Error(`Failed to exchange code for token: ${error}`);
+  }
+
+  return await response.json();
+}
+
+/**
+ * Request device code for OAuth 2.0 device flow
+ */
+export async function requestDeviceCode(
+  deviceCodeUrl: string,
+  clientId: string,
+  scope: string = 'openid profile email',
+  additionalParams: Record<string, string> = {}
+): Promise<any> {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    scope,
+    ...additionalParams,
+  });
+
+  const response = await fetch(deviceCodeUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Failed to request device code: ${error}`);
+  }
+
+  return await response.json();
+}
+
+/**
+ * Poll for token in device flow
+ */
+export async function pollForDeviceToken(
+  tokenUrl: string,
+  clientId: string,
+  clientSecret: string | null,
+  deviceCode: string,
+  interval: number = 5,
+  additionalParams: Record<string, string> = {}
+): Promise<any> {
+  const params = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+    client_id: clientId,
+    device_code: deviceCode,
+    ...additionalParams,
+  });
+
+  if (clientSecret) {
+    params.append('client_secret', clientSecret);
+  }
+
+  const response = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  });
+
+  const data = await response.json() as Record<string, any>;
+
+  if (!response.ok) {
+    // Handle specific device flow errors
+    if (data.error === 'authorization_pending') {
+      // User hasn't completed authorization yet
+      throw new Error('authorization_pending');
+    } else if (data.error === 'slow_down') {
+      // Need to slow down polling
+      throw new Error('slow_down');
+    } else {
+      throw new Error(`Device token error: ${data.error_description || data.error}`);
+    }
+  }
+
+  return data;
+}
+
+/**
+ * Refresh an access token using a refresh token
+ */
+export async function refreshAccessToken(
+  tokenUrl: string,
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string,
+  scope: string = '',
+  additionalParams: Record<string, string> = {}
+): Promise<any> {
+  const params = new URLSearchParams({
+    grant_type: 'refresh_token',
+    client_id: clientId,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
+    ...additionalParams,
+  });
+
+  if (scope) {
+    params.append('scope', scope);
+  }
+
+  const response = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Failed to refresh token: ${error}`);
   }
 
   return await response.json();
@@ -187,6 +331,34 @@ export async function discoverOIDCEndpoints(issuerUrl: string): Promise<any> {
   } catch (error) {
     throw new Error(`OIDC discovery failed: ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+/**
+ * Revoke an OAuth token
+ */
+export async function revokeToken(
+  revocationUrl: string,
+  clientId: string,
+  clientSecret: string,
+  token: string,
+  tokenTypeHint: 'access_token' | 'refresh_token' = 'access_token'
+): Promise<boolean> {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    token,
+    token_type_hint: tokenTypeHint,
+  });
+
+  const response = await fetch(revocationUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  });
+
+  return response.ok;
 }
 
 /**
