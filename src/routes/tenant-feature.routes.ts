@@ -1,8 +1,8 @@
-import { Hono } from 'hono';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { tenantFeatureRoutes } from '../controllers/tenant-feature.controller';
 import { authMiddleware } from '../middlewares/auth';
 
-const app = new Hono();
+const app = new OpenAPIHono();
 
 // Apply auth middleware
 app.use('*', authMiddleware);

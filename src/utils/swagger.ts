@@ -416,6 +416,45 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
     
     logger.info(`Found ${routeFiles.length} route files`);
     
+    // Read the index.ts file to get the correct API paths
+    const indexPath = path.join(routesDir, 'index.ts');
+    const indexContent = fs.readFileSync(indexPath, 'utf8');
+    const routePathMap: Record<string, string> = {};
+    
+    // Extract route paths from index.ts
+    const routeRegex = /app\.route\(['"]([^'"]+)['"]\s*,\s*([^)]+)\)/g;
+    let match;
+    while ((match = routeRegex.exec(indexContent)) !== null) {
+      const apiPath = match[1];
+      const routeVar = match[2].trim();
+      
+      // Map route variable name to API path
+      routePathMap[routeVar] = apiPath;
+    }
+    
+    // Create a mapping from route file name to API path
+    const routeFileToApiPathMap: Record<string, string> = {};
+    for (const routeFile of routeFiles) {
+      const routeName = routeFile.replace('.routes.ts', '');
+      
+      // Find the matching route variable in the routePathMap
+      for (const [routeVar, apiPath] of Object.entries(routePathMap)) {
+        // Convert route file name to match possible variable names
+        // e.g., 'user-preferences.routes.ts' -> 'userPreferencesRoutes'
+        const camelCaseName = routeName.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+        
+        if (routeVar === `${routeName}Routes` || routeVar === `${camelCaseName}Routes`) {
+          routeFileToApiPathMap[routeFile] = apiPath;
+          break;
+        }
+      }
+      
+      // If no match found, use default pattern
+      if (!routeFileToApiPathMap[routeFile]) {
+        routeFileToApiPathMap[routeFile] = `/api/${routeName}`;
+      }
+    }
+    
     // Ensure paths object is initialized
     if (!swaggerDoc.paths) {
       swaggerDoc.paths = {};
@@ -427,37 +466,22 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
         // Extract route name without extension (e.g., 'auth.routes.ts' -> 'auth')
         const routeName = routeFile.replace('.routes.ts', '');
         
-        // Import the controller file that contains the OpenAPIHono instance
-        const controllerPath = `../controllers/${routeName}.controller`;
-        const controllerModule = await import(controllerPath);
+        // Get the correct API path from the mapping
+        const apiPrefix = routeFileToApiPathMap[routeFile];
         
-        // Get the OpenAPIHono instance - try different naming patterns
-        let routeInstance = controllerModule[`${routeName}Routes`] as OpenAPIHono<any, any>;
+        // Import the route file first to get the OpenAPIHono instance
+        const routePath = `../routes/${routeFile.replace('.ts', '')}`;
+        const routeModule = await import(routePath);
         
-        // If not found with the standard pattern, try alternative patterns
-        if (!routeInstance) {
-          // For hyphenated names like 'email-verification', try both patterns
-          if (routeName.includes('-')) {
-            // Try camelCase version (emailVerificationRoutes)
-            const camelCaseName = routeName.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
-            routeInstance = controllerModule[`${camelCaseName}Routes`] as OpenAPIHono<any, any>;
-            
-            // If still not found, try the exported default
-            if (!routeInstance && controllerModule.default) {
-              routeInstance = controllerModule.default as OpenAPIHono<any, any>;
-            }
-          }
-        }
+        // Check if the route module exports an OpenAPIHono instance
+        const routeDefault = routeModule.default;
         
-        if (routeInstance && typeof routeInstance.getOpenAPIDocument === 'function') {
+        if (routeDefault && typeof routeDefault.getOpenAPIDocument === 'function') {
           // Get OpenAPI document from the route instance
-          const routeOpenAPI = routeInstance.getOpenAPIDocument() as Partial<OpenAPIDocument>;
+          const routeOpenAPI = routeDefault.getOpenAPIDocument() as Partial<OpenAPIDocument>;
           
           // Merge paths from the route's OpenAPI document into the main document
           if (routeOpenAPI && routeOpenAPI.paths) {
-            // Add API prefix to paths
-            const apiPrefix = `/api/${routeName}`;
-            
             for (const [path, methods] of Object.entries(routeOpenAPI.paths)) {
               const fullPath = path.startsWith('/') 
                 ? `${apiPrefix}${path}` 
@@ -525,7 +549,104 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
             logger.warn(`No OpenAPI paths found in ${routeName} routes`);
           }
         } else {
-          logger.warn(`No OpenAPIHono instance found in ${routeName} controller`);
+          // If the route file doesn't export an OpenAPIHono instance directly,
+          // try to import from the controller
+          try {
+            // Import the controller file that contains the OpenAPIHono instance
+            const controllerPath = `../controllers/${routeName}.controller`;
+            const controllerModule = await import(controllerPath);
+            
+            // Get the OpenAPIHono instance - try different naming patterns
+            let routeInstance = controllerModule[`${routeName}Routes`] as OpenAPIHono<any, any>;
+            
+            // If not found with the standard pattern, try alternative patterns
+            if (!routeInstance) {
+              // For hyphenated names like 'email-verification', try both patterns
+              if (routeName.includes('-')) {
+                // Try camelCase version (emailVerificationRoutes)
+                const camelCaseName = routeName.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+                routeInstance = controllerModule[`${camelCaseName}Routes`] as OpenAPIHono<any, any>;
+              }
+            }
+            
+            if (routeInstance && typeof routeInstance.getOpenAPIDocument === 'function') {
+              // Get OpenAPI document from the route instance
+              const routeOpenAPI = routeInstance.getOpenAPIDocument() as Partial<OpenAPIDocument>;
+              
+              // Merge paths from the route's OpenAPI document into the main document
+              if (routeOpenAPI && routeOpenAPI.paths) {
+                for (const [path, methods] of Object.entries(routeOpenAPI.paths)) {
+                  const fullPath = path.startsWith('/') 
+                    ? `${apiPrefix}${path}` 
+                    : `${apiPrefix}/${path}`;
+                    
+                  swaggerDoc.paths[fullPath] = methods;
+                }
+                
+                // Merge components if they exist
+                if (routeOpenAPI.components) {
+                  // Ensure components object exists
+                  if (!swaggerDoc.components) {
+                    swaggerDoc.components = {
+                      securitySchemes: {},
+                      schemas: {},
+                      responses: {},
+                      parameters: {},
+                      examples: {},
+                      requestBodies: {},
+                      headers: {},
+                      links: {},
+                      callbacks: {}
+                    };
+                  }
+                  
+                  // Merge schemas
+                  if (routeOpenAPI.components.schemas) {
+                    if (!swaggerDoc.components.schemas) {
+                      swaggerDoc.components.schemas = {};
+                    }
+                    
+                    const sourceSchemas = routeOpenAPI.components.schemas as Record<string, unknown>;
+                    Object.assign(swaggerDoc.components.schemas, sourceSchemas);
+                  }
+                  
+                  // Merge other component types as needed
+                  ['responses', 'parameters', 'examples', 'requestBodies', 'headers', 'links', 'callbacks'].forEach((componentType) => {
+                    const key = componentType as keyof typeof routeOpenAPI.components;
+                    if (routeOpenAPI.components && routeOpenAPI.components[key]) {
+                      if (!swaggerDoc.components) {
+                        swaggerDoc.components = {
+                          securitySchemes: {},
+                          schemas: {},
+                          responses: {},
+                          parameters: {},
+                          examples: {},
+                          requestBodies: {},
+                          headers: {},
+                          links: {},
+                          callbacks: {}
+                        };
+                      }
+                      
+                      if (!swaggerDoc.components[key]) {
+                        swaggerDoc.components[key] = {};
+                      }
+                      
+                      const source = routeOpenAPI.components[key] as Record<string, unknown>;
+                      const target = swaggerDoc.components[key] as Record<string, unknown>;
+                      Object.assign(target, source);
+                    }
+                  });
+                }
+              } else {
+                logger.warn(`No OpenAPI paths found in ${routeName} controller`);
+              }
+            } else {
+              logger.warn(`No OpenAPIHono instance found in ${routeName} controller`);
+            }
+          } catch (error) {
+            logger.error(`Error processing controller file for ${routeName}:`, error);
+          }
         }
       } catch (error) {
         logger.error(`Error processing route file ${routeFile}:`, error);

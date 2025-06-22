@@ -22,167 +22,6 @@
   ],
   "tags": [],
   "paths": {
-    "/api/health": {
-      "get": {
-        "summary": "Get detailed health status",
-        "description": "Returns detailed health status of the application and its dependencies",
-        "tags": [
-          "health"
-        ],
-        "responses": {
-          "200": {
-            "description": "Health check successful",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/health/livez": {
-      "get": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Kubernetes liveness probe",
-        "description": "Checks if the application is running",
-        "responses": {
-          "200": {
-            "description": "Application is running",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string"
-                    },
-                    "timestamp": {
-                      "type": "string"
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "timestamp"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/health/readyz": {
-      "get": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Kubernetes readiness probe",
-        "description": "Checks if the application is ready to receive traffic",
-        "responses": {
-          "200": {
-            "description": "Application is ready",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string"
-                    },
-                    "timestamp": {
-                      "type": "string"
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "timestamp"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Application is not ready",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string"
-                    },
-                    "timestamp": {
-                      "type": "string"
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "timestamp"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/metrics": {
-      "get": {
-        "summary": "Get Prometheus metrics",
-        "description": "Returns application metrics in Prometheus format",
-        "tags": [
-          "metrics",
-          "observability"
-        ],
-        "responses": {
-          "200": {
-            "description": "Metrics in Prometheus format",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/MetricsResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Metrics are disabled",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string",
-                  "example": "Metrics disabled"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/health/": {
       "get": {
         "tags": [
@@ -330,73 +169,200 @@
         }
       }
     },
-    "/api/permission/": {
+    "/api/health/livez": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Kubernetes liveness probe",
+        "description": "Checks if the application is running",
+        "responses": {
+          "200": {
+            "description": "Application is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "error"
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "timestamp"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/readyz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Kubernetes readiness probe",
+        "description": "Checks if the application is ready to receive traffic",
+        "responses": {
+          "200": {
+            "description": "Application is ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "error"
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "timestamp"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Application is not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "error"
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "timestamp"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/permissions/": {
       "get": {
         "tags": [
           "Permissions"
         ],
-        "summary": "Get all permissions",
-        "description": "Returns a list of all permissions",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "summary": "Get all permissions",
+        "description": "Returns a list of all permissions",
         "responses": {
           "200": {
             "description": "List of permissions",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "createdAt",
-                          "updatedAt"
-                        ]
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
                       }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -404,13 +370,13 @@
         "tags": [
           "Permissions"
         ],
-        "summary": "Create new permission",
-        "description": "Creates a new permission",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "summary": "Create a new permission",
+        "description": "Creates a new permission",
         "requestBody": {
           "content": {
             "application/json": {
@@ -419,7 +385,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 3,
+                    "minLength": 2,
                     "maxLength": 100
                   },
                   "description": {
@@ -435,75 +401,108 @@
         },
         "responses": {
           "201": {
-            "description": "Permission created",
+            "description": "Permission created successfully",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
+                    "id": {
+                      "type": "number"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ]
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
-                    "success",
-                    "data"
+                    "id",
+                    "name"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid input"
+            "description": "Invalid input or permission name already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         }
       }
     },
-    "/api/permission/{id}": {
+    "/api/permissions/:id": {
       "get": {
         "tags": [
           "Permissions"
         ],
-        "summary": "Get permission by ID",
-        "description": "Returns a single permission by ID",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "summary": "Get permission by ID",
+        "description": "Returns a permission by its ID",
         "parameters": [
           {
             "schema": {
@@ -522,53 +521,104 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
+                    "id": {
+                      "type": "number"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ]
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
-                    "success",
-                    "data"
+                    "id",
+                    "name"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid permission ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
                   ]
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           },
           "404": {
-            "description": "Permission not found"
+            "description": "Permission not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -576,13 +626,13 @@
         "tags": [
           "Permissions"
         ],
-        "summary": "Update permission",
-        "description": "Updates an existing permission",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "summary": "Update a permission",
+        "description": "Updates an existing permission",
         "parameters": [
           {
             "schema": {
@@ -601,7 +651,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 3,
+                    "minLength": 2,
                     "maxLength": 100
                   },
                   "description": {
@@ -615,62 +665,110 @@
         },
         "responses": {
           "200": {
-            "description": "Permission updated",
+            "description": "Permission updated successfully",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
+                    "id": {
+                      "type": "number"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ]
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
-                    "success",
-                    "data"
+                    "id",
+                    "name"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid input"
+            "description": "Invalid input or permission name already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           },
           "404": {
-            "description": "Permission not found"
+            "description": "Permission not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -678,13 +776,13 @@
         "tags": [
           "Permissions"
         ],
-        "summary": "Delete permission",
-        "description": "Deletes an existing permission",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "summary": "Delete a permission",
+        "description": "Deletes a permission by its ID",
         "parameters": [
           {
             "schema": {
@@ -697,159 +795,39 @@
         ],
         "responses": {
           "200": {
-            "description": "Permission deleted",
+            "description": "Permission deleted successfully",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
                     "message": {
                       "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Permission not found"
-          }
-        }
-      }
-    },
-    "/api/permission/roles/{roleId}/assign": {
-      "post": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Assign permission to role",
-        "description": "Assigns a permission to a role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roleId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "permissionId": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "exclusiveMinimum": true
-                  }
-                },
-                "required": [
-                  "permissionId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Permission assigned to role",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
+                    "message",
+                    "success"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role or permission not found"
-          }
-        }
-      }
-    },
-    "/api/permission/roles/{roleId}/permissions/{permissionId}": {
-      "delete": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Remove permission from role",
-        "description": "Removes a permission from a role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roleId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "permissionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Permission removed from role",
+            "description": "Invalid permission ID",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
                     "message": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "success",
                     "message"
                   ]
                 }
@@ -857,283 +835,58 @@
             }
           },
           "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role-permission association not found"
-          }
-        }
-      }
-    },
-    "/api/permission/users/{userId}/assign": {
-      "post": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Assign permission to user",
-        "description": "Assigns a permission directly to a user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "permissionId": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "exclusiveMinimum": true
-                  }
-                },
-                "required": [
-                  "permissionId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Permission assigned to user",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
                     "message": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "success",
                     "message"
                   ]
                 }
               }
             }
           },
-          "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "User or permission not found"
-          }
-        }
-      }
-    },
-    "/api/permission/users/{userId}/permissions/{permissionId}": {
-      "delete": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Remove permission from user",
-        "description": "Removes a direct permission from a user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "permissionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Permission removed from user",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
                     "message": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "success",
                     "message"
                   ]
                 }
               }
             }
           },
-          "401": {
-            "description": "Unauthorized"
-          },
           "404": {
-            "description": "User-permission association not found"
-          }
-        }
-      }
-    },
-    "/api/permission/users/{userId}/direct": {
-      "get": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Get user direct permissions",
-        "description": "Returns all direct permissions assigned to a user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of user direct permissions",
+            "description": "Permission not found",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "success",
-                    "data"
+                    "message"
                   ]
                 }
               }
             }
-          },
-          "401": {
-            "description": "Unauthorized"
-          }
-        }
-      }
-    },
-    "/api/permission/users/{userId}/all": {
-      "get": {
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Get all user permissions",
-        "description": "Returns all permissions a user has (from roles and direct assignments)",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of all user permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
           }
         }
       }
@@ -1937,7 +1690,7 @@
         }
       }
     },
-    "/api/role/": {
+    "/api/roles/": {
       "get": {
         "tags": [
           "Roles"
@@ -2198,7 +1951,7 @@
         }
       }
     },
-    "/api/role/:id": {
+    "/api/roles/:id": {
       "get": {
         "tags": [
           "Roles"
@@ -2646,7 +2399,7 @@
         }
       }
     },
-    "/api/tenant/": {
+    "/api/tenants/": {
       "get": {
         "tags": [
           "Tenants"
@@ -2920,7 +2673,7 @@
         }
       }
     },
-    "/api/tenant/{id}": {
+    "/api/tenants/{id}": {
       "get": {
         "tags": [
           "Tenants"
@@ -3251,7 +3004,7 @@
         }
       }
     },
-    "/api/tenant/{id}/settings": {
+    "/api/tenants/{id}/settings": {
       "get": {
         "tags": [
           "Tenants"
@@ -3434,7 +3187,7 @@
         }
       }
     },
-    "/api/tenant/{id}/metadata": {
+    "/api/tenants/{id}/metadata": {
       "get": {
         "tags": [
           "Tenants"
@@ -3617,7 +3370,7 @@
         }
       }
     },
-    "/api/tenant/{id}/activate": {
+    "/api/tenants/{id}/activate": {
       "post": {
         "tags": [
           "Tenants"
@@ -3733,7 +3486,7 @@
         }
       }
     },
-    "/api/tenant/{id}/deactivate": {
+    "/api/tenants/{id}/deactivate": {
       "post": {
         "tags": [
           "Tenants"
@@ -3849,7 +3602,7 @@
         }
       }
     },
-    "/api/tenant/{id}/branding": {
+    "/api/tenants/{id}/branding": {
       "get": {
         "tags": [
           "Tenants"
@@ -4032,7 +3785,7 @@
         }
       }
     },
-    "/api/tenant/{id}/usage": {
+    "/api/tenants/{id}/usage": {
       "get": {
         "tags": [
           "Tenants"
@@ -4104,7 +3857,7 @@
         }
       }
     },
-    "/api/tenant/{id}/usage/quota": {
+    "/api/tenants/{id}/usage/quota": {
       "put": {
         "tags": [
           "Tenants"
@@ -4238,7 +3991,7 @@
         }
       }
     },
-    "/api/tenant/{id}/usage/reset": {
+    "/api/tenants/{id}/usage/reset": {
       "post": {
         "tags": [
           "Tenants"
@@ -4354,7 +4107,7 @@
         }
       }
     },
-    "/api/tenant/{id}/features": {
+    "/api/tenants/{id}/features": {
       "get": {
         "tags": [
           "Tenants"
@@ -4537,7 +4290,7 @@
         }
       }
     },
-    "/api/tenant/{id}/rate-limits": {
+    "/api/tenants/{id}/rate-limits": {
       "get": {
         "tags": [
           "Tenants"
@@ -4790,7 +4543,7 @@
         }
       }
     },
-    "/api/tenant/{id}/analytics": {
+    "/api/tenants/{id}/analytics": {
       "get": {
         "tags": [
           "Tenants"
@@ -4942,7 +4695,7 @@
         }
       }
     },
-    "/api/tenant/{id}/onboarding/start": {
+    "/api/tenants/{id}/onboarding/start": {
       "post": {
         "tags": [
           "Tenants"
@@ -5061,7 +4814,7 @@
         }
       }
     },
-    "/api/tenant/{id}/onboarding/status": {
+    "/api/tenants/{id}/onboarding/status": {
       "get": {
         "tags": [
           "Tenants"
@@ -5182,7 +4935,2642 @@
         }
       }
     },
-    "/api/tenant/{id}/onboarding/steps/{stepId}/complete": {
+    "/api/tenants/{id}/onboarding/steps/{stepId}/complete": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Complete tenant onboarding step",
+        "description": "Marks an onboarding step as completed",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "stepId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Onboarding step completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "stepId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "completed"
+                          ]
+                        },
+                        "completedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "stepId",
+                        "status",
+                        "completedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant or step not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get all tenants",
+        "description": "Returns a list of all tenants",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "includeInactive",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of tenants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "number"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": "string"
+                          },
+                          "settings": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "metadata": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "nullable": true
+                            }
+                          },
+                          "branding": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "nullable": true
+                            }
+                          },
+                          "usageQuota": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "usageCount": {
+                            "type": "number"
+                          },
+                          "lastActivityAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "domain",
+                          "settings",
+                          "status",
+                          "metadata",
+                          "branding",
+                          "usageQuota",
+                          "usageCount",
+                          "lastActivityAt",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Create new tenant",
+        "description": "Creates a new tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  },
+                  "domain": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  },
+                  "settings": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "branding": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "usageQuota": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "name",
+                  "domain"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tenant created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant by ID",
+        "description": "Returns a single tenant by ID",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant",
+        "description": "Updates an existing tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  },
+                  "domain": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  },
+                  "settings": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "branding": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "usageQuota": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Delete tenant",
+        "description": "Deletes an existing tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/settings": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant settings",
+        "description": "Returns settings for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant settings",
+        "description": "Updates settings for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant settings updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/metadata": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant metadata",
+        "description": "Returns metadata for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant metadata",
+        "description": "Updates metadata for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant metadata updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/activate": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Activate tenant",
+        "description": "Activates a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant activated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Deactivate tenant",
+        "description": "Deactivates a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant deactivated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/branding": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant branding",
+        "description": "Returns branding for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant branding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant branding",
+        "description": "Updates branding for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant branding updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/usage": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant usage",
+        "description": "Returns usage statistics for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant usage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "usageCount",
+                        "usageQuota",
+                        "lastActivityAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/usage/quota": {
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant usage quota",
+        "description": "Updates usage quota for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quota": {
+                    "type": "number",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "quota"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant usage quota updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/usage/reset": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Reset tenant usage",
+        "description": "Resets usage count for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant usage reset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/features": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant feature flags",
+        "description": "Returns feature flags for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant feature flags",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant feature flags",
+        "description": "Updates feature flags for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant feature flags updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/rate-limits": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant rate limits",
+        "description": "Returns rate limit settings for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant rate limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "requestsPerMinute": {
+                          "type": "number"
+                        },
+                        "requestsPerHour": {
+                          "type": "number"
+                        },
+                        "requestsPerDay": {
+                          "type": "number"
+                        },
+                        "overrideGlobalLimits": {
+                          "type": "boolean"
+                        },
+                        "pathSpecificLimits": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "requestsPerMinute": {
+                                "type": "number"
+                              },
+                              "requestsPerHour": {
+                                "type": "number"
+                              },
+                              "requestsPerDay": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "requestsPerMinute",
+                        "requestsPerHour",
+                        "requestsPerDay",
+                        "overrideGlobalLimits",
+                        "pathSpecificLimits"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Update tenant rate limits",
+        "description": "Updates rate limit settings for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "requestsPerMinute": {
+                    "type": "number"
+                  },
+                  "requestsPerHour": {
+                    "type": "number"
+                  },
+                  "requestsPerDay": {
+                    "type": "number"
+                  },
+                  "overrideGlobalLimits": {
+                    "type": "boolean"
+                  },
+                  "pathSpecificLimits": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "requestsPerMinute": {
+                          "type": "number"
+                        },
+                        "requestsPerHour": {
+                          "type": "number"
+                        },
+                        "requestsPerDay": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant rate limits updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "settings": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "branding": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "usageQuota": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "usageCount": {
+                          "type": "number"
+                        },
+                        "lastActivityAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "domain",
+                        "settings",
+                        "status",
+                        "metadata",
+                        "branding",
+                        "usageQuota",
+                        "usageCount",
+                        "lastActivityAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/analytics": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant analytics",
+        "description": "Returns analytics data for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ]
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "startDate",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "endDate",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "totalRequests": {
+                          "type": "number"
+                        },
+                        "averageResponseTime": {
+                          "type": "number"
+                        },
+                        "errorRate": {
+                          "type": "number"
+                        },
+                        "activeUsers": {
+                          "type": "number"
+                        },
+                        "requestsByPath": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "requestsByMethod": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "requestsByDay": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "topUsers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "number"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "requestCount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "userId",
+                              "name",
+                              "email",
+                              "requestCount"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "totalRequests",
+                        "averageResponseTime",
+                        "errorRate",
+                        "activeUsers",
+                        "requestsByPath",
+                        "requestsByMethod",
+                        "requestsByDay",
+                        "topUsers"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/onboarding/start": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Start tenant onboarding",
+        "description": "Initiates the onboarding process for a tenant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "welcomeEmail": {
+                    "type": "boolean"
+                  },
+                  "setupAdmin": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant onboarding started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "onboardingId": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "in_progress",
+                                  "completed",
+                                  "skipped"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "status"
+                            ]
+                          }
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "onboardingId",
+                        "steps",
+                        "startedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/onboarding/status": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Get tenant onboarding status",
+        "description": "Returns the current status of tenant onboarding",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant onboarding status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "onboardingId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "not_started",
+                            "in_progress",
+                            "completed"
+                          ]
+                        },
+                        "progress": {
+                          "type": "number"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "in_progress",
+                                  "completed",
+                                  "skipped"
+                                ]
+                              },
+                              "completedAt": {
+                                "type": "string",
+                                "nullable": true,
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "status",
+                              "completedAt"
+                            ]
+                          }
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "completedAt": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "onboardingId",
+                        "status",
+                        "progress",
+                        "steps",
+                        "startedAt",
+                        "completedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Tenant not found or onboarding not started"
+          }
+        }
+      }
+    },
+    "/api/tenants/{tenantId}/{id}/onboarding/steps/{stepId}/complete": {
       "post": {
         "tags": [
           "Tenants"
@@ -6118,7 +8506,7 @@
         }
       }
     },
-    "/api/tenant-role-template/": {
+    "/api/tenant-role-templates/": {
       "get": {
         "tags": [
           "Tenant Role Templates"
@@ -6312,7 +8700,7 @@
         }
       }
     },
-    "/api/tenant-role-template/{id}": {
+    "/api/tenant-role-templates/{id}": {
       "get": {
         "tags": [
           "Tenant Role Templates"
@@ -6577,7 +8965,7 @@
         }
       }
     },
-    "/api/tenant-role-template/{id}/apply/{tenantId}": {
+    "/api/tenant-role-templates/{id}/apply/{tenantId}": {
       "post": {
         "tags": [
           "Tenant Role Templates"
@@ -8210,13 +10598,13 @@
         }
       }
     },
-    "/api/notification/": {
+    "/api/notifications/": {
       "get": {
         "tags": [
           "Notifications"
         ],
         "summary": "Get user notifications",
-        "description": "Get notifications for the authenticated user",
+        "description": "Returns a list of notifications for the current user",
         "security": [
           {
             "bearerAuth": []
@@ -8243,18 +10631,18 @@
             "schema": {
               "type": "string",
               "enum": [
-                "read",
-                "unread"
+                "true",
+                "false"
               ]
             },
             "required": false,
-            "name": "status",
+            "name": "read",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Notifications retrieved successfully",
+            "description": "List of notifications",
             "content": {
               "application/json": {
                 "schema": {
@@ -8264,69 +10652,84 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "notifications": {
-                          "type": "array",
-                          "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "number"
+                          },
+                          "userId": {
+                            "type": "number"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "data": {
                             "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "number"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "content": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "readAt": {
-                                "type": "string",
-                                "nullable": true,
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "title",
-                              "content",
-                              "type",
-                              "status",
-                              "createdAt"
-                            ]
+                            "additionalProperties": {
+                              "nullable": true
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "readAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
                           }
                         },
-                        "total": {
-                          "type": "number"
-                        },
+                        "required": [
+                          "id",
+                          "userId",
+                          "title",
+                          "message",
+                          "type",
+                          "read",
+                          "createdAt",
+                          "readAt"
+                        ]
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
                         "page": {
                           "type": "number"
                         },
                         "limit": {
                           "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "totalPages": {
+                          "type": "number"
                         }
                       },
                       "required": [
-                        "notifications",
-                        "total",
                         "page",
-                        "limit"
+                        "limit",
+                        "total",
+                        "totalPages"
                       ]
                     }
                   },
                   "required": [
                     "success",
-                    "data"
+                    "data",
+                    "pagination"
                   ]
                 }
               }
@@ -8340,17 +10743,164 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Send notification",
+        "description": "Sends a notification to one or more users (admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "number"
+                  },
+                  "userIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "channels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "push",
+                        "sms",
+                        "inApp"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "message",
+                  "type"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Notification sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
                     },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8364,13 +10914,13 @@
         }
       }
     },
-    "/api/notification/count": {
+    "/api/notifications/count": {
       "get": {
         "tags": [
           "Notifications"
         ],
         "summary": "Get unread notification count",
-        "description": "Get count of unread notifications for the authenticated user",
+        "description": "Returns the count of unread notifications for the current user",
         "security": [
           {
             "bearerAuth": []
@@ -8378,7 +10928,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Notification count retrieved successfully",
+            "description": "Unread notification count",
             "content": {
               "application/json": {
                 "schema": {
@@ -8387,21 +10937,13 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "count": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "count"
-                      ]
+                    "count": {
+                      "type": "number"
                     }
                   },
                   "required": [
                     "success",
-                    "data"
+                    "count"
                   ]
                 }
               }
@@ -8415,17 +10957,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8439,13 +10974,13 @@
         }
       }
     },
-    "/api/notification/:id/read": {
+    "/api/notifications/:id/read": {
       "put": {
         "tags": [
           "Notifications"
         ],
         "summary": "Mark notification as read",
-        "description": "Mark a specific notification as read",
+        "description": "Marks a specific notification as read",
         "security": [
           {
             "bearerAuth": []
@@ -8463,7 +10998,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Notification marked as read successfully",
+            "description": "Notification marked as read",
             "content": {
               "application/json": {
                 "schema": {
@@ -8492,17 +11027,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8521,17 +11049,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8545,13 +11066,13 @@
         }
       }
     },
-    "/api/notification/read-all": {
+    "/api/notifications/read-all": {
       "put": {
         "tags": [
           "Notifications"
         ],
         "summary": "Mark all notifications as read",
-        "description": "Mark all notifications as read for the authenticated user",
+        "description": "Marks all notifications for the current user as read",
         "security": [
           {
             "bearerAuth": []
@@ -8559,7 +11080,7 @@
         ],
         "responses": {
           "200": {
-            "description": "All notifications marked as read successfully",
+            "description": "All notifications marked as read",
             "content": {
               "application/json": {
                 "schema": {
@@ -8588,17 +11109,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8612,13 +11126,13 @@
         }
       }
     },
-    "/api/notification/:id": {
+    "/api/notifications/:id": {
       "delete": {
         "tags": [
           "Notifications"
         ],
         "summary": "Delete notification",
-        "description": "Delete a specific notification",
+        "description": "Deletes a specific notification",
         "security": [
           {
             "bearerAuth": []
@@ -8636,7 +11150,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Notification deleted successfully",
+            "description": "Notification deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -8665,17 +11179,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8694,17 +11201,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8718,13 +11218,13 @@
         }
       }
     },
-    "/api/notification/preferences": {
+    "/api/notifications/preferences": {
       "get": {
         "tags": [
           "Notifications"
         ],
         "summary": "Get notification preferences",
-        "description": "Get notification preferences for the authenticated user",
+        "description": "Returns the notification preferences for the current user",
         "security": [
           {
             "bearerAuth": []
@@ -8732,7 +11232,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Notification preferences retrieved successfully",
+            "description": "Notification preferences",
             "content": {
               "application/json": {
                 "schema": {
@@ -8741,43 +11241,33 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "data": {
+                    "preferences": {
                       "type": "object",
                       "properties": {
-                        "preferences": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "category": {
-                                "type": "string"
-                              },
-                              "channels": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "enabled": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "category",
-                              "channels",
-                              "enabled"
-                            ]
-                          }
+                        "email": {
+                          "type": "boolean"
+                        },
+                        "push": {
+                          "type": "boolean"
+                        },
+                        "sms": {
+                          "type": "boolean"
+                        },
+                        "inApp": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
-                        "preferences"
+                        "email",
+                        "push",
+                        "sms",
+                        "inApp"
                       ]
                     }
                   },
                   "required": [
                     "success",
-                    "data"
+                    "preferences"
                   ]
                 }
               }
@@ -8791,17 +11281,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -8819,7 +11302,7 @@
           "Notifications"
         ],
         "summary": "Update notification preferences",
-        "description": "Update notification preferences for the authenticated user",
+        "description": "Updates the notification preferences for the current user",
         "security": [
           {
             "bearerAuth": []
@@ -8831,23 +11314,24 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "category": {
-                    "type": "string"
+                  "email": {
+                    "type": "boolean"
                   },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
+                  "push": {
+                    "type": "boolean"
                   },
-                  "enabled": {
+                  "sms": {
+                    "type": "boolean"
+                  },
+                  "inApp": {
                     "type": "boolean"
                   }
                 },
                 "required": [
-                  "category",
-                  "channels",
-                  "enabled"
+                  "email",
+                  "push",
+                  "sms",
+                  "inApp"
                 ]
               }
             }
@@ -8855,7 +11339,49 @@
         },
         "responses": {
           "200": {
-            "description": "Notification preferences updated successfully",
+            "description": "Notification preferences updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "preferences": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "boolean"
+                        },
+                        "push": {
+                          "type": "boolean"
+                        },
+                        "sms": {
+                          "type": "boolean"
+                        },
+                        "inApp": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "push",
+                        "sms",
+                        "inApp"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "preferences"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
@@ -8866,41 +11392,72 @@
                     },
                     "message": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/templates": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Get notification templates",
+        "description": "Returns all notification templates (admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "preference": {
-                          "type": "object",
-                          "properties": {
-                            "category": {
-                              "type": "string"
-                            },
-                            "channels": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "enabled": {
-                              "type": "boolean"
-                            }
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "number"
                           },
-                          "required": [
-                            "category",
-                            "channels",
-                            "enabled"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "preference"
-                      ]
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "template": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "type",
+                          "template"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "templates"
                   ]
                 }
               }
@@ -8908,76 +11465,6 @@
           },
           "401": {
             "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notification/devices/websocket": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Register WebSocket device",
-        "description": "Register a WebSocket device for the authenticated user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "deviceToken": {
-                    "type": "string",
-                    "minLength": 10,
-                    "maxLength": 255
-                  },
-                  "deviceName": {
-                    "type": "string"
-                  },
-                  "deviceType": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "deviceToken"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "WebSocket device registered successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -8988,288 +11475,6 @@
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "deviceId": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "deviceId"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notification/devices/websocket/:token": {
-      "delete": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Unregister WebSocket device",
-        "description": "Unregister a WebSocket device for the authenticated user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "token",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "WebSocket device unregistered successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Device not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notification/admin/send": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Create notification for specific user",
-        "description": "Create and send a notification to a specific user (admin only)",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error",
-                      "success"
-                    ]
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "sms",
-                        "push",
-                        "in-app"
-                      ]
-                    }
-                  },
-                  "metadata": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  },
-                  "expiresAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "title",
-                  "content",
-                  "type"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Notification created and sent successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "notificationId": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "notificationId"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -9281,102 +11486,7 @@
             }
           },
           "403": {
-            "description": "Forbidden - Requires admin permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notification/admin/send-tenant": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Send notification to all users in tenant",
-        "description": "Create and send a notification to all users in the current tenant (admin only)",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "content": {
-                    "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error",
-                      "success"
-                    ]
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "sms",
-                        "push",
-                        "in-app",
-                        "websocket"
-                      ]
-                    }
-                  },
-                  "metadata": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "content",
-                  "type"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant notification sent successfully",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -9396,154 +11506,80 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden - Requires admin permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
           }
         }
       }
     },
-    "/api/notification/batch": {
+    "/api/notifications/batch": {
       "post": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Send batch notifications to multiple users",
-        "description": "Send the same notification to multiple users at once",
+        "summary": "Send batch notification",
+        "description": "Sends a notification to a batch of users based on role, tenant, or filter (admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "userIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    },
-                    "minItems": 1,
-                    "maxItems": 1000
-                  },
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error",
-                      "success"
-                    ],
-                    "default": "info"
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "sms",
-                        "push",
-                        "in-app",
-                        "websocket"
-                      ]
-                    },
-                    "default": [
-                      "in-app",
-                      "websocket"
-                    ]
-                  },
-                  "metadata": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  },
-                  "templateId": {
+                  "roleId": {
                     "type": "number"
                   },
-                  "expiresAt": {
-                    "type": "string",
-                    "format": "date-time"
+                  "tenantId": {
+                    "type": "number"
+                  },
+                  "filter": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "channels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "push",
+                        "sms",
+                        "inApp"
+                      ]
+                    }
                   }
                 },
                 "required": [
-                  "userIds",
                   "title",
-                  "content",
-                  "type",
-                  "channels"
+                  "message",
+                  "type"
                 ]
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Batch notification sent successfully",
+          "201": {
+            "description": "Batch notification sent",
             "content": {
               "application/json": {
                 "schema": {
@@ -9552,25 +11588,13 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "success": {
-                          "type": "number"
-                        },
-                        "failed": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "success",
-                        "failed"
-                      ]
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "data"
+                    "message"
                   ]
                 }
               }
@@ -9584,17 +11608,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -9605,25 +11622,40 @@
               }
             }
           },
-          "500": {
-            "description": "Internal server error",
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
                     },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -9637,111 +11669,89 @@
         }
       }
     },
-    "/api/notification/targeted": {
+    "/api/notifications/targeted": {
       "post": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Send targeted notifications based on user activity",
-        "description": "Send notifications to users filtered by their activity patterns",
+        "summary": "Send targeted notification",
+        "description": "Sends a notification to users based on their activity (admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
+                  "activityType": {
+                    "type": "string"
                   },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error",
-                      "success"
-                    ],
-                    "default": "info"
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "sms",
-                        "push",
-                        "in-app",
-                        "websocket"
-                      ]
-                    },
-                    "default": [
-                      "in-app",
-                      "websocket"
-                    ]
-                  },
-                  "metadata": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  },
-                  "templateId": {
-                    "type": "number"
-                  },
-                  "expiresAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "activityFilter": {
+                  "timeframe": {
                     "type": "object",
                     "properties": {
-                      "lastActiveAfter": {
+                      "unit": {
                         "type": "string",
-                        "format": "date-time"
+                        "enum": [
+                          "minutes",
+                          "hours",
+                          "days"
+                        ]
                       },
-                      "lastActiveBefore": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "hasLoggedInSince": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "hasNotLoggedInSince": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "withPermission": {
-                        "type": "string"
-                      },
-                      "withRole": {
+                      "value": {
                         "type": "number"
                       }
+                    },
+                    "required": [
+                      "unit",
+                      "value"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "nullable": true
+                    }
+                  },
+                  "channels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "push",
+                        "sms",
+                        "inApp"
+                      ]
                     }
                   }
                 },
                 "required": [
+                  "activityType",
+                  "timeframe",
                   "title",
-                  "content",
-                  "type",
-                  "channels",
-                  "activityFilter"
+                  "message",
+                  "type"
                 ]
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Targeted notifications sent successfully",
+          "201": {
+            "description": "Targeted notification sent",
             "content": {
               "application/json": {
                 "schema": {
@@ -9750,29 +11760,13 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "success": {
-                          "type": "number"
-                        },
-                        "failed": {
-                          "type": "number"
-                        },
-                        "total": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "success",
-                        "failed",
-                        "total"
-                      ]
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "data"
+                    "message"
                   ]
                 }
               }
@@ -9786,17 +11780,10 @@
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
                     }
                   },
                   "required": [
@@ -9807,25 +11794,40 @@
               }
             }
           },
-          "500": {
-            "description": "Internal server error",
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "success": {
-                      "type": "boolean",
-                      "default": false
+                      "type": "boolean"
                     },
                     "message": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
                     },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -10255,7 +12257,7 @@
         }
       }
     },
-    "/api/user-preferences/": {
+    "/api/preferences/": {
       "get": {
         "tags": [
           "User Preferences"
@@ -10551,7 +12553,7 @@
         }
       }
     },
-    "/api/user-preferences/theme": {
+    "/api/preferences/theme": {
       "put": {
         "tags": [
           "User Preferences"
@@ -10650,7 +12652,7 @@
         }
       }
     },
-    "/api/user-preferences/language": {
+    "/api/preferences/language": {
       "put": {
         "tags": [
           "User Preferences"
@@ -10749,7 +12751,7 @@
         }
       }
     },
-    "/api/user-preferences/timezone": {
+    "/api/preferences/timezone": {
       "put": {
         "tags": [
           "User Preferences"
@@ -10848,7 +12850,7 @@
         }
       }
     },
-    "/api/user-preferences/datetime-formats": {
+    "/api/preferences/datetime-formats": {
       "put": {
         "tags": [
           "User Preferences"
@@ -10951,7 +12953,7 @@
         }
       }
     },
-    "/api/user-preferences/default-tenant": {
+    "/api/preferences/default-tenant": {
       "put": {
         "tags": [
           "User Preferences"
@@ -11051,7 +13053,7 @@
         }
       }
     },
-    "/api/user-preferences/accessibility": {
+    "/api/preferences/accessibility": {
       "put": {
         "tags": [
           "User Preferences"
@@ -11153,7 +13155,7 @@
         }
       }
     },
-    "/api/user-preferences/custom-settings": {
+    "/api/preferences/custom-settings": {
       "put": {
         "tags": [
           "User Preferences"
@@ -11255,7 +13257,7 @@
         }
       }
     },
-    "/api/tenant-feature/{tenantId}/features": {
+    "/api/tenant-features/{tenantId}/features": {
       "get": {
         "tags": [
           "Tenant Features"
@@ -11534,7 +13536,7 @@
         }
       }
     },
-    "/api/tenant-feature/{tenantId}/features/{featureKey}": {
+    "/api/tenant-features/{tenantId}/features/{featureKey}": {
       "get": {
         "tags": [
           "Tenant Features"
@@ -11922,7 +13924,7 @@
         }
       }
     },
-    "/api/tenant-feature/{tenantId}/features/copy/{sourceTenantId}": {
+    "/api/tenant-features/{tenantId}/features/copy/{sourceTenantId}": {
       "post": {
         "tags": [
           "Tenant Features"
@@ -12055,7 +14057,7 @@
         }
       }
     },
-    "/api/permission-group/": {
+    "/api/permission-groups/": {
       "get": {
         "tags": [
           "Permission Groups"
@@ -12292,7 +14294,7 @@
         }
       }
     },
-    "/api/permission-group/{id}": {
+    "/api/permission-groups/{id}": {
       "get": {
         "tags": [
           "Permission Groups"
@@ -12729,7 +14731,7 @@
         }
       }
     },
-    "/api/user/": {
+    "/api/users/": {
       "get": {
         "tags": [
           "Users"
@@ -13056,7 +15058,7 @@
         }
       }
     },
-    "/api/user/{id}": {
+    "/api/users/{id}": {
       "get": {
         "tags": [
           "Users"

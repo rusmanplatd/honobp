@@ -1,10 +1,10 @@
-import { Hono } from 'hono';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { userPreferencesRoutes } from '../controllers/user-preferences.controller';
 
 // Create router
-const userPreferencesRouter = new Hono();
+const userPreferencesRouter = new OpenAPIHono();
 
 // Apply auth middleware to all routes
 userPreferencesRouter.use('*', authMiddleware);
