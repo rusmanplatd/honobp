@@ -76,7 +76,7 @@ try {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>API Documentation</title>
-  <link rel="stylesheet" href="./swagger-ui/swagger-ui.css">
+  <link rel="stylesheet" href="/docs/swagger-ui/swagger-ui.css">
   <style>
     body {
       margin: 0;
@@ -90,11 +90,11 @@ try {
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="./swagger-ui/swagger-ui-bundle.js"></script>
+  <script src="/docs/swagger-ui/swagger-ui-bundle.js"></script>
   <script>
     window.onload = function() {
       SwaggerUIBundle({
-        url: "./openapi.json",
+        url: "/docs/openapi.json",
         dom_id: '#swagger-ui',
         deepLinking: true,
         presets: [
