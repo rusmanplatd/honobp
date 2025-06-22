@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Queue Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    .queue-card {
+      margin-bottom: 20px;
+    }
+    .status-badge {
+      margin-right: 5px;
+    }
+    .job-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .job-item {
+      cursor: pointer;
+    }
+    .job-details {
+      font-family: monospace;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .refresh-btn {
+      margin-left: 10px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1">Job Queue Dashboard</span>
+      <div class="d-flex">
+        <input type="text" id="token-input" class="form-control me-2" placeholder="Auth Token">
+        <button id="login-btn" class="btn btn-outline-success">Login</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="row mb-4">
+      <div class="col">
+        <div class="d-flex justify-content-between align-items-center">
+          <h2>Queues <span id="queue-count" class="badge bg-primary">0</span></h2>
+          <button id="refresh-queues" class="btn btn-primary">Refresh</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-8">
+        <div id="queues-container" class="mb-4">
+          <div class="alert alert-info">Please login to view queues</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header">
+            <h5>Job Details</h5>
+          </div>
+          <div class="card-body">
+            <div id="job-details" class="job-details">
+              Select a job to view details
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Job Queue Item Template -->
+  <template id="queue-template">
+    <div class="card queue-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="queue-name mb-0"></h5>
+        <button class="btn btn-sm btn-outline-primary refresh-btn">Refresh</button>
+      </div>
+      <div class="card-body">
+        <div class="queue-stats mb-3">
+          <span class="badge bg-primary status-badge">Pending: <span class="pending-count">0</span></span>
+          <span class="badge bg-info status-badge">Active: <span class="active-count">0</span></span>
+          <span class="badge bg-success status-badge">Completed: <span class="completed-count">0</span></span>
+          <span class="badge bg-danger status-badge">Failed: <span class="failed-count">0</span></span>
+          <span class="badge bg-warning status-badge">Delayed: <span class="delayed-count">0</span></span>
+        </div>
+        <ul class="nav nav-tabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target=".pending-tab" type="button">Pending</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target=".active-tab" type="button">Active</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target=".completed-tab" type="button">Completed</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target=".failed-tab" type="button">Failed</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target=".delayed-tab" type="button">Delayed</button>
+          </li>
+        </ul>
+        <div class="tab-content mt-2">
+          <div class="tab-pane fade show active pending-tab">
+            <div class="list-group job-list pending-jobs"></div>
+          </div>
+          <div class="tab-pane fade active-tab">
+            <div class="list-group job-list active-jobs"></div>
+          </div>
+          <div class="tab-pane fade completed-tab">
+            <div class="list-group job-list completed-jobs"></div>
+          </div>
+          <div class="tab-pane fade failed-tab">
+            <div class="list-group job-list failed-jobs">
+            </div>
+          </div>
+          <div class="tab-pane fade delayed-tab">
+            <div class="list-group job-list delayed-jobs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Job Item Template -->
+  <template id="job-item-template">
+    <a href="#" class="list-group-item list-group-item-action job-item">
+      <div class="d-flex w-100 justify-content-between">
+        <h6 class="mb-1 job-name"></h6>
+        <small class="job-id"></small>
+      </div>
+      <div class="d-flex w-100 justify-content-between">
+        <small class="job-created"></small>
+        <div class="job-actions">
+          <button class="btn btn-sm btn-primary retry-job-btn d-none">Retry</button>
+          <button class="btn btn-sm btn-danger delete-job-btn">Delete</button>
+        </div>
+      </div>
+    </a>
+  </template>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const API_BASE = '/api/jobs';
+      let authToken = localStorage.getItem('jobDashboardToken');
+      
+      // Elements
+      const tokenInput = document.getElementById('token-input');
+      const loginBtn = document.getElementById('login-btn');
+      const refreshQueuesBtn = document.getElementById('refresh-queues');
+      const queuesContainer = document.getElementById('queues-container');
+      const queueCountEl = document.getElementById('queue-count');
+      const jobDetailsEl = document.getElementById('job-details');
+      
+      // Templates
+      const queueTemplate = document.getElementById('queue-template');
+      const jobItemTemplate = document.getElementById('job-item-template');
+      
+      // Set token from storage if available
+      if (authToken) {
+        tokenInput.value = authToken;
+        loadQueues();
+      }
+      
+      // Event listeners
+      loginBtn.addEventListener('click', () => {
+        authToken = tokenInput.value.trim();
+        if (authToken) {
+          localStorage.setItem('jobDashboardToken', authToken);
+          loadQueues();
+        }
+      });
+      
+      refreshQueuesBtn.addEventListener('click', loadQueues);
+      
+      // Load queues
+      async function loadQueues() {
+        if (!authToken) return;
+        
+        try {
+          const response = await fetch(API_BASE, {
+            headers: {
+              'Authorization': `Bearer ${authToken}`
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          renderQueues(data.queues || []);
+        } catch (error) {
+          console.error('Error loading queues:', error);
+          queuesContainer.innerHTML = `
+            <div class="alert alert-danger">
+              Failed to load queues: ${error.message}
+            </div>
+          `;
+        }
+      }
+      
+      // Render queues
+      function renderQueues(queues) {
+        queuesContainer.innerHTML = '';
+        queueCountEl.textContent = queues.length;
+        
+        if (queues.length === 0) {
+          queuesContainer.innerHTML = `
+            <div class="alert alert-info">
+              No queues found
+            </div>
+          `;
+          return;
+        }
+        
+        queues.forEach(queue => {
+          const queueEl = queueTemplate.content.cloneNode(true);
+          
+          // Set queue name
+          queueEl.querySelector('.queue-name').textContent = queue.name;
+          
+          // Set queue stats
+          queueEl.querySelector('.pending-count').textContent = queue.stats.pending;
+          queueEl.querySelector('.active-count').textContent = queue.stats.active;
+          queueEl.querySelector('.completed-count').textContent = queue.stats.completed;
+          queueEl.querySelector('.failed-count').textContent = queue.stats.failed;
+          queueEl.querySelector('.delayed-count').textContent = queue.stats.delayed;
+          
+          // Add refresh button handler
+          queueEl.querySelector('.refresh-btn').addEventListener('click', () => {
+            loadQueueDetails(queue.name);
+          });
+          
+          // Add to container
+          queuesContainer.appendChild(queueEl);
+          
+          // Load queue details
+          loadQueueDetails(queue.name);
+        });
+      }
+      
+      // Load queue details
+      async function loadQueueDetails(queueName) {
+        if (!authToken) return;
+        
+        try {
+          const response = await fetch(`${API_BASE}/${queueName}`, {
+            headers: {
+              'Authorization': `Bearer ${authToken}`
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          renderQueueDetails(queueName, data);
+        } catch (error) {
+          console.error(`Error loading queue details for ${queueName}:`, error);
+        }
+      }
+      
+      // Render queue details
+      function renderQueueDetails(queueName, data) {
+        const queueEl = Array.from(queuesContainer.children).find(
+          el => el.querySelector('.queue-name').textContent === queueName
+        );
+        
+        if (!queueEl) return;
+        
+        // Update stats
+        queueEl.querySelector('.pending-count').textContent = data.stats.pending;
+        queueEl.querySelector('.active-count').textContent = data.stats.active;
+        queueEl.querySelector('.completed-count').textContent = data.stats.completed;
+        queueEl.querySelector('.failed-count').textContent = data.stats.failed;
+        queueEl.querySelector('.delayed-count').textContent = data.stats.delayed;
+        
+        // Render jobs by status
+        renderJobList(queueEl, queueName, 'pending', data.jobs.pending);
+        renderJobList(queueEl, queueName, 'active', data.jobs.active);
+        renderJobList(queueEl, queueName, 'completed', data.jobs.completed);
+        renderJobList(queueEl, queueName, 'failed', data.jobs.failed);
+        renderJobList(queueEl, queueName, 'delayed', data.jobs.delayed);
+      }
+      
+      // Render job list
+      function renderJobList(queueEl, queueName, status, jobs) {
+        const listEl = queueEl.querySelector(`.${status}-jobs`);
+        listEl.innerHTML = '';
+        
+        if (!jobs || jobs.length === 0) {
+          listEl.innerHTML = `<div class="p-3 text-muted">No ${status} jobs</div>`;
+          return;
+        }
+        
+        jobs.forEach(job => {
+          const jobEl = jobItemTemplate.content.cloneNode(true);
+          
+          // Set job details
+          jobEl.querySelector('.job-name').textContent = job.name;
+          jobEl.querySelector('.job-id').textContent = job.id;
+          
+          // Format date
+          const createdDate = new Date(job.createdAt);
+          jobEl.querySelector('.job-created').textContent = createdDate.toLocaleString();
+          
+          // Show retry button for failed jobs
+          if (status === 'failed') {
+            const retryBtn = jobEl.querySelector('.retry-job-btn');
+            retryBtn.classList.remove('d-none');
+            retryBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              retryJob(queueName, job.id);
+            });
+          }
+          
+          // Add delete button handler
+          jobEl.querySelector('.delete-job-btn').addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            deleteJob(queueName, job.id);
+          });
+          
+          // Add job item click handler
+          jobEl.querySelector('.job-item').addEventListener('click', (e) => {
+            e.preventDefault();
+            showJobDetails(job);
+          });
+          
+          // Add to list
+          listEl.appendChild(jobEl);
+        });
+      }
+      
+      // Show job details
+      function showJobDetails(job) {
+        const formattedJson = JSON.stringify(job, null, 2);
+        jobDetailsEl.textContent = formattedJson;
+      }
+      
+      // Retry job
+      async function retryJob(queueName, jobId) {
+        if (!authToken) return;
+        
+        try {
+          const response = await fetch(`${API_BASE}/${queueName}/jobs/${jobId}/retry`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${authToken}`
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+          }
+          
+          // Reload queue details
+          loadQueueDetails(queueName);
+        } catch (error) {
+          console.error(`Error retrying job ${jobId}:`, error);
+          alert(`Failed to retry job: ${error.message}`);
+        }
+      }
+      
+      // Delete job
+      async function deleteJob(queueName, jobId) {
+        if (!authToken) return;
+        
+        if (!confirm(`Are you sure you want to delete job ${jobId}?`)) {
+          return;
+        }
+        
+        try {
+          const response = await fetch(`${API_BASE}/${queueName}/jobs/${jobId}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${authToken}`
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+          }
+          
+          // Reload queue details
+          loadQueueDetails(queueName);
+        } catch (error) {
+          console.error(`Error deleting job ${jobId}:`, error);
+          alert(`Failed to delete job: ${error.message}`);
+        }
+      }
+    });
+  </script>
+</body>
+</html> 

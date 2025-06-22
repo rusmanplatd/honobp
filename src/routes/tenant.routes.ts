@@ -1,7 +1,43 @@
-import { OpenAPIHono } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { authenticate as authMiddleware, hasPermission as permissionMiddleware } from '../middlewares/auth';
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
 import * as tenantController from '../controllers/tenant.controller';
+import { z } from 'zod';
+
+// Define schemas for OpenAPI documentation
+const tenantSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string(),
+  plan: z.string().optional(),
+  status: z.enum(['active', 'inactive', 'suspended']),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  settings: z.record(z.any()).optional(),
+  metadata: z.record(z.any()).optional(),
+  branding: z.object({
+    logo: z.string().url().optional(),
+    colors: z.object({
+      primary: z.string().optional(),
+      secondary: z.string().optional(),
+    }).optional(),
+  }).optional(),
+});
+
+const tenantResponseSchema = z.object({
+  success: z.boolean(),
+  data: tenantSchema
+});
+
+const tenantsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(tenantSchema)
+});
+
+const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
 
 const app = new OpenAPIHono();
 
@@ -23,12 +59,79 @@ app.use('/:id/branding', requireActiveTenantMiddleware);
 app.use('/*', trackTenantUsageMiddleware);
 
 // Get all tenants
-app.use('/', permissionMiddleware('tenant:list'));
-app.get('/', tenantController.getAllTenants);
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/',
+    tags: ['Tenants'],
+    summary: 'Get all tenants',
+    description: 'Returns all tenants the user has access to',
+    responses: {
+      200: {
+        description: 'Tenants retrieved successfully',
+        content: {
+          'application/json': {
+            schema: tenantsResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  tenantController.getAllTenants
+);
 
 // Get tenant by ID
-app.use('/:tenantId', requireActiveTenantMiddleware);
-app.get('/:tenantId', tenantController.getTenantById);
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/:tenantId',
+    tags: ['Tenants'],
+    summary: 'Get tenant by ID',
+    description: 'Returns a tenant by ID',
+    request: {
+      params: z.object({
+        tenantId: z.string().transform(val => parseInt(val, 10))
+      })
+    },
+    responses: {
+      200: {
+        description: 'Tenant retrieved successfully',
+        content: {
+          'application/json': {
+            schema: tenantResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      404: {
+        description: 'Tenant not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  tenantController.getTenantById
+);
 
 // Add user to tenant
 app.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));

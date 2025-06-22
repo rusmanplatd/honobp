@@ -4,10 +4,12 @@ import { createClient } from 'redis';
 import { TenantService } from './src/services/tenant.service';
 import { runMigrations } from './src/db';
 import { webSocketManager } from './src/utils/websocket';
-import { jobScheduler, initializeJobs } from './src/jobs/scheduler';
+import { jobScheduler } from './src/jobs/scheduler';
 import { verifyToken } from './src/utils/jwt';
 import type { WebSocketData } from './src/utils/websocket';
 import app from './src/routes';
+import { queueManager } from './src/utils/queue';
+import { initializeAllJobs } from './src/jobs/initialize-jobs';
 
 // Configure the server
 const port = parseInt(env.PORT || '3000', 10);
@@ -28,6 +30,10 @@ const shutdown = async () => {
     // Stop job scheduler
     jobScheduler.stop();
     logger.info('Job scheduler stopped');
+    
+    // Stop queue manager
+    await queueManager.stopAll();
+    logger.info('Queue manager stopped');
     
     // Close Redis connection if exists
     if (global.redisClient) {
@@ -65,9 +71,8 @@ async function startServer() {
     // Initialize default tenant if needed
     await initDefaultTenant();
     
-    // Initialize and start job scheduler
-    initializeJobs();
-    jobScheduler.start();
+    // Initialize all jobs and queues
+    initializeAllJobs();
 
     // Create Bun server with WebSocket support
     const server = Bun.serve({
@@ -111,7 +116,6 @@ async function startServer() {
     logger.info(`API documentation available at /docs`);
     logger.info(`Environment: ${env.NODE_ENV}`);
     logger.info('WebSocket server initialized');
-    logger.info('Job scheduler started');
   } catch (error) {
     logger.error('Failed to start server', {
       error: error instanceof Error ? error.message : 'Unknown error',

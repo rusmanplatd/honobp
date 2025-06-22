@@ -1,4 +1,4 @@
-import { OpenAPIHono } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { 
   getAllUsers, 
@@ -19,6 +19,35 @@ import {
 } from '../controllers/user.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
 
+// Define common schemas for OpenAPI documentation
+const userSchema = z.object({
+  id: z.number(),
+  email: z.string().email(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+  roles: z.array(z.object({
+    id: z.number(),
+    name: z.string()
+  })).optional()
+});
+
+const userResponseSchema = z.object({
+  success: z.boolean(),
+  data: userSchema
+});
+
+const usersResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(userSchema)
+});
+
+const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
+
 const app = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
@@ -30,16 +59,95 @@ app.use('/bulk-update', hasPermission('users.update'));
 app.use('/bulk-delete', hasPermission('users.delete'));
 app.use('/by-role', hasPermission('users.list'));
 
-// Define user routes
-app.get('/', getAllUsers);
-app.get('/:id', getUserById);
+// Get all users
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/',
+    tags: ['Users'],
+    summary: 'Get all users',
+    description: 'Returns all users',
+    responses: {
+      200: {
+        description: 'Users retrieved successfully',
+        content: {
+          'application/json': {
+            schema: usersResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  getAllUsers
+);
+
+// Get user by ID
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/:id',
+    tags: ['Users'],
+    summary: 'Get user by ID',
+    description: 'Returns a user by ID',
+    request: {
+      params: z.object({
+        id: z.string().transform(val => parseInt(val, 10))
+      })
+    },
+    responses: {
+      200: {
+        description: 'User retrieved successfully',
+        content: {
+          'application/json': {
+            schema: userResponseSchema
+          }
+        }
+      },
+      404: {
+        description: 'User not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  getUserById
+);
+
+// Get current user
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/me',
+    tags: ['Users'],
+    summary: 'Get current user',
+    description: 'Returns the current authenticated user',
+    responses: {
+      200: {
+        description: 'User retrieved successfully',
+        content: {
+          'application/json': {
+            schema: userResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  getCurrentUser
+);
+
+// Use regular routes for the remaining endpoints
 app.post('/', createUser);
 app.put('/:id', updateUser);
 app.delete('/:id', deleteUser);
 app.post('/bulk-create', bulkCreateUsers);
 app.post('/bulk-update', bulkUpdateUsers);
 app.post('/bulk-delete', bulkDeleteUsers);
-app.get('/me', getCurrentUser);
 app.post('/:id/roles', assignRolesToUser);
 app.post('/check-permissions', checkUserPermissions);
 app.get('/by-role/:roleId', getUsersByRole);
