@@ -8,6 +8,7 @@ import { db } from './src/db';
 import { seed } from './src/db/seed';
 import { createClient } from 'redis';
 import { TenantService } from './src/services/tenant.service';
+import { serveStatic } from 'hono/bun';
 
 const app = new Hono();
 
@@ -72,34 +73,18 @@ const initDefaultTenant = async () => {
   }
 };
 
-// Start server
-const port = parseInt(env.PORT, 10) || 3000;
+// Mount the API app
+const server = new Hono();
+server.route('/', app);
 
-const startServer = async () => {
-  try {
-    // Connect to Redis
-    await initRedis();
-    
-    // Initialize default tenant
-    await initDefaultTenant();
-    
-    // Start server
-    serve({
-      fetch: app.fetch,
-      port,
-    });
-    
-    console.log(`Server is running on port ${port}`);
-  } catch (error) {
-    console.error('Failed to start server:', error);
-    process.exit(1);
-  }
+// Serve notification center
+server.get('/notification-center', serveStatic({ path: './public/notification-center.html' }));
+
+// Start the server
+const port = parseInt(env.PORT || '3000', 10);
+
+console.log(`Starting server on port ${port}...`);
+export default {
+  port,
+  fetch: server.fetch,
 };
-
-// Check if this is the main module
-if (require.main === module) {
-  startServer();
-}
-
-// Export for testing
-export default app;

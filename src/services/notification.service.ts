@@ -29,6 +29,7 @@ import { logger } from '../utils/observability';
 import { sendEmail } from '../utils/email';
 import { sendSMS } from '../utils/sms';
 import { webSocketManager } from '../utils/websocket';
+import { webPushService } from './web-push.service';
 
 export enum NotificationType {
   INFO = 'info',
@@ -108,31 +109,328 @@ export interface UserActivityFilter {
   withRole?: number;
 }
 
+/**
+ * Notification Service
+ * 
+ * Handles storing, retrieving, and managing notifications
+ */
 export class NotificationService {
-  /**
-   * Create a notification
-   */
-  async createNotification(options: CreateNotificationOptions): Promise<Notification | null> {
-    try {
-      const [notification] = await db.insert(notifications).values({
-        userId: options.userId,
-        tenantId: options.tenantId,
-        templateId: options.templateId,
-        title: options.title,
-        content: options.content,
-        type: options.type,
-        status: NotificationStatus.UNREAD,
-        metadata: options.metadata ? JSON.stringify(options.metadata) : '{}',
-        expiresAt: options.expiresAt,
-      }).returning();
+  private static instance: NotificationService;
 
-      return notification || null;
+  private constructor() {
+    logger.info('Notification service initialized');
+  }
+
+  /**
+   * Get singleton instance
+   */
+  public static getInstance(): NotificationService {
+    if (!NotificationService.instance) {
+      NotificationService.instance = new NotificationService();
+    }
+    return NotificationService.instance;
+  }
+
+  /**
+   * Create a notification for a user
+   * 
+   * @param userId User ID
+   * @param title Notification title
+   * @param message Notification message
+   * @param type Notification type (info, warning, error, success)
+   * @param data Additional data
+   * @param sendPush Whether to send a push notification
+   * @returns The created notification
+   */
+  async createNotification(
+    userId: number,
+    title: string,
+    message: string,
+    type: 'info' | 'warning' | 'error' | 'success' = 'info',
+    data: Record<string, any> = {},
+    sendPush: boolean = true
+  ) {
+    try {
+      // Create notification in database
+      const [notification] = await db.insert(notifications)
+        .values({
+          userId,
+          title,
+          content: message,
+          message,
+          type,
+          status: 'unread',
+          isRead: false,
+          data: JSON.stringify(data),
+          createdAt: new Date(),
+        })
+        .returning();
+
+      // Send push notification if enabled
+      if (sendPush) {
+        await webPushService.sendNotificationToUser(userId, {
+          title,
+          body: message,
+          data: {
+            ...data,
+            notificationId: notification.id,
+            type
+          }
+        });
+      }
+
+      return notification;
     } catch (error) {
       logger.error('Failed to create notification', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        userId: options.userId,
+        userId
       });
-      return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Get notifications for a user
+   * 
+   * @param userId User ID
+   * @param limit Maximum number of notifications to retrieve
+   * @param offset Offset for pagination
+   * @param includeRead Whether to include read notifications
+   * @returns Array of notifications
+   */
+  async getUserNotifications(
+    userId: number,
+    limit: number = 10,
+    offset: number = 0,
+    includeRead: boolean = true
+  ) {
+    try {
+      let query = db.select()
+        .from(notifications)
+        .where(eq(notifications.userId, userId));
+
+      if (!includeRead) {
+        query = query.where(eq(notifications.isRead, false));
+      }
+
+      const results = await query
+        .orderBy(desc(notifications.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      return results;
+    } catch (error) {
+      logger.error('Failed to get user notifications', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId
+      });
+      return [];
+    }
+  }
+
+  /**
+   * Get unread notification count for a user
+   * 
+   * @param userId User ID
+   * @returns Number of unread notifications
+   */
+  async getUnreadCount(userId: number): Promise<number> {
+    try {
+      const result = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.isRead, false)
+          )
+        );
+
+      return result[0]?.count || 0;
+    } catch (error) {
+      logger.error('Failed to get unread notification count', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId
+      });
+      return 0;
+    }
+  }
+
+  /**
+   * Mark a notification as read
+   * 
+   * @param notificationId Notification ID
+   * @param userId User ID (for security)
+   * @returns Boolean indicating success
+   */
+  async markAsRead(notificationId: number, userId: number): Promise<boolean> {
+    try {
+      const result = await db.update(notifications)
+        .set({ 
+          isRead: true, 
+          status: 'read',
+          readAt: new Date() 
+        })
+        .where(
+          and(
+            eq(notifications.id, notificationId),
+            eq(notifications.userId, userId)
+          )
+        );
+
+      return true;
+    } catch (error) {
+      logger.error('Failed to mark notification as read', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        notificationId,
+        userId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Mark all notifications as read for a user
+   * 
+   * @param userId User ID
+   * @returns Number of notifications marked as read
+   */
+  async markAllAsRead(userId: number): Promise<number> {
+    try {
+      const result = await db.update(notifications)
+        .set({ 
+          isRead: true,
+          status: 'read',
+          readAt: new Date() 
+        })
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.isRead, false)
+          )
+        );
+
+      return result.rowCount || 0;
+    } catch (error) {
+      logger.error('Failed to mark all notifications as read', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId
+      });
+      return 0;
+    }
+  }
+
+  /**
+   * Delete a notification
+   * 
+   * @param notificationId Notification ID
+   * @param userId User ID (for security)
+   * @returns Boolean indicating success
+   */
+  async deleteNotification(notificationId: number, userId: number): Promise<boolean> {
+    try {
+      await db.delete(notifications)
+        .where(
+          and(
+            eq(notifications.id, notificationId),
+            eq(notifications.userId, userId)
+          )
+        );
+
+      return true;
+    } catch (error) {
+      logger.error('Failed to delete notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        notificationId,
+        userId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Delete all notifications for a user
+   * 
+   * @param userId User ID
+   * @returns Number of notifications deleted
+   */
+  async deleteAllNotifications(userId: number): Promise<number> {
+    try {
+      const result = await db.delete(notifications)
+        .where(eq(notifications.userId, userId));
+
+      return result.rowCount || 0;
+    } catch (error) {
+      logger.error('Failed to delete all notifications', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId
+      });
+      return 0;
+    }
+  }
+
+  /**
+   * Create a notification for multiple users
+   * 
+   * @param userIds Array of user IDs
+   * @param title Notification title
+   * @param message Notification message
+   * @param type Notification type
+   * @param data Additional data
+   * @param sendPush Whether to send push notifications
+   * @returns Number of notifications created
+   */
+  async createBulkNotifications(
+    userIds: number[],
+    title: string,
+    message: string,
+    type: 'info' | 'warning' | 'error' | 'success' = 'info',
+    data: Record<string, any> = {},
+    sendPush: boolean = true
+  ): Promise<number> {
+    try {
+      const now = new Date();
+      
+      // Create notifications in database
+      const values = userIds.map(userId => ({
+        userId,
+        title,
+        message,
+        type,
+        data: JSON.stringify(data),
+        isRead: false,
+        createdAt: now,
+      }));
+
+      const result = await db.insert(notifications)
+        .values(values);
+
+      // Send push notifications if enabled
+      if (sendPush) {
+        for (const userId of userIds) {
+          await webPushService.sendNotificationToUser(userId, {
+            title,
+            body: message,
+            data: {
+              ...data,
+              type
+            }
+          }).catch(err => {
+            logger.error('Failed to send push notification', {
+              error: err instanceof Error ? err.message : 'Unknown error',
+              userId
+            });
+          });
+        }
+      }
+
+      return result.rowCount || 0;
+    } catch (error) {
+      logger.error('Failed to create bulk notifications', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userCount: userIds.length
+      });
+      return 0;
     }
   }
 
@@ -142,7 +440,7 @@ export class NotificationService {
   async sendNotification(options: SendNotificationOptions): Promise<boolean> {
     try {
       // Create in-app notification record
-      const notification = await this.createNotification(options);
+      const notification = await this.createNotification(options.userId, options.title, options.content, options.type as NotificationType, options.metadata || {}, options.channels?.includes(NotificationChannel.PUSH) || false);
       
       if (!notification) {
         return false;
@@ -1651,4 +1949,7 @@ export class NotificationService {
       };
     }
   }
-} 
+}
+
+// Export singleton instance
+export const notificationService = NotificationService.getInstance(); 

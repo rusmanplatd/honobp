@@ -1,130 +1,84 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { authMiddleware } from '../middlewares/auth';
-import { tenantMiddleware } from '../middlewares/tenant';
-import { permissionMiddleware } from '../middlewares/permission';
+import * as notificationController from '../controllers/notification.controller';
+import { authenticate } from '../middlewares/auth';
 import { z } from 'zod';
 
-// Define schemas for OpenAPI documentation
+// Create router
+const router = new OpenAPIHono();
+
+// Apply authentication middleware to all routes
+router.use('*', authenticate);
+
+// Schema definitions
 const notificationSchema = z.object({
   id: z.number(),
   userId: z.number(),
   title: z.string(),
-  message: z.string(),
+  message: z.string().optional(),
+  content: z.string().optional(),
   type: z.string(),
-  read: z.boolean(),
+  status: z.string().optional(),
+  isRead: z.boolean().optional(),
   data: z.record(z.any()).optional(),
-  createdAt: z.string().datetime(),
-  readAt: z.string().datetime().nullable(),
+  createdAt: z.string().optional(),
+  readAt: z.string().nullable().optional(),
 });
 
-const notificationResponseSchema = z.object({
+const notificationListResponseSchema = z.object({
   success: z.boolean(),
-  data: notificationSchema,
-});
-
-const notificationsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(notificationSchema),
-  pagination: z.object({
-    page: z.number(),
-    limit: z.number(),
-    total: z.number(),
-    totalPages: z.number(),
+  data: z.object({
+    notifications: z.array(notificationSchema),
+    unreadCount: z.number(),
+    pagination: z.object({
+      limit: z.number(),
+      offset: z.number(),
+      includeRead: z.boolean(),
+    }),
   }),
 });
 
-const countResponseSchema = z.object({
+const unreadCountResponseSchema = z.object({
   success: z.boolean(),
-  count: z.number(),
-});
-
-const notificationPreferencesSchema = z.object({
-  email: z.boolean(),
-  push: z.boolean(),
-  sms: z.boolean(),
-  inApp: z.boolean(),
-});
-
-const notificationPreferencesResponseSchema = z.object({
-  success: z.boolean(),
-  preferences: notificationPreferencesSchema,
-});
-
-const sendNotificationSchema = z.object({
-  userId: z.number().optional(),
-  userIds: z.array(z.number()).optional(),
-  title: z.string(),
-  message: z.string(),
-  type: z.string(),
-  data: z.record(z.any()).optional(),
-  channels: z.array(z.enum(['email', 'push', 'sms', 'inApp'])).optional(),
-});
-
-const batchNotificationSchema = z.object({
-  roleId: z.number().optional(),
-  tenantId: z.number().optional(),
-  filter: z.record(z.any()).optional(),
-  title: z.string(),
-  message: z.string(),
-  type: z.string(),
-  data: z.record(z.any()).optional(),
-  channels: z.array(z.enum(['email', 'push', 'sms', 'inApp'])).optional(),
-});
-
-const targetedNotificationSchema = z.object({
-  activityType: z.string(),
-  timeframe: z.object({
-    unit: z.enum(['minutes', 'hours', 'days']),
-    value: z.number(),
+  data: z.object({
+    unreadCount: z.number(),
   }),
-  title: z.string(),
-  message: z.string(),
-  type: z.string(),
-  data: z.record(z.any()).optional(),
-  channels: z.array(z.enum(['email', 'push', 'sms', 'inApp'])).optional(),
 });
 
 const successResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
+  data: z.record(z.any()).optional(),
 });
 
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
+const createNotificationSchema = z.object({
+  title: z.string().min(1).max(255),
+  message: z.string().min(1),
+  type: z.enum(['info', 'warning', 'error', 'success']).default('info'),
+  data: z.record(z.any()).optional(),
+  sendPush: z.boolean().default(true),
 });
 
-// Create router
-const notificationRouter = new OpenAPIHono();
-
-// Apply auth middleware to all routes
-notificationRouter.use('*', authMiddleware);
-
-// Apply tenant middleware to all routes
-notificationRouter.use('*', tenantMiddleware);
-
-// Get user's notifications
-notificationRouter.openapi(
+// Get notifications for the authenticated user
+router.openapi(
   createRoute({
     method: 'get',
     path: '/',
     tags: ['Notifications'],
     summary: 'Get user notifications',
-    description: 'Returns a list of notifications for the current user',
-    security: [{ bearerAuth: [] }],
+    description: 'Retrieves notifications for the authenticated user',
     request: {
       query: z.object({
-        page: z.string().optional(),
-        limit: z.string().optional(),
-        read: z.enum(['true', 'false']).optional(),
+        limit: z.string().regex(/^\d+$/).optional(),
+        offset: z.string().regex(/^\d+$/).optional(),
+        includeRead: z.string().regex(/^(true|false)$/).optional(),
       }),
     },
     responses: {
       200: {
-        description: 'List of notifications',
+        description: 'Notifications retrieved successfully',
         content: {
           'application/json': {
-            schema: notificationsResponseSchema,
+            schema: notificationListResponseSchema,
           },
         },
       },
@@ -132,56 +86,39 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
           },
         },
       },
     },
+    security: [{ bearerAuth: [] }],
   }),
-  async (c) => {
-    const page = parseInt(c.req.query('page') || '1', 10);
-    const limit = parseInt(c.req.query('limit') || '10', 10);
-    const read = c.req.query('read');
-    
-    return c.json({
-      success: true,
-      data: [
-        {
-          id: 1,
-          userId: 1,
-          title: 'Welcome',
-          message: 'Welcome to the platform',
-          type: 'info',
-          read: false,
-          createdAt: new Date().toISOString(),
-          readAt: null
-        }
-      ],
-      pagination: {
-        page: page,
-        limit: limit,
-        total: 1,
-        totalPages: 1
-      }
-    });
-  }
+  notificationController.validators.getUserNotifications,
+  notificationController.getUserNotifications
 );
 
 // Get unread notification count
-notificationRouter.openapi(
+router.openapi(
   createRoute({
     method: 'get',
-    path: '/count',
+    path: '/unread-count',
     tags: ['Notifications'],
     summary: 'Get unread notification count',
-    description: 'Returns the count of unread notifications for the current user',
-    security: [{ bearerAuth: [] }],
+    description: 'Returns the number of unread notifications for the authenticated user',
     responses: {
       200: {
-        description: 'Unread notification count',
+        description: 'Unread count retrieved successfully',
         content: {
           'application/json': {
-            schema: countResponseSchema,
+            schema: unreadCountResponseSchema,
           },
         },
       },
@@ -189,37 +126,40 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
           },
         },
       },
     },
+    security: [{ bearerAuth: [] }],
   }),
-  async (c) => {
-    return c.json({
-      success: true,
-      count: 1
-    });
-  }
+  notificationController.getUnreadCount
 );
 
-// Mark notification as read
-notificationRouter.openapi(
+// Mark a notification as read
+router.openapi(
   createRoute({
-    method: 'put',
+    method: 'patch',
     path: '/:id/read',
     tags: ['Notifications'],
     summary: 'Mark notification as read',
     description: 'Marks a specific notification as read',
-    security: [{ bearerAuth: [] }],
     request: {
       params: z.object({
-        id: z.string(),
+        id: z.string().regex(/^\d+$/),
       }),
     },
     responses: {
       200: {
-        description: 'Notification marked as read',
+        description: 'Notification marked as read successfully',
         content: {
           'application/json': {
             schema: successResponseSchema,
@@ -230,7 +170,7 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
@@ -238,33 +178,36 @@ notificationRouter.openapi(
         description: 'Notification not found',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
           },
         },
       },
     },
+    security: [{ bearerAuth: [] }],
   }),
-  async (c) => {
-    const id = c.req.param('id');
-    return c.json({
-      success: true,
-      message: `Notification ${id} marked as read`
-    });
-  }
+  notificationController.validators.notificationId,
+  notificationController.markAsRead
 );
 
 // Mark all notifications as read
-notificationRouter.openapi(
+router.openapi(
   createRoute({
-    method: 'put',
+    method: 'patch',
     path: '/read-all',
     tags: ['Notifications'],
     summary: 'Mark all notifications as read',
-    description: 'Marks all notifications for the current user as read',
-    security: [{ bearerAuth: [] }],
+    description: 'Marks all notifications as read for the authenticated user',
     responses: {
       200: {
-        description: 'All notifications marked as read',
+        description: 'All notifications marked as read successfully',
         content: {
           'application/json': {
             schema: successResponseSchema,
@@ -275,37 +218,40 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
           },
         },
       },
     },
+    security: [{ bearerAuth: [] }],
   }),
-  async (c) => {
-    return c.json({
-      success: true,
-      message: 'All notifications marked as read'
-    });
-  }
+  notificationController.markAllAsRead
 );
 
-// Delete notification
-notificationRouter.openapi(
+// Delete a notification
+router.openapi(
   createRoute({
     method: 'delete',
     path: '/:id',
     tags: ['Notifications'],
     summary: 'Delete notification',
     description: 'Deletes a specific notification',
-    security: [{ bearerAuth: [] }],
     request: {
       params: z.object({
-        id: z.string(),
+        id: z.string().regex(/^\d+$/),
       }),
     },
     responses: {
       200: {
-        description: 'Notification deleted',
+        description: 'Notification deleted successfully',
         content: {
           'application/json': {
             schema: successResponseSchema,
@@ -316,7 +262,7 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
@@ -324,54 +270,39 @@ notificationRouter.openapi(
         description: 'Notification not found',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
-    },
-  }),
-  async (c) => {
-    const id = c.req.param('id');
-    return c.json({
-      success: true,
-      message: `Notification ${id} deleted`
-    });
-  }
-);
-
-// Send notification (admin only)
-notificationRouter.use('/send', permissionMiddleware('notifications:send'));
-notificationRouter.openapi(
-  createRoute({
-    method: 'post',
-    path: '/send',
-    tags: ['Notifications'],
-    summary: 'Send notification',
-    description: 'Sends a notification to a user or multiple users',
-    security: [{ bearerAuth: [] }],
-    request: {
-      body: {
-        content: {
-          'application/json': {
-            schema: sendNotificationSchema,
-          },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: 'Notification sent',
+      500: {
+        description: 'Server error',
         content: {
           'application/json': {
             schema: successResponseSchema,
           },
         },
       },
-      400: {
-        description: 'Invalid input',
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.validators.notificationId,
+  notificationController.deleteNotification
+);
+
+// Delete all notifications
+router.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/',
+    tags: ['Notifications'],
+    summary: 'Delete all notifications',
+    description: 'Deletes all notifications for the authenticated user',
+    responses: {
+      200: {
+        description: 'All notifications deleted successfully',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
@@ -379,27 +310,71 @@ notificationRouter.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
-      403: {
-        description: 'Forbidden',
+      500: {
+        description: 'Server error',
         content: {
           'application/json': {
-            schema: errorResponseSchema,
+            schema: successResponseSchema,
           },
         },
       },
     },
+    security: [{ bearerAuth: [] }],
   }),
-  async (c) => {
-    const data = await c.req.json();
-    return c.json({
-      success: true,
-      message: 'Notification sent successfully'
-    });
-  }
+  notificationController.deleteAllNotifications
 );
 
-export default notificationRouter; 
+// Create a notification (for testing)
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/',
+    tags: ['Notifications'],
+    summary: 'Create notification',
+    description: 'Creates a new notification for testing purposes',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: createNotificationSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Notification created successfully',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.validators.createNotification,
+  notificationController.createNotification
+);
+
+export default router; 

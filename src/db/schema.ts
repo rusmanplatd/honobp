@@ -403,9 +403,12 @@ export const notifications = pgTable('notifications', {
   templateId: integer('template_id').references(() => notificationTemplates.id, { onDelete: 'set null' }),
   title: varchar('title', { length: 255 }).notNull(),
   content: text('content').notNull(),
+  message: text('message'), // Additional field for compatibility
   type: varchar('type', { length: 50 }).notNull(), // 'info', 'warning', 'error', 'success'
   status: varchar('status', { length: 20 }).default('unread').notNull(), // 'unread', 'read'
+  isRead: boolean('is_read').default(false).notNull(), // Additional boolean flag for read status
   metadata: jsonb('metadata').default('{}'),
+  data: jsonb('data').default('{}'), // Additional structured data
   createdAt: timestamp('created_at').defaultNow(),
   readAt: timestamp('read_at'),
   expiresAt: timestamp('expires_at'),

@@ -9,7 +9,7 @@ async function generateMigration(): Promise<void> {
     logger.info('Generating new Drizzle migration...');
     
     // Run drizzle-kit generate command
-    const child = spawn('bun', ['drizzle-kit', 'generate'], {
+    const child = spawn('bunx', ['drizzle-kit', 'generate:pg'], {
       stdio: 'inherit',
       shell: true,
     });

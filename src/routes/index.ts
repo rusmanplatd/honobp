@@ -109,6 +109,9 @@ app.get('/web-push-demo', serveStatic({ path: './public/web-push-demo.html' }));
 // Serve Jobs Dashboard
 app.get('/jobs-dashboard', serveStatic({ path: './public/jobs-dashboard.html' }));
 
+// Serve Notification Center
+app.get('/notification-center', serveStatic({ path: './public/notification-center.html' }));
+
 // Root route
 app.get('/', (c) => {
   return c.json({

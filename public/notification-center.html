@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notification Center - Hono BP</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.6;
+      color: #333;
+    }
+    
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    h1 {
+      margin: 0;
+    }
+    
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .notification-list {
+      margin-top: 20px;
+    }
+    
+    .notification {
+      background-color: #f9f9f9;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      position: relative;
+      transition: background-color 0.3s;
+    }
+    
+    .notification.unread {
+      background-color: #f0f7ff;
+      border-left: 4px solid #0066cc;
+    }
+    
+    .notification.info {
+      border-left: 4px solid #0066cc;
+    }
+    
+    .notification.success {
+      border-left: 4px solid #28a745;
+    }
+    
+    .notification.warning {
+      border-left: 4px solid #ffc107;
+    }
+    
+    .notification.error {
+      border-left: 4px solid #dc3545;
+    }
+    
+    .notification-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+    
+    .notification-title {
+      font-weight: 600;
+      font-size: 16px;
+      margin: 0;
+    }
+    
+    .notification-time {
+      color: #666;
+      font-size: 12px;
+    }
+    
+    .notification-message {
+      margin: 0;
+      color: #444;
+    }
+    
+    .notification-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    
+    button {
+      background-color: #0066cc;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    button:hover {
+      background-color: #0055aa;
+    }
+    
+    button.secondary {
+      background-color: #6c757d;
+    }
+    
+    button.secondary:hover {
+      background-color: #5a6268;
+    }
+    
+    button.danger {
+      background-color: #dc3545;
+    }
+    
+    button.danger:hover {
+      background-color: #c82333;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 20px;
+    }
+    
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: white;
+    }
+    
+    .badge.info {
+      background-color: #0066cc;
+    }
+    
+    .badge.success {
+      background-color: #28a745;
+    }
+    
+    .badge.warning {
+      background-color: #ffc107;
+      color: #212529;
+    }
+    
+    .badge.error {
+      background-color: #dc3545;
+    }
+    
+    .notification-filters {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    
+    .notification-filters label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    
+    .pagination {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    
+    .auth-container {
+      max-width: 400px;
+      margin: 100px auto;
+      padding: 20px;
+      background-color: #f9f9f9;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .form-group {
+      margin-bottom: 15px;
+    }
+    
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    
+    .form-group input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    
+    .error-message {
+      color: #dc3545;
+      margin-top: 10px;
+    }
+    
+    .create-notification {
+      margin-top: 30px;
+      padding: 20px;
+      background-color: #f9f9f9;
+      border-radius: 8px;
+    }
+    
+    .create-notification h2 {
+      margin-top: 0;
+    }
+    
+    .create-notification textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      resize: vertical;
+      min-height: 80px;
+    }
+    
+    .create-notification select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="auth-container" class="auth-container">
+      <h2>Login to Notification Center</h2>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter your password">
+      </div>
+      <button id="login-button">Login</button>
+      <p id="auth-error" class="error-message"></p>
+    </div>
+    
+    <div id="notification-center" style="display: none;">
+      <header>
+        <h1>Notification Center</h1>
+        <div class="actions">
+          <button id="mark-all-read">Mark All as Read</button>
+          <button id="delete-all" class="danger">Delete All</button>
+          <button id="refresh">Refresh</button>
+          <button id="logout" class="secondary">Logout</button>
+        </div>
+      </header>
+      
+      <div class="notification-filters">
+        <label>
+          <input type="checkbox" id="show-read" checked>
+          Show Read Notifications
+        </label>
+      </div>
+      
+      <div id="loading" class="loading">Loading notifications...</div>
+      
+      <div id="notification-list" class="notification-list"></div>
+      
+      <div id="pagination" class="pagination"></div>
+      
+      <div class="create-notification">
+        <h2>Create Test Notification</h2>
+        <div class="form-group">
+          <label for="notification-title">Title</label>
+          <input type="text" id="notification-title" placeholder="Notification title">
+        </div>
+        <div class="form-group">
+          <label for="notification-message">Message</label>
+          <textarea id="notification-message" placeholder="Notification message"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="notification-type">Type</label>
+          <select id="notification-type">
+            <option value="info">Info</option>
+            <option value="success">Success</option>
+            <option value="warning">Warning</option>
+            <option value="error">Error</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>
+            <input type="checkbox" id="send-push" checked>
+            Send Push Notification
+          </label>
+        </div>
+        <button id="create-notification">Create Notification</button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const authContainer = document.getElementById('auth-container');
+      const notificationCenter = document.getElementById('notification-center');
+      const loginButton = document.getElementById('login-button');
+      const logoutButton = document.getElementById('logout');
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      const authError = document.getElementById('auth-error');
+      const notificationList = document.getElementById('notification-list');
+      const loading = document.getElementById('loading');
+      const markAllReadButton = document.getElementById('mark-all-read');
+      const deleteAllButton = document.getElementById('delete-all');
+      const refreshButton = document.getElementById('refresh');
+      const showReadCheckbox = document.getElementById('show-read');
+      const pagination = document.getElementById('pagination');
+      const createNotificationButton = document.getElementById('create-notification');
+      const notificationTitleInput = document.getElementById('notification-title');
+      const notificationMessageInput = document.getElementById('notification-message');
+      const notificationTypeSelect = document.getElementById('notification-type');
+      const sendPushCheckbox = document.getElementById('send-push');
+      
+      let token = localStorage.getItem('token');
+      let limit = 10;
+      let offset = 0;
+      let includeRead = true;
+      
+      // Check if already logged in
+      if (token) {
+        authContainer.style.display = 'none';
+        notificationCenter.style.display = 'block';
+        loadNotifications();
+      }
+      
+      // Login handler
+      loginButton.addEventListener('click', async () => {
+        const email = emailInput.value;
+        const password = passwordInput.value;
+        
+        if (!email || !password) {
+          authError.textContent = 'Please enter email and password';
+          return;
+        }
+        
+        try {
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, password })
+          });
+          
+          const data = await response.json();
+          
+          if (!response.ok) {
+            authError.textContent = data.message || 'Login failed';
+            return;
+          }
+          
+          token = data.token;
+          localStorage.setItem('token', token);
+          
+          authContainer.style.display = 'none';
+          notificationCenter.style.display = 'block';
+          loadNotifications();
+        } catch (error) {
+          authError.textContent = 'An error occurred during login';
+          console.error('Login error:', error);
+        }
+      });
+      
+      // Logout handler
+      logoutButton.addEventListener('click', () => {
+        localStorage.removeItem('token');
+        token = null;
+        authContainer.style.display = 'block';
+        notificationCenter.style.display = 'none';
+      });
+      
+      // Load notifications
+      async function loadNotifications() {
+        if (!token) return;
+        
+        loading.style.display = 'block';
+        notificationList.innerHTML = '';
+        
+        try {
+          const response = await fetch(`/api/notifications?limit=${limit}&offset=${offset}&includeRead=${includeRead}`, {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          const data = await response.json();
+          
+          if (!response.ok) {
+            notificationList.innerHTML = `<div class="error-message">Failed to load notifications: ${data.message}</div>`;
+            loading.style.display = 'none';
+            return;
+          }
+          
+          const notifications = data.data.notifications;
+          
+          if (notifications.length === 0) {
+            notificationList.innerHTML = `
+              <div class="empty-state">
+                <p>No notifications to display</p>
+              </div>
+            `;
+          } else {
+            notifications.forEach(notification => {
+              const notificationEl = document.createElement('div');
+              notificationEl.className = `notification ${notification.type} ${notification.isRead ? '' : 'unread'}`;
+              notificationEl.dataset.id = notification.id;
+              
+              const createdAt = new Date(notification.createdAt).toLocaleString();
+              
+              notificationEl.innerHTML = `
+                <div class="notification-header">
+                  <h3 class="notification-title">${notification.title}</h3>
+                  <span class="badge ${notification.type}">${notification.type}</span>
+                </div>
+                <div class="notification-time">${createdAt}</div>
+                <p class="notification-message">${notification.content || notification.message}</p>
+                <div class="notification-actions">
+                  ${!notification.isRead ? `<button class="mark-read" data-id="${notification.id}">Mark as Read</button>` : ''}
+                  <button class="delete-notification danger" data-id="${notification.id}">Delete</button>
+                </div>
+              `;
+              
+              notificationList.appendChild(notificationEl);
+            });
+            
+            // Add event listeners to buttons
+            document.querySelectorAll('.mark-read').forEach(button => {
+              button.addEventListener('click', markAsRead);
+            });
+            
+            document.querySelectorAll('.delete-notification').forEach(button => {
+              button.addEventListener('click', deleteNotification);
+            });
+          }
+          
+          // Update pagination
+          updatePagination(data.data.pagination);
+        } catch (error) {
+          notificationList.innerHTML = `<div class="error-message">An error occurred while loading notifications</div>`;
+          console.error('Error loading notifications:', error);
+        } finally {
+          loading.style.display = 'none';
+        }
+      }
+      
+      // Mark notification as read
+      async function markAsRead(event) {
+        const id = event.target.dataset.id;
+        
+        try {
+          const response = await fetch(`/api/notifications/${id}/read`, {
+            method: 'PATCH',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          if (response.ok) {
+            const notification = document.querySelector(`.notification[data-id="${id}"]`);
+            notification.classList.remove('unread');
+            event.target.remove();
+            
+            // Update unread count
+            loadUnreadCount();
+          }
+        } catch (error) {
+          console.error('Error marking notification as read:', error);
+        }
+      }
+      
+      // Delete notification
+      async function deleteNotification(event) {
+        const id = event.target.dataset.id;
+        
+        if (!confirm('Are you sure you want to delete this notification?')) {
+          return;
+        }
+        
+        try {
+          const response = await fetch(`/api/notifications/${id}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          if (response.ok) {
+            const notification = document.querySelector(`.notification[data-id="${id}"]`);
+            notification.remove();
+            
+            // If no notifications left, reload to show empty state
+            if (notificationList.children.length === 0) {
+              loadNotifications();
+            }
+          }
+        } catch (error) {
+          console.error('Error deleting notification:', error);
+        }
+      }
+      
+      // Mark all as read
+      markAllReadButton.addEventListener('click', async () => {
+        if (!confirm('Mark all notifications as read?')) {
+          return;
+        }
+        
+        try {
+          const response = await fetch('/api/notifications/read-all', {
+            method: 'PATCH',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          if (response.ok) {
+            // Reload notifications
+            loadNotifications();
+          }
+        } catch (error) {
+          console.error('Error marking all notifications as read:', error);
+        }
+      });
+      
+      // Delete all notifications
+      deleteAllButton.addEventListener('click', async () => {
+        if (!confirm('Are you sure you want to delete all notifications? This cannot be undone.')) {
+          return;
+        }
+        
+        try {
+          const response = await fetch('/api/notifications', {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          if (response.ok) {
+            // Reload notifications
+            loadNotifications();
+          }
+        } catch (error) {
+          console.error('Error deleting all notifications:', error);
+        }
+      });
+      
+      // Refresh notifications
+      refreshButton.addEventListener('click', () => {
+        loadNotifications();
+      });
+      
+      // Toggle show read notifications
+      showReadCheckbox.addEventListener('change', () => {
+        includeRead = showReadCheckbox.checked;
+        offset = 0; // Reset pagination
+        loadNotifications();
+      });
+      
+      // Create notification
+      createNotificationButton.addEventListener('click', async () => {
+        const title = notificationTitleInput.value;
+        const message = notificationMessageInput.value;
+        const type = notificationTypeSelect.value;
+        const sendPush = sendPushCheckbox.checked;
+        
+        if (!title || !message) {
+          alert('Please enter a title and message');
+          return;
+        }
+        
+        try {
+          const response = await fetch('/api/notifications', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              title,
+              message,
+              type,
+              sendPush
+            })
+          });
+          
+          if (response.ok) {
+            // Clear form
+            notificationTitleInput.value = '';
+            notificationMessageInput.value = '';
+            
+            // Reload notifications
+            loadNotifications();
+            
+            alert('Notification created successfully');
+          } else {
+            const data = await response.json();
+            alert(`Failed to create notification: ${data.message}`);
+          }
+        } catch (error) {
+          console.error('Error creating notification:', error);
+          alert('An error occurred while creating the notification');
+        }
+      });
+      
+      // Load unread count
+      async function loadUnreadCount() {
+        try {
+          const response = await fetch('/api/notifications/unread-count', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          const data = await response.json();
+          
+          if (response.ok) {
+            // Update UI with unread count if needed
+            document.title = `(${data.data.unreadCount}) Notification Center - Hono BP`;
+          }
+        } catch (error) {
+          console.error('Error loading unread count:', error);
+        }
+      }
+      
+      // Update pagination controls
+      function updatePagination(paginationData) {
+        pagination.innerHTML = '';
+        
+        const totalPages = Math.ceil(paginationData.total / paginationData.limit);
+        const currentPage = Math.floor(paginationData.offset / paginationData.limit) + 1;
+        
+        // Previous button
+        if (currentPage > 1) {
+          const prevButton = document.createElement('button');
+          prevButton.textContent = 'Previous';
+          prevButton.addEventListener('click', () => {
+            offset = (currentPage - 2) * limit;
+            loadNotifications();
+          });
+          pagination.appendChild(prevButton);
+        }
+        
+        // Page numbers
+        for (let i = 1; i <= totalPages; i++) {
+          const pageButton = document.createElement('button');
+          pageButton.textContent = i;
+          pageButton.className = i === currentPage ? 'active' : '';
+          pageButton.addEventListener('click', () => {
+            offset = (i - 1) * limit;
+            loadNotifications();
+          });
+          pagination.appendChild(pageButton);
+        }
+        
+        // Next button
+        if (currentPage < totalPages) {
+          const nextButton = document.createElement('button');
+          nextButton.textContent = 'Next';
+          nextButton.addEventListener('click', () => {
+            offset = currentPage * limit;
+            loadNotifications();
+          });
+          pagination.appendChild(nextButton);
+        }
+      }
+      
+      // Initialize
+      if (token) {
+        loadUnreadCount();
+      }
+    });
+  </script>
+</body>
+</html> 

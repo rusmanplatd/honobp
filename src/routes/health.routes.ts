@@ -1,10 +1,10 @@
-import { Hono } from 'hono';
 import { getHealth, getLiveness, getReadiness, renderHealthDashboard } from '../controllers/health.controller';
 import { cacheMiddleware } from '../middlewares/cache';
 import { env } from '../config/env';
+import { OpenAPIHono } from '@hono/zod-openapi';
 
 // Create router
-const router = new Hono();
+const router = new OpenAPIHono();
 
 // Cache middleware configuration for health routes
 const healthCacheOptions = {

@@ -6,6 +6,8 @@ import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { errorResponseSchema } from '../utils/validator';
+import { notificationService } from '../services/notification.service';
+import { getUserFromContext } from '../utils/requestUtils';
 
 
 const notificationService = new NotificationService();
@@ -136,6 +138,18 @@ const createTenantNotificationSchema = z.object({
   metadata: z.record(z.any()).optional(),
 });
 
+// Schema for notification ID
+const notificationIdSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+// Schema for pagination
+const paginationSchema = z.object({
+  limit: z.coerce.number().int().positive().default(10),
+  offset: z.coerce.number().int().nonnegative().default(0),
+  includeRead: z.coerce.boolean().default(true),
+});
+
 // Get current user ID from the context
 function getCurrentUserId(c: Context): number | null {
   const user = c.get('user');
@@ -145,208 +159,275 @@ function getCurrentUserId(c: Context): number | null {
 // Get user's notifications
 export const getUserNotifications = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
-    
-    // Get query parameters
-    const { status, page = '1', limit = '10' } = c.req.query();
-    
-    // Parse page and limit
-    const pageNumber = parseInt(page, 10) || 1;
-    const limitNumber = parseInt(limit, 10) || 10;
+
+    const { limit, offset, includeRead } = c.req.valid('query');
     
     // Get notifications
-    const { notifications, total } = await notificationService.getUserNotifications(
-      userId,
-      pageNumber,
-      limitNumber,
-      status as NotificationStatus | undefined,
-      tenantId
+    const notifications = await notificationService.getUserNotifications(
+      user.id,
+      limit,
+      offset,
+      includeRead
     );
-    
-    // Map notifications to response format
-    const mappedNotifications = notifications.map(notification => ({
-      id: notification.id,
-      title: notification.title,
-      content: notification.content,
-      type: notification.type,
-      status: notification.status,
-      createdAt: notification.createdAt?.toISOString() || new Date().toISOString(),
-      readAt: notification.readAt?.toISOString() || null
-    }));
+
+    // Get unread count
+    const unreadCount = await notificationService.getUnreadCount(user.id);
     
     return c.json({
       success: true,
       data: {
-        notifications: mappedNotifications,
-        total,
-        page: pageNumber,
-        limit: limitNumber
+        notifications,
+        unreadCount,
+        pagination: {
+          limit,
+          offset,
+          includeRead
+        }
       }
     });
   } catch (error) {
-    logger.error('Failed to get user notifications', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      tenantId: getTenantId(c)
+    logger.error('Error getting user notifications', {
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to get notifications' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to get notifications'
+    }, 500);
   }
 };
 
 // Get unread notification count
 export const getUnreadCount = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
     
-    const count = await notificationService.getUnreadNotificationCount(userId, tenantId);
+    const unreadCount = await notificationService.getUnreadCount(user.id);
     
-    return c.json({ count });
+    return c.json({
+      success: true,
+      data: {
+        unreadCount
+      }
+    });
   } catch (error) {
     logger.error('Error getting unread notification count', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to get unread count' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to get unread notification count'
+    }, 500);
   }
 };
 
 // Mark notification as read
 export const markAsRead = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
     
-    const notificationId = parseInt(c.req.param('id'));
+    const { id } = c.req.valid('param');
     
-    if (isNaN(notificationId)) {
-      return c.json({ error: 'Invalid notification ID' }, 400);
-    }
-    
-    const success = await notificationService.markNotificationAsRead(notificationId, userId, tenantId);
+    const success = await notificationService.markAsRead(id, user.id);
     
     if (!success) {
-      return c.json({ error: 'Failed to mark notification as read' }, 500);
+      return c.json({
+        success: false,
+        message: 'Failed to mark notification as read'
+      }, 404);
     }
     
-    return c.json({ success: true });
+    return c.json({
+      success: true,
+      message: 'Notification marked as read'
+    });
   } catch (error) {
     logger.error('Error marking notification as read', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to mark notification as read' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to mark notification as read'
+    }, 500);
   }
 };
 
 // Mark all notifications as read
 export const markAllAsRead = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
     
-    const success = await notificationService.markAllNotificationsAsRead(userId, tenantId);
+    const count = await notificationService.markAllAsRead(user.id);
     
-    if (!success) {
-      return c.json({ error: 'Failed to mark all notifications as read' }, 500);
-    }
-    
-    return c.json({ success: true });
+    return c.json({
+      success: true,
+      message: `Marked ${count} notifications as read`,
+      data: {
+        count
+      }
+    });
   } catch (error) {
     logger.error('Error marking all notifications as read', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to mark all notifications as read' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to mark all notifications as read'
+    }, 500);
   }
 };
 
 // Delete notification
 export const deleteNotification = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
     
-    const notificationId = parseInt(c.req.param('id'));
+    const { id } = c.req.valid('param');
     
-    if (isNaN(notificationId)) {
-      return c.json({ error: 'Invalid notification ID' }, 400);
-    }
-    
-    const success = await notificationService.deleteNotification(notificationId, userId, tenantId);
+    const success = await notificationService.deleteNotification(id, user.id);
     
     if (!success) {
-      return c.json({ error: 'Failed to delete notification' }, 500);
+      return c.json({
+        success: false,
+        message: 'Failed to delete notification'
+      }, 404);
     }
     
-    return c.json({ success: true });
+    return c.json({
+      success: true,
+      message: 'Notification deleted'
+    });
   } catch (error) {
     logger.error('Error deleting notification', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to delete notification' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to delete notification'
+    }, 500);
   }
 };
 
-// Send notification
-export const sendNotification = async (c: Context) => {
+// Delete all notifications for the authenticated user
+export const deleteAllNotifications = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
-    const tenantId = getTenantId(c);
-    
-    if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
     }
     
-    const data = await c.req.json();
-    const validatedData = createNotificationSchema.parse(data);
+    const count = await notificationService.deleteAllNotifications(user.id);
     
-    const success = await notificationService.sendNotification({
-      userId,
-      tenantId,
-      title: validatedData.title,
-      content: validatedData.content,
-      type: validatedData.type,
-      channels: validatedData.channels,
-      metadata: validatedData.metadata,
-      expiresAt: validatedData.expiresAt ? new Date(validatedData.expiresAt) : undefined,
+    return c.json({
+      success: true,
+      message: `Deleted ${count} notifications`,
+      data: {
+        count
+      }
     });
-    
-    if (!success) {
-      return c.json({ error: 'Failed to send notification' }, 500);
-    }
-    
-    return c.json({ success: true });
   } catch (error) {
-    logger.error('Error sending notification', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error('Error deleting all notifications', {
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
     
-    return c.json({ error: 'Failed to send notification' }, 500);
+    return c.json({
+      success: false,
+      message: 'Failed to delete all notifications'
+    }, 500);
   }
 };
+
+/**
+ * Create a notification (for testing)
+ */
+export async function createNotification(c: Context) {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'Unauthorized'
+      }, 401);
+    }
+    
+    const { title, message, type, data, sendPush } = c.req.valid('json');
+    
+    try {
+      const notification = await notificationService.createNotification(
+        user.id,
+        title,
+        message,
+        type,
+        data || {},
+        sendPush
+      );
+      
+      return c.json({
+        success: true,
+        message: 'Notification created',
+        data: {
+          notification
+        }
+      });
+    } catch (error) {
+      logger.error('Error creating notification', {
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      
+      return c.json({
+        success: false,
+        message: 'Failed to create notification'
+      }, 500);
+    }
+  } catch (error) {
+    logger.error('Error creating notification', {
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Failed to create notification'
+    }, 500);
+  }
+}
 
 // Get notification templates
 export const getNotificationTemplates = async (c: Context) => {
@@ -535,6 +616,13 @@ const batchNotificationResponseSchema = z.object({
     failed: z.number()
   })
 });
+
+// Export validators
+export const validators = {
+  getUserNotifications: zValidator('query', paginationSchema),
+  notificationId: zValidator('param', notificationIdSchema),
+  createNotification: zValidator('json', createNotificationSchema),
+};
 
 // Routes
 export default notificationRoutes; 
