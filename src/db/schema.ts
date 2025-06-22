@@ -186,6 +186,60 @@ export const permissionGroupMappings = pgTable('permission_group_mappings', {
   };
 });
 
+// Conditional Permissions table
+export const conditionalPermissions = pgTable('conditional_permissions', {
+  id: serial('id').primaryKey(),
+  roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  permissionId: integer('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  condition: jsonb('condition').$type<{
+    type: string;
+    field?: string;
+    operator?: string;
+    value?: any;
+    conditions?: Array<any>;
+  }>().notNull(),
+  description: text('description'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Conditional Permission type
+export type ConditionalPermission = typeof conditionalPermissions.$inferSelect;
+export type NewConditionalPermission = typeof conditionalPermissions.$inferInsert;
+
+// Permission Policies table
+export const permissionPolicies = pgTable('permission_policies', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  active: boolean('active').default(true),
+  priority: integer('priority').default(0),
+  rules: jsonb('rules').$type<Array<{
+    resource: string;
+    action: string;
+    effect: 'allow' | 'deny';
+    condition?: Record<string, any>;
+  }>>().notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Permission Policy type
+export type PermissionPolicy = typeof permissionPolicies.$inferSelect;
+export type NewPermissionPolicy = typeof permissionPolicies.$inferInsert;
+
+// Role Policy Assignments
+export const rolePolicyAssignments = pgTable('role_policy_assignments', {
+  roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  policyId: integer('policy_id').notNull().references(() => permissionPolicies.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+}, (table) => {
+  return {
+    pk: primaryKey(table.roleId, table.policyId),
+  };
+});
+
 // Password reset tokens
 export const passwordResetTokens = pgTable('password_reset_tokens', {
   id: serial('id').primaryKey(),
