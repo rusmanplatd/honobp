@@ -5,7 +5,11 @@ import { permissionMiddleware } from '../middlewares/permission';
 // Create router
 const router = new Hono();
 
-// Apply permission middleware to all routes
+// Apply permission middleware to all routes except dashboard
+router.use('/dashboard', permissionMiddleware('cache:view'));
+router.get('/dashboard', cacheController.renderCacheDashboard);
+
+// Apply admin permission middleware to management routes
 router.use('*', permissionMiddleware('cache:admin'));
 
 // Define routes
