@@ -1,0 +1,20 @@
+{
+  "version": "0",
+  "dialect": "pg",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1750547133949,
+      "tag": "0000_worthless_psylocke",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1750552115883,
+      "tag": "0001_purple_kree",
+      "breakpoints": true
+    }
+  ]
+}

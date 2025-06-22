@@ -1,0 +1,407 @@
+import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb } from 'drizzle-orm/pg-core';
+
+// Tenants table
+export const tenants = pgTable('tenants', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 255 }).notNull(),
+  domain: varchar('domain', { length: 255 }).notNull().unique(),
+  settings: text('settings').default('{}'),
+  status: varchar('status', { length: 50 }).default('active').notNull(),
+  metadata: jsonb('metadata').$type<Record<string, any>>().default({}),
+  branding: jsonb('branding').default('{}'),
+  usageQuota: integer('usage_quota'),
+  usageCount: integer('usage_count').default(0),
+  lastActivityAt: timestamp('last_activity_at').defaultNow(),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Tenant type
+export type Tenant = typeof tenants.$inferSelect;
+export type NewTenant = typeof tenants.$inferInsert;
+
+// Users table
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  email: varchar('email', { length: 255 }).notNull().unique(),
+  password: varchar('password', { length: 255 }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+  externalId: varchar('external_id', { length: 255 }),
+  externalProvider: varchar('external_provider', { length: 50 }),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  emailVerificationToken: varchar('email_verification_token', { length: 64 }),
+  emailVerificationTokenExpiresAt: timestamp('email_verification_token_expires_at'),
+  passwordChangedAt: timestamp('password_changed_at'),
+  passwordResetRequired: boolean('password_reset_required').default(false),
+  failedLoginAttempts: integer('failed_login_attempts').default(0),
+  lastFailedLoginAt: timestamp('last_failed_login_at'),
+  lockedUntil: timestamp('locked_until'),
+  lastLoginAt: timestamp('last_login_at'),
+  lastActiveAt: timestamp('last_active_at'),
+  recoveryCodesCount: integer('recovery_codes_count').default(0),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  lastWebsocketConnection: timestamp('last_websocket_connection'),
+});
+
+// Define User type
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+
+// Roles table
+export const roles = pgTable('roles', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Role type
+export type Role = typeof roles.$inferSelect;
+export type NewRole = typeof roles.$inferInsert;
+
+// Permissions table
+export const permissions = pgTable('permissions', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Permission type
+export type Permission = typeof permissions.$inferSelect;
+export type NewPermission = typeof permissions.$inferInsert;
+
+// Role Permissions (many-to-many)
+export const rolePermissions = pgTable('role_permissions', {
+  roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  permissionId: integer('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+}, (table) => {
+  return {
+    pk: primaryKey(table.roleId, table.permissionId),
+  };
+});
+
+// User Roles (many-to-many)
+export const userRoles = pgTable('user_roles', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+}, (table) => {
+  return {
+    pk: primaryKey(table.userId, table.roleId),
+  };
+});
+
+// User Permissions (many-to-many) - Direct permission assignments
+export const userPermissions = pgTable('user_permissions', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  permissionId: integer('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+}, (table) => {
+  return {
+    pk: primaryKey(table.userId, table.permissionId),
+  };
+});
+
+// Role Inheritance table
+export const roleInheritance = pgTable('role_inheritance', {
+  childRoleId: integer('child_role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  parentRoleId: integer('parent_role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+}, (table) => {
+  return {
+    pk: primaryKey(table.childRoleId, table.parentRoleId),
+  };
+});
+
+// Permission Groups table
+export const permissionGroups = pgTable('permission_groups', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Permission Group type
+export type PermissionGroup = typeof permissionGroups.$inferSelect;
+export type NewPermissionGroup = typeof permissionGroups.$inferInsert;
+
+// Permission to Group mapping
+export const permissionGroupMappings = pgTable('permission_group_mappings', {
+  permissionId: integer('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  groupId: integer('group_id').notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+}, (table) => {
+  return {
+    pk: primaryKey(table.permissionId, table.groupId),
+  };
+});
+
+// Password reset tokens
+export const passwordResetTokens = pgTable('password_reset_tokens', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  token: varchar('token', { length: 255 }).notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  used: boolean('used').default(false),
+});
+
+// SSO Providers
+export const ssoProviders = pgTable('sso_providers', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 50 }).notNull(),
+  provider: varchar('provider', { length: 50 }).notNull(), // 'google', 'github', 'okta', etc.
+  clientId: varchar('client_id', { length: 255 }).notNull(),
+  clientSecret: varchar('client_secret', { length: 255 }).notNull(),
+  configJson: text('config_json').default('{}'), // Additional provider-specific configuration
+  active: boolean('active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define SSO Provider type
+export type SSOProvider = typeof ssoProviders.$inferSelect;
+export type NewSSOProvider = typeof ssoProviders.$inferInsert;
+
+// OAuth States
+export const oauthStates = pgTable('oauth_states', {
+  id: serial('id').primaryKey(),
+  state: varchar('state', { length: 255 }).notNull().unique(),
+  tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  providerId: integer('provider_id').notNull().references(() => ssoProviders.id, { onDelete: 'cascade' }),
+  redirectUrl: text('redirect_url'),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+// Define OAuth State type
+export type OAuthState = typeof oauthStates.$inferSelect;
+export type NewOAuthState = typeof oauthStates.$inferInsert;
+
+// MFA Settings
+export const mfaSettings = pgTable('mfa_settings', {
+  id: serial('id').primaryKey(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  required: boolean('required').notNull().default(false),
+  preferredMethod: varchar('preferred_method', { length: 20 }),
+  backupCodes: jsonb('backup_codes'),
+  rememberDeviceToken: varchar('remember_device_token', { length: 64 }),
+  rememberDeviceExpires: timestamp('remember_device_expires'),
+});
+
+// TOTP (Time-based One-Time Password) for MFA
+export const totpDevices = pgTable('totp_devices', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 100 }),
+  secret: varchar('secret', { length: 100 }).notNull(),
+  verified: boolean('verified').notNull().default(false),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// SMS-based MFA
+export const smsDevices = pgTable('sms_devices', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  phoneNumber: varchar('phone_number', { length: 20 }).notNull(),
+  name: varchar('name', { length: 100 }),
+  verified: boolean('verified').notNull().default(false),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// MFA Verification Codes
+export const mfaVerificationCodes = pgTable('mfa_verification_codes', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(),
+  method: text('method').notNull(), // 'sms', 'email', etc.
+  expiresAt: timestamp('expires_at').notNull(),
+  isUsed: boolean('is_used').notNull().default(false),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// WebAuthn Credentials
+export const webauthnCredentials = pgTable('webauthn_credentials', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  credentialId: text('credential_id').notNull().unique(),
+  publicKey: text('public_key').notNull(),
+  counter: integer('counter').notNull().default(0),
+  name: text('name').notNull(),
+  transports: jsonb('transports'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// WebAuthn Challenges
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  challenge: text('challenge').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Tenant Role Templates
+export const tenantRoleTemplates = pgTable('tenant_role_templates', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  permissions: jsonb('permissions').default('[]'),
+  isDefault: boolean('is_default').default(false),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Tenant Role Template type
+export type TenantRoleTemplate = typeof tenantRoleTemplates.$inferSelect;
+export type NewTenantRoleTemplate = typeof tenantRoleTemplates.$inferInsert;
+
+// Refresh tokens table
+export const refreshTokens = pgTable('refresh_tokens', {
+  id: serial('id').primaryKey(),
+  token: varchar('token', { length: 255 }).notNull().unique(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at').notNull(),
+  isRevoked: boolean('is_revoked').notNull().default(false),
+  family: varchar('family', { length: 64 }).notNull(), // Token family for rotation tracking
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdByIp: varchar('created_by_ip', { length: 45 }),
+  revokedAt: timestamp('revoked_at'),
+  revokedByIp: varchar('revoked_by_ip', { length: 45 }),
+  replacedByToken: varchar('replaced_by_token', { length: 255 }),
+});
+
+// Token blacklist for revoked access tokens
+export const tokenBlacklist = pgTable('token_blacklist', {
+  id: serial('id').primaryKey(),
+  jti: varchar('jti', { length: 255 }).notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const loginAttempts = pgTable('login_attempts', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  success: boolean('success').notNull().default(false),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  geoCountry: varchar('geo_country', { length: 2 }),
+  geoRegion: varchar('geo_region', { length: 100 }),
+  geoCity: varchar('geo_city', { length: 100 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Notification templates
+export const notificationTemplates = pgTable('notification_templates', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  type: varchar('type', { length: 50 }).notNull(), // 'email', 'sms', 'in-app'
+  subject: varchar('subject', { length: 255 }),
+  content: text('content').notNull(),
+  variables: jsonb('variables').default('[]'),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  isSystem: boolean('is_system').default(false),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Notification Template type
+export type NotificationTemplate = typeof notificationTemplates.$inferSelect;
+export type NewNotificationTemplate = typeof notificationTemplates.$inferInsert;
+
+// User notifications
+export const notifications = pgTable('notifications', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  templateId: integer('template_id').references(() => notificationTemplates.id, { onDelete: 'set null' }),
+  title: varchar('title', { length: 255 }).notNull(),
+  content: text('content').notNull(),
+  type: varchar('type', { length: 50 }).notNull(), // 'info', 'warning', 'error', 'success'
+  status: varchar('status', { length: 20 }).default('unread').notNull(), // 'unread', 'read'
+  metadata: jsonb('metadata').default('{}'),
+  createdAt: timestamp('created_at').defaultNow(),
+  readAt: timestamp('read_at'),
+  expiresAt: timestamp('expires_at'),
+});
+
+// Define Notification type
+export type Notification = typeof notifications.$inferSelect;
+export type NewNotification = typeof notifications.$inferInsert;
+
+// Notification channels
+export const notificationChannels = pgTable('notification_channels', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  channel: varchar('channel', { length: 50 }).notNull(), // 'email', 'sms', 'push', 'in-app'
+  enabled: boolean('enabled').default(true),
+  configuration: jsonb('configuration').default('{}'), // Channel-specific configuration
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Notification Channel type
+export type NotificationChannel = typeof notificationChannels.$inferSelect;
+export type NewNotificationChannel = typeof notificationChannels.$inferInsert;
+
+// Notification delivery records
+export const notificationDeliveries = pgTable('notification_deliveries', {
+  id: serial('id').primaryKey(),
+  notificationId: integer('notification_id').notNull().references(() => notifications.id, { onDelete: 'cascade' }),
+  channel: varchar('channel', { length: 50 }).notNull(), // 'email', 'sms', 'push', 'in-app'
+  status: varchar('status', { length: 20 }).default('pending').notNull(), // 'pending', 'sent', 'delivered', 'failed'
+  error: text('error'),
+  sentAt: timestamp('sent_at'),
+  deliveredAt: timestamp('delivered_at'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+// Define Notification Delivery type
+export type NotificationDelivery = typeof notificationDeliveries.$inferSelect;
+export type NewNotificationDelivery = typeof notificationDeliveries.$inferInsert;
+
+// User notification preferences
+export const notificationPreferences = pgTable('notification_preferences', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  category: varchar('category', { length: 100 }).notNull(), // 'security', 'marketing', 'updates', etc.
+  channels: jsonb('channels').default('[]'), // Array of enabled channels for this category
+  enabled: boolean('enabled').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Define Notification Preference type
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+export type NewNotificationPreference = typeof notificationPreferences.$inferInsert;
+
+// Add WebSocket devices table
+export const notificationWebsocketDevices = pgTable('notification_websocket_devices', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
+  deviceToken: varchar('device_token', { length: 255 }).notNull().unique(),
+  deviceName: varchar('device_name', { length: 255 }),
+  deviceType: varchar('device_type', { length: 50 }),
+  lastActiveAt: timestamp('last_active_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// Types
+export type NotificationWebsocketDevice = typeof notificationWebsocketDevices.$inferSelect;
+export type NewNotificationWebsocketDevice = typeof notificationWebsocketDevices.$inferInsert; 

@@ -1,0 +1,86 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { logger } from '../utils/observability';
+import { env } from '../config/env';
+import { errorHandler } from '../utils/errorHandler';
+import { tenantMiddleware } from '../middlewares/tenant';
+import { securityMiddleware } from '../middlewares/security';
+import { requestIdMiddleware } from '../middlewares/requestId';
+import { swaggerUI } from '../utils/swagger-ui';
+
+// Routes
+import authRoutes from './auth.routes';
+import userRoutes from './user.routes';
+import roleRoutes from './role.routes';
+import permissionRoutes from './permission.routes';
+import permissionGroupRoutes from './permission-group.routes';
+import healthRoutes from './health.routes';
+import tenantRoutes from './tenant.routes';
+import tenantRoleTemplateRoutes from './tenant-role-template.routes';
+import mfaRoutes from './mfa.routes';
+import webauthnRoutes from './webauthn.routes';
+import ssoRoutes from './sso.routes';
+import metricsRoutes from './metrics.routes';
+import observabilityRoutes from './observability.routes';
+import profileRoutes from './profile.routes';
+import passwordRoutes from './password.routes';
+import emailVerificationRoutes from './email-verification.routes';
+import notificationRoutes from './notification.routes';
+
+// Create the app
+const app = new Hono();
+
+// Apply global middlewares
+app.use('*', requestIdMiddleware);
+
+// Configure CORS
+const corsOrigins = env.CORS_ORIGIN === '*' 
+  ? '*' 
+  : env.CORS_ORIGIN.split(',').map(origin => origin.trim());
+
+app.use('*', cors({
+  origin: corsOrigins,
+  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Tenant-ID'],
+  exposeHeaders: ['X-Request-ID'],
+  maxAge: 86400, // 24 hours
+  credentials: true,
+}));
+
+// Apply security middlewares
+for (const middleware of securityMiddleware) {
+  app.use('*', middleware);
+}
+
+// Apply tenant middleware (if multi-tenancy is enabled)
+if (env.MULTI_TENANCY_ENABLED) {
+  app.use('*', tenantMiddleware);
+}
+
+// Serve Swagger UI
+app.get('/docs', (c) => c.html(swaggerUI('/docs/openapi.json')));
+app.get('/docs/*', (c) => c.html(swaggerUI('/docs/openapi.json')));
+
+// Mount API routes
+app.route('/api/auth', authRoutes);
+app.route('/api/users', userRoutes);
+app.route('/api/roles', roleRoutes);
+app.route('/api/permissions', permissionRoutes);
+app.route('/api/permission-groups', permissionGroupRoutes);
+app.route('/api/health', healthRoutes);
+app.route('/api/tenants', tenantRoutes);
+app.route('/api/tenant-role-templates', tenantRoleTemplateRoutes);
+app.route('/api/mfa', mfaRoutes);
+app.route('/api/sso', ssoRoutes);
+app.route('/api/profile', profileRoutes);
+app.route('/api/metrics', metricsRoutes);
+app.route('/api/webauthn', webauthnRoutes);
+app.route('/api/observability', observabilityRoutes);
+app.route('/api/password', passwordRoutes);
+app.route('/api/email-verification', emailVerificationRoutes);
+app.route('/api/notifications', notificationRoutes);
+
+// Error handler
+app.onError(errorHandler);
+
+export default app; 

@@ -1,0 +1,452 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "HonoBP API",
+    "version": "1.1.0",
+    "description": "API documentation for HonoBP - A Hono boilerplate with multi-tenancy, authentication, and more",
+    "contact": {
+      "name": "API Support",
+      "url": "https://github.com/yourusername/honobp",
+      "email": "support@example.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "API Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Authentication endpoints"
+    },
+    {
+      "name": "users",
+      "description": "User management"
+    },
+    {
+      "name": "roles",
+      "description": "Role management"
+    },
+    {
+      "name": "permissions",
+      "description": "Permission management"
+    },
+    {
+      "name": "tenants",
+      "description": "Tenant management"
+    },
+    {
+      "name": "profile",
+      "description": "User profile management"
+    },
+    {
+      "name": "mfa",
+      "description": "Multi-factor authentication"
+    },
+    {
+      "name": "webauthn",
+      "description": "WebAuthn operations"
+    },
+    {
+      "name": "sso",
+      "description": "Single Sign-On operations"
+    },
+    {
+      "name": "health",
+      "description": "Health check endpoints"
+    },
+    {
+      "name": "metrics",
+      "description": "Metrics endpoints"
+    },
+    {
+      "name": "observability",
+      "description": "Observability endpoints"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "example": "VALIDATION_ERROR"
+              },
+              "message": {
+                "type": "string",
+                "example": "Invalid input data"
+              },
+              "code": {
+                "type": "string",
+                "example": "INVALID_INPUT"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "path": {
+                "type": "string",
+                "example": "/api/users"
+              }
+            },
+            "required": [
+              "type",
+              "message"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "example": "1a2b3c4d-5e6f-7g8h-9i0j-1k2l3m4n5o6p"
+          }
+        },
+        "required": [
+          "success",
+          "error"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN",
+              "DEGRADED"
+            ],
+            "example": "UP"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2023-01-01T00:00:00.000Z"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.1.0"
+          },
+          "environment": {
+            "type": "string",
+            "example": "production"
+          },
+          "components": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "UP",
+                    "DOWN",
+                    "DEGRADED"
+                  ]
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "timestamp"
+        ]
+      },
+      "MetricsResponse": {
+        "type": "string",
+        "description": "Prometheus-formatted metrics",
+        "example": "http_requests_total{method=\"GET\",path=\"/api/users\",status=\"200\",tenant=\"default\"} 10\nhttp_request_duration_ms_bucket{le=\"100\",method=\"GET\",path=\"/api/users\",tenant=\"default\"} 8\n"
+      },
+      "TracingConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "exporter": {
+            "type": "string",
+            "enum": [
+              "console",
+              "jaeger",
+              "zipkin",
+              "otlp"
+            ],
+            "example": "jaeger"
+          },
+          "endpoint": {
+            "type": "string",
+            "example": "http://jaeger:14268/api/traces"
+          }
+        }
+      }
+    },
+    "responses": {
+      "UnauthorizedError": {
+        "description": "Authentication information is missing or invalid",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ForbiddenError": {
+        "description": "User does not have permission to access the resource",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFoundError": {
+        "description": "The specified resource was not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "The request data failed validation",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "An internal server error occurred",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Get detailed health status",
+        "description": "Returns detailed health status of the application and its dependencies",
+        "tags": [
+          "health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Health check successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/livez": {
+      "get": {
+        "summary": "Liveness probe",
+        "description": "Kubernetes-compatible liveness probe endpoint",
+        "tags": [
+          "health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Application is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "UP"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness probe",
+        "description": "Kubernetes-compatible readiness probe endpoint",
+        "tags": [
+          "health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Application is ready to receive traffic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "UP"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Application is not ready to receive traffic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "DOWN"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Get Prometheus metrics",
+        "description": "Returns application metrics in Prometheus format",
+        "tags": [
+          "metrics",
+          "observability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Metrics in Prometheus format",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Metrics are disabled",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "Metrics disabled"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observability/traces": {
+      "get": {
+        "summary": "Get tracing configuration",
+        "description": "Returns the current tracing configuration",
+        "tags": [
+          "observability"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracing configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TracingConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: honobp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Generate Drizzle migrations
+        run: bun run db:generate
+
+      - name: Run migrations
+        run: bun run db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/honobp
+          JWT_SECRET: test_jwt_secret
+
+      - name: Seed database
+        run: bun run db:seed
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/honobp
+          JWT_SECRET: test_jwt_secret
+
+      - name: Run tests
+        run: bun test
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/honobp
+          JWT_SECRET: test_jwt_secret
+
+      - name: Build Docker image
+        run: docker build -t honobp .
+
+      - name: Run Docker container
+        run: |
+          docker-compose up -d
+          sleep 10
+          
+      - name: Check health endpoint
+        run: |
+          curl -f http://localhost:3000/api/health || exit 1
+          
+      - name: Stop Docker container
+        run: docker-compose down 
