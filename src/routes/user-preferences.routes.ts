@@ -4,15 +4,15 @@ import { tenantMiddleware } from '../middlewares/tenant';
 import { userPreferencesRoutes } from '../controllers/user-preferences.controller';
 
 // Create router
-const userPreferencesRouter = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply auth middleware to all routes
-userPreferencesRouter.use('*', authMiddleware);
+router.use('*', authMiddleware);
 
 // Apply tenant middleware to all routes
-userPreferencesRouter.use('*', tenantMiddleware);
+router.use('*', tenantMiddleware);
 
 // Mount user preferences routes
-userPreferencesRouter.route('/', userPreferencesRoutes);
+router.route('/', userPreferencesRoutes);
 
-export default userPreferencesRouter; 
+export default router; 

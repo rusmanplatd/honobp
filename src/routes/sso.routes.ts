@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
+import {
   getProviders,
   createProvider,
   getProviderById,
@@ -21,44 +21,42 @@ import { tenantMiddleware } from '../middlewares/tenant';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply tenant middleware
-app.use('/*', tenantMiddleware);
+router.use('/*', tenantMiddleware);
 
 // Apply authentication middleware to most routes except public endpoints
-app.use('/providers/*', authMiddleware);
-app.use('/providers', authMiddleware);
+router.use('/providers/*', authMiddleware);
+router.use('/providers', authMiddleware);
 
 // Apply permission middleware for provider management
-app.use('/providers/*', permissionMiddleware('manage-sso-providers'));
-app.use('/providers', permissionMiddleware('manage-sso-providers'));
+router.use('/providers/*', permissionMiddleware('manage-sso-providers'));
+router.use('/providers', permissionMiddleware('manage-sso-providers'));
 
-// Define routes with OpenAPI documentation
-const router = new OpenAPIHono()
-  // Get all SSO providers
-  .openapi(
-    createRoute({
-      method: 'get',
-      path: '/providers',
-      tags: ['SSO'],
-      summary: 'Get all SSO providers',
-      description: 'Get all SSO providers for the current tenant',
-      security: [{ bearerAuth: [] }],
-      responses: {
-        200: {
-          description: 'SSO providers retrieved successfully',
-          content: {
-            'application/json': {
-              schema: ssoProvidersResponseSchema,
-            },
+// Get all SSO providers
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/providers',
+    tags: ['SSO'],
+    summary: 'Get all SSO providers',
+    description: 'Get all SSO providers for the current tenant',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'SSO providers retrieved successfully',
+        content: {
+          'application/json': {
+            schema: ssoProvidersResponseSchema,
           },
         },
       },
-    }),
-    getProviders
-  )
-  
+    },
+  }),
+  getProviders
+)
+
   // Create SSO provider
   .openapi(
     createRoute({
@@ -98,7 +96,7 @@ const router = new OpenAPIHono()
     }),
     createProvider
   )
-  
+
   // Get SSO provider by ID
   .openapi(
     createRoute({
@@ -129,7 +127,7 @@ const router = new OpenAPIHono()
     }),
     getProviderById
   )
-  
+
   // Update SSO provider
   .openapi(
     createRoute({
@@ -169,7 +167,7 @@ const router = new OpenAPIHono()
     }),
     updateProvider
   )
-  
+
   // Delete SSO provider
   .openapi(
     createRoute({
@@ -203,7 +201,7 @@ const router = new OpenAPIHono()
     }),
     deleteProvider
   )
-  
+
   // Initialize OAuth flow
   .openapi(
     createRoute({
@@ -242,7 +240,7 @@ const router = new OpenAPIHono()
     }),
     initializeOAuthFlow
   )
-  
+
   // OAuth callback
   .openapi(
     createRoute({
@@ -283,6 +281,6 @@ const router = new OpenAPIHono()
   );
 
 // Mount SSO routes
-app.route('/', router);
+router.route('/', router);
 
-export default app; 
+export default router; 

@@ -3,7 +3,7 @@ import * as webPushController from '../controllers/web-push.controller';
 import { authenticate as authMiddleware, adminOnly } from '../middlewares/auth';
 import { z } from 'zod';
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Schema definitions
 const publicKeyResponseSchema = z.object({
@@ -54,7 +54,7 @@ const vapidKeysResponseSchema = z.object({
 });
 
 // Public routes
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/public-key',
@@ -84,9 +84,9 @@ app.openapi(
 );
 
 // Protected routes
-app.use('/*', authMiddleware);
+router.use('/*', authMiddleware);
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/subscribe',
@@ -141,7 +141,7 @@ app.openapi(
   webPushController.subscribe
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/unsubscribe',
@@ -196,7 +196,7 @@ app.openapi(
   webPushController.unsubscribe
 );
 
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/test',
@@ -243,7 +243,7 @@ app.openapi(
 );
 
 // Admin routes
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/generate-keys',
@@ -290,6 +290,6 @@ app.openapi(
 );
 
 // Apply admin middleware to the generate-keys route
-app.use('/generate-keys', authMiddleware, adminOnly);
+router.use('/generate-keys', authMiddleware, adminOnly);
 
-export default app; 
+export default router; 

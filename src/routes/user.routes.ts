@@ -48,19 +48,19 @@ const errorResponseSchema = z.object({
   message: z.string()
 });
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-app.use('/*', authenticate);
+router.use('/*', authenticate);
 
 // Apply permission middleware for specific routes
-app.use('/bulk-create', hasPermission('users.create'));
-app.use('/bulk-update', hasPermission('users.update'));
-app.use('/bulk-delete', hasPermission('users.delete'));
-app.use('/by-role', hasPermission('users.list'));
+router.use('/bulk-create', hasPermission('users.create'));
+router.use('/bulk-update', hasPermission('users.update'));
+router.use('/bulk-delete', hasPermission('users.delete'));
+router.use('/by-role', hasPermission('users.list'));
 
 // Get all users
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/',
@@ -83,7 +83,7 @@ app.openapi(
 );
 
 // Get user by ID
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:id',
@@ -119,7 +119,7 @@ app.openapi(
 );
 
 // Get current user
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/me',
@@ -142,14 +142,14 @@ app.openapi(
 );
 
 // Use regular routes for the remaining endpoints
-app.post('/', createUser);
-app.put('/:id', updateUser);
-app.delete('/:id', deleteUser);
-app.post('/bulk-create', bulkCreateUsers);
-app.post('/bulk-update', bulkUpdateUsers);
-app.post('/bulk-delete', bulkDeleteUsers);
-app.post('/:id/roles', assignRolesToUser);
-app.post('/check-permissions', checkUserPermissions);
-app.get('/by-role/:roleId', getUsersByRole);
+router.post('/', createUser);
+router.put('/:id', updateUser);
+router.delete('/:id', deleteUser);
+router.post('/bulk-create', bulkCreateUsers);
+router.post('/bulk-update', bulkUpdateUsers);
+router.post('/bulk-delete', bulkDeleteUsers);
+router.post('/:id/roles', assignRolesToUser);
+router.post('/check-permissions', checkUserPermissions);
+router.get('/by-role/:roleId', getUsersByRole);
 
-export default app; 
+export default router; 

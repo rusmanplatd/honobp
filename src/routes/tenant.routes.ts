@@ -50,27 +50,24 @@ const errorResponseSchema = z.object({
   message: z.string()
 });
 
-const app = new OpenAPIHono();
-
-// Create tenant routes instance
-const tenantRoutes = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-app.use('/*', authMiddleware);
+router.use('/*', authMiddleware);
 
 // Apply permission middleware to specific routes
-app.use('/', permissionMiddleware('manage-tenants'));
+router.use('/', permissionMiddleware('manage-tenants'));
 
 // Apply active tenant middleware to specific endpoints
-app.use('/:id/settings', requireActiveTenantMiddleware);
-app.use('/:id/metadata', requireActiveTenantMiddleware);
-app.use('/:id/branding', requireActiveTenantMiddleware);
+router.use('/:id/settings', requireActiveTenantMiddleware);
+router.use('/:id/metadata', requireActiveTenantMiddleware);
+router.use('/:id/branding', requireActiveTenantMiddleware);
 
 // Apply usage tracking to all tenant routes
-app.use('/*', trackTenantUsageMiddleware);
+router.use('/*', trackTenantUsageMiddleware);
 
 // Get all tenants
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/',
@@ -101,7 +98,7 @@ app.openapi(
 );
 
 // Get tenant by ID
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:tenantId',
@@ -145,19 +142,19 @@ app.openapi(
 );
 
 // Add user to tenant
-app.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));
-app.post('/:tenantId/users', tenantController.addUserToTenant);
+router.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));
+router.post('/:tenantId/users', tenantController.addUserToTenant);
 
 // Remove user from tenant
-app.use('/:tenantId/users/:userId', permissionMiddleware('tenant:manage-users'));
-app.delete('/:tenantId/users/:userId', tenantController.removeUserFromTenant);
+router.use('/:tenantId/users/:userId', permissionMiddleware('tenant:manage-users'));
+router.delete('/:tenantId/users/:userId', tenantController.removeUserFromTenant);
 
 // Set user's primary tenant
-app.use('/:tenantId/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
-app.put('/:tenantId/users/:userId/primary', tenantController.setUserPrimaryTenant);
+router.use('/:tenantId/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
+router.put('/:tenantId/users/:userId/primary', tenantController.setUserPrimaryTenant);
 
 // Create new tenant
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/',
@@ -216,7 +213,7 @@ app.openapi(
 );
 
 // Update tenant
-app.openapi(
+router.openapi(
   createRoute({
     method: 'put',
     path: '/:tenantId',
@@ -293,7 +290,7 @@ app.openapi(
 );
 
 // Delete tenant
-app.openapi(
+router.openapi(
   createRoute({
     method: 'delete',
     path: '/:tenantId',
@@ -346,7 +343,7 @@ app.openapi(
 );
 
 // Get tenant children
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:tenantId/children',
@@ -396,7 +393,7 @@ app.openapi(
 );
 
 // Get tenant ancestors
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:tenantId/ancestors',
@@ -446,7 +443,7 @@ app.openapi(
 );
 
 // Get tenant tree
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:tenantId/tree',
@@ -496,7 +493,7 @@ app.openapi(
 );
 
 // Get root tenants
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/roots',
@@ -527,7 +524,4 @@ app.openapi(
   }
 );
 
-// Mount tenant routes
-app.route('/tenants', tenantRoutes);
-
-export default app; 
+export default router; 

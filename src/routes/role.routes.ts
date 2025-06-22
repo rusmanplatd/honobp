@@ -36,13 +36,13 @@ const errorResponseSchema = z.object({
   message: z.string()
 });
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-app.use('/*', authenticate);
+router.use('/*', authenticate);
 
 // Get all roles
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/',
@@ -65,7 +65,7 @@ app.openapi(
 );
 
 // Get role by ID
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/:id',
@@ -101,7 +101,7 @@ app.openapi(
 );
 
 // Create role
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/',
@@ -141,18 +141,18 @@ app.openapi(
 );
 
 // Use regular routes for the remaining endpoints to avoid type errors
-app.put('/:id', updateRole);
-app.delete('/:id', deleteRole);
-app.get('/:id/permissions', getAllPermissions);
-app.post('/template', createRoleFromTemplate);
-app.get('/:id/inherited-roles', getInheritedRoles);
-app.get('/:id/inheriting-roles', getRolesInheritingFrom);
-app.post('/:id/permissions/:permissionId', addPermissionToRole);
-app.delete('/:id/permissions/:permissionId', removePermissionFromRole);
-app.get('/hierarchy', getRoleHierarchy);
-app.get('/hierarchy/diagram', getRoleHierarchyDiagram);
-app.get('/with-inheritance', getRolesWithInheritance);
-app.post('/:id/permissions', bulkAddPermissionsToRole);
-app.post('/bulk', bulkCreateRoles);
+router.put('/:id', updateRole);
+router.delete('/:id', deleteRole);
+router.get('/:id/permissions', getAllPermissions);
+router.post('/template', createRoleFromTemplate);
+router.get('/:id/inherited-roles', getInheritedRoles);
+router.get('/:id/inheriting-roles', getRolesInheritingFrom);
+router.post('/:id/permissions/:permissionId', addPermissionToRole);
+router.delete('/:id/permissions/:permissionId', removePermissionFromRole);
+router.get('/hierarchy', getRoleHierarchy);
+router.get('/hierarchy/diagram', getRoleHierarchyDiagram);
+router.get('/with-inheritance', getRolesWithInheritance);
+router.post('/:id/permissions', bulkAddPermissionsToRole);
+router.post('/bulk', bulkCreateRoles);
 
-export default app; 
+export default router; 

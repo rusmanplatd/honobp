@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { authenticate } from '../middlewares/auth';
 
 // Create a new OpenAPIHono instance for password routes
-const passwordRoutes = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply authentication middleware to protected routes
-passwordRoutes.use('/change', authenticate);
+router.use('/change', authenticate);
 
 // Define schemas
 const forgotPasswordSchema = z.object({
@@ -171,4 +171,4 @@ passwordRoutes.openapi(
 );
 */
 
-export default passwordRoutes; 
+export default router; 

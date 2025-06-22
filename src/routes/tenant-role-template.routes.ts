@@ -3,15 +3,15 @@ import { tenantRoleTemplateRoutes } from '../controllers/tenant-role-template.co
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-app.use('/*', authMiddleware);
+router.use('/*', authMiddleware);
 
 // Apply permission middleware to specific routes
-app.use('/', permissionMiddleware('manage-tenant-templates'));
+router.use('/', permissionMiddleware('manage-tenant-templates'));
 
 // Mount role template routes
-app.route('/', tenantRoleTemplateRoutes);
+router.route('/', tenantRoleTemplateRoutes);
 
-export default app; 
+export default router; 

@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
+import {
   getRegistrationOptions,
   verifyRegistration,
   getAuthenticationOptions,
@@ -21,91 +21,60 @@ import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';
 
-// Define common schemas for OpenAPI documentation
-const credentialSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  createdAt: z.string().datetime(),
-});
-
-const credentialsResponseSchema = z.object({
-  success: z.boolean(),
-  credentials: z.array(credentialSchema),
-});
-
-const registrationOptionsResponseSchema = z.object({
-  success: z.boolean(),
-  options: z.any(),
-  message: z.string().optional(),
-});
-
-const verifyRegistrationResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  credential: z.any().optional(),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply tenant middleware
-app.use('/*', tenantMiddleware);
+router.use('/*', tenantMiddleware);
 
 // Apply authentication middleware to most routes except public authentication
-app.use('/authenticate/verify', tenantMiddleware);
-app.use('/register/*', authMiddleware);
-app.use('/credentials/*', authMiddleware);
-app.use('/authenticate/options', authMiddleware);
+router.use('/authenticate/verify', tenantMiddleware);
+router.use('/register/*', authMiddleware);
+router.use('/credentials/*', authMiddleware);
+router.use('/authenticate/options', authMiddleware);
 
-// Define routes with OpenAPI documentation
-const router = new OpenAPIHono()
-  // Registration options
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/register/options',
-      tags: ['WebAuthn'],
-      summary: 'Get WebAuthn registration options',
-      description: 'Get options for registering a new WebAuthn credential',
-      security: [{ bearerAuth: [] }],
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: registerCredentialSchema,
-            },
+// Registration options
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/register/options',
+    tags: ['WebAuthn'],
+    summary: 'Get WebAuthn registration options',
+    description: 'Get options for registering a new WebAuthn credential',
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: registerCredentialSchema,
           },
         },
       },
-      responses: {
-        200: {
-          description: 'Registration options',
-          content: {
-            'application/json': {
-              schema: registrationOptionsResponseSchema,
-            },
-          },
-        },
-        401: {
-          description: 'Unauthorized',
-          content: {
-            'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
-            },
+    },
+    responses: {
+      200: {
+        description: 'Registration options',
+        content: {
+          'application/json': {
+            schema: registrationOptionsResponseSchema,
           },
         },
       },
-    }),
-    getRegistrationOptions
-  )
-  
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+            }),
+          },
+        },
+      },
+    },
+  }),
+  getRegistrationOptions
+)
+
   // Verify registration
   .openapi(
     createRoute({
@@ -148,7 +117,7 @@ const router = new OpenAPIHono()
     }),
     verifyRegistration
   )
-  
+
   // Authentication options
   .openapi(
     createRoute({
@@ -171,7 +140,7 @@ const router = new OpenAPIHono()
     }),
     getAuthenticationOptions
   )
-  
+
   // Verify authentication
   .openapi(
     createRoute({
@@ -213,7 +182,7 @@ const router = new OpenAPIHono()
     }),
     verifyAuthentication
   )
-  
+
   // List credentials
   .openapi(
     createRoute({
@@ -236,7 +205,7 @@ const router = new OpenAPIHono()
     }),
     getUserCredentials
   )
-  
+
   // Delete credential
   .openapi(
     createRoute({
@@ -270,7 +239,7 @@ const router = new OpenAPIHono()
     }),
     deleteCredential
   )
-  
+
   // Update credential name
   .openapi(
     createRoute({
@@ -317,6 +286,6 @@ const router = new OpenAPIHono()
   );
 
 // Mount WebAuthn routes
-app.route('/', router);
+router.route('/', router);
 
-export default app; 
+export default router; 

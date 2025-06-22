@@ -73,13 +73,13 @@ const mfaVerificationSchema = z.object({
   sessionToken: z.string(),
 });
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply tenant middleware to all routes
-app.use('/*', tenantMiddleware);
+router.use('/*', tenantMiddleware);
 
 // Register route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/register',
@@ -126,7 +126,7 @@ app.openapi(
 );
 
 // Login route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/login',
@@ -173,7 +173,7 @@ app.openapi(
 );
 
 // Refresh token route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/refresh-token',
@@ -228,7 +228,7 @@ app.openapi(
 );
 
 // Logout route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/logout',
@@ -267,7 +267,7 @@ app.openapi(
 );
 
 // Verify MFA route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/verify-mfa',
@@ -314,7 +314,7 @@ app.openapi(
 );
 
 // OAuth login route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'post',
     path: '/oauth/:provider',
@@ -360,7 +360,7 @@ app.openapi(
 );
 
 // OAuth callback route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/oauth/:provider/callback',
@@ -407,4 +407,4 @@ app.openapi(
   oauthCallback
 );
 
-export default app; 
+export default router; 

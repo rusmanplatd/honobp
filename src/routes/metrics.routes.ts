@@ -3,13 +3,13 @@ import { getPrometheusMetrics, getMetrics, getCacheMetrics } from '../controller
 import { z } from 'zod';
 
 // Create OpenAPI app
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Define metrics routes
-app.get('/', getMetrics);
+router.get('/', getMetrics);
 
 // Define cache metrics route
-app.openapi(
+router.openapi(
   createRoute({
     method: 'get',
     path: '/cache',
@@ -54,4 +54,4 @@ app.openapi(
   getCacheMetrics
 );
 
-export default app; 
+export default router; 

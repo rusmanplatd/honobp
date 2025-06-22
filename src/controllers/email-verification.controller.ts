@@ -23,7 +23,7 @@ const responseSchema = z.object({
 });
 
 // Create email verification routes
-export const emailVerificationRoutes = new OpenAPIHono()
+export const router = new OpenAPIHono()
   // Verify email route
   .openapi(
     createRoute({

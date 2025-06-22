@@ -9,18 +9,16 @@ import {
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply tenant middleware
-app.use('/*', tenantMiddleware);
+router.use('/*', tenantMiddleware);
 
 // Apply authentication middleware to all routes
-app.use('/*', authMiddleware);
+router.use('/*', authMiddleware);
 
-// Define routes with OpenAPI documentation
-const router = new OpenAPIHono()
   // Get user profile
-  .openapi(
+  router.openapi(
     createRoute({
       method: 'get',
       path: '/',
@@ -99,6 +97,6 @@ const router = new OpenAPIHono()
   );
 
 // Mount profile routes
-app.route('/', router);
+router.route('/', router);
 
-export default app; 
+export default router; 

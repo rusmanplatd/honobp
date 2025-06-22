@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import fs from 'node:fs';
 import path from 'node:path';
 import { logger } from './observability';
+import { jobOpenApiSchema } from '../routes/job.routes';
 
 // Define OpenAPI document type
 interface OpenAPIDocument {
@@ -460,9 +461,53 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
       swaggerDoc.paths = {};
     }
     
+    // Special case for job routes with explicit schema
+    if (jobOpenApiSchema && jobOpenApiSchema.paths) {
+      const jobApiPath = routeFileToApiPathMap['job.routes.ts'] || '/api/job';
+      
+      // Add job paths
+      for (const [path, methods] of Object.entries(jobOpenApiSchema.paths)) {
+        const fullPath = path === '/' 
+          ? jobApiPath 
+          : `${jobApiPath}${path}`;
+          
+        swaggerDoc.paths[fullPath] = methods;
+      }
+      
+      // Add job schemas
+      if (jobOpenApiSchema.schemas) {
+        if (!swaggerDoc.components) {
+          swaggerDoc.components = {
+            securitySchemes: {},
+            schemas: {},
+            responses: {},
+            parameters: {},
+            examples: {},
+            requestBodies: {},
+            headers: {},
+            links: {},
+            callbacks: {}
+          };
+        }
+        
+        if (!swaggerDoc.components.schemas) {
+          swaggerDoc.components.schemas = {};
+        }
+        
+        for (const [schemaName, schema] of Object.entries(jobOpenApiSchema.schemas)) {
+          swaggerDoc.components.schemas[schemaName] = schema;
+        }
+      }
+    }
+    
     // Dynamically import and collect routes from all controller files
     for (const routeFile of routeFiles) {
       try {
+        // Skip job routes as we've already handled them
+        if (routeFile === 'job.routes.ts') {
+          continue;
+        }
+        
         // Extract route name without extension (e.g., 'auth.routes.ts' -> 'auth')
         const routeName = routeFile.replace('.routes.ts', '');
         
@@ -645,7 +690,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
               logger.warn(`No OpenAPIHono instance found in ${routeName} controller`);
             }
           } catch (error) {
-            logger.error(`Error processing controller file for ${routeName}:`, error);
+            logger.error(`Error processing controller file for ${routeName}:`, { error });
           }
         }
       } catch (error) {

@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
+import {
   getMFAStatus,
   initializeTOTP,
   verifyTOTP,
@@ -24,39 +24,37 @@ import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';
 
-const app = new OpenAPIHono();
+const router = new OpenAPIHono();
 
 // Apply tenant middleware
-app.use('/*', tenantMiddleware);
+router.use('/*', tenantMiddleware);
 
 // Apply authentication middleware to all routes
-app.use('/*', authMiddleware);
+router.use('/*', authMiddleware);
 
-// Define routes with OpenAPI documentation
-const router = new OpenAPIHono()
-  // Get MFA status
-  .openapi(
-    createRoute({
-      method: 'get',
-      path: '/status',
-      tags: ['MFA'],
-      summary: 'Get MFA status',
-      description: 'Get MFA status for the current user',
-      security: [{ bearerAuth: [] }],
-      responses: {
-        200: {
-          description: 'MFA status',
-          content: {
-            'application/json': {
-              schema: MFAStatusResponseSchema,
-            },
+// Get MFA status
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/status',
+    tags: ['MFA'],
+    summary: 'Get MFA status',
+    description: 'Get MFA status for the current user',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'MFA status',
+        content: {
+          'application/json': {
+            schema: MFAStatusResponseSchema,
           },
         },
       },
-    }),
-    getMFAStatus
-  )
-  
+    },
+  }),
+  getMFAStatus
+)
+
   // Initialize TOTP
   .openapi(
     createRoute({
@@ -88,7 +86,7 @@ const router = new OpenAPIHono()
     }),
     initializeTOTP
   )
-  
+
   // Verify TOTP
   .openapi(
     createRoute({
@@ -120,7 +118,7 @@ const router = new OpenAPIHono()
     }),
     verifyTOTP
   )
-  
+
   // Initialize SMS
   .openapi(
     createRoute({
@@ -152,7 +150,7 @@ const router = new OpenAPIHono()
     }),
     initializeSMS
   )
-  
+
   // Verify SMS
   .openapi(
     createRoute({
@@ -184,7 +182,7 @@ const router = new OpenAPIHono()
     }),
     verifySMS
   )
-  
+
   // Send SMS code
   .openapi(
     createRoute({
@@ -219,7 +217,7 @@ const router = new OpenAPIHono()
     }),
     sendSMSCode
   )
-  
+
   // Generate backup codes
   .openapi(
     createRoute({
@@ -242,7 +240,7 @@ const router = new OpenAPIHono()
     }),
     generateBackupCodes
   )
-  
+
   // List backup codes
   .openapi(
     createRoute({
@@ -265,7 +263,7 @@ const router = new OpenAPIHono()
     }),
     getBackupCodes
   )
-  
+
   // Disable MFA
   .openapi(
     createRoute({
@@ -293,6 +291,6 @@ const router = new OpenAPIHono()
   );
 
 // Mount MFA routes
-app.route('/', router);
+router.route('/', router);
 
-export default app; 
+export default router; 
