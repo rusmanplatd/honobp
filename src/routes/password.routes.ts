@@ -1,33 +1,42 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
-import { authenticate } from '../middlewares/auth';
+import { authMiddleware } from '../middlewares/auth';
 import {
   // Import schemas from controller
-  forgotPasswordSchema,
+  requestResetSchema,
   resetPasswordSchema,
+  verifyTokenSchema,
   changePasswordSchema,
-  responseSchema,
-  errorResponseSchema
+  // Import controller functions
+  requestReset,
+  verifyToken,
+  resetPassword,
+  changePassword
 } from '../controllers/password.controller';
 
 // Create a new OpenAPIHono instance for password routes
 const router = new OpenAPIHono();
 
 // Apply authentication middleware to protected routes
-router.use('/change', authenticate);
+router.use('/change', authMiddleware);
 
-// Define schemas
-// All schemas moved to controller
+// Define response schemas
+const responseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+});
 
-// Import controllers when they're implemented
-// import { forgotPassword, resetPassword, changePassword } from '../controllers/password.controller';
+const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  errors: z.array(z.string()).optional(),
+});
 
-// Define routes (commented out until controllers are fully implemented)
-/*
-passwordRoutes.openapi(
+// Request password reset route
+router.openapi(
   createRoute({
     method: 'post',
-    path: '/forgot',
+    path: '/request-reset',
     tags: ['Password'],
     summary: 'Request password reset',
     description: 'Sends a password reset email to the user',
@@ -35,7 +44,7 @@ passwordRoutes.openapi(
       body: {
         content: {
           'application/json': {
-            schema: forgotPasswordSchema,
+            schema: requestResetSchema,
           },
         },
       },
@@ -49,8 +58,8 @@ passwordRoutes.openapi(
           },
         },
       },
-      400: {
-        description: 'Invalid input',
+      500: {
+        description: 'Server error',
         content: {
           'application/json': {
             schema: errorResponseSchema,
@@ -59,10 +68,58 @@ passwordRoutes.openapi(
       },
     },
   }),
-  forgotPassword
+  requestReset
 );
 
-passwordRoutes.openapi(
+// Verify reset token route
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/verify-token',
+    tags: ['Password'],
+    summary: 'Verify reset token',
+    description: 'Verify if a password reset token is valid',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: verifyTokenSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Token is valid',
+        content: {
+          'application/json': {
+            schema: responseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid or expired token',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  verifyToken
+);
+
+// Reset password route
+router.openapi(
   createRoute({
     method: 'post',
     path: '/reset',
@@ -95,12 +152,21 @@ passwordRoutes.openapi(
           },
         },
       },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
     },
   }),
   resetPassword
 );
 
-passwordRoutes.openapi(
+// Change password route
+router.openapi(
   createRoute({
     method: 'post',
     path: '/change',
@@ -142,10 +208,17 @@ passwordRoutes.openapi(
           },
         },
       },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
     },
   }),
   changePassword
 );
-*/
 
 export default router; 

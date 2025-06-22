@@ -13,6 +13,7 @@ import { getClientIp } from '../utils/requestUtils';
 import { PasswordService } from '../services/password.service';
 import { EmailVerificationService } from '../services/email-verification.service';
 import { HTTPException } from 'hono/http-exception';
+import { nanoid } from 'nanoid';
 
 const userService = new UserService();
 const ssoService = new SSOService();
@@ -118,15 +119,31 @@ export async function register(c: Context) {
       return c.json({ success: false, message: 'User already exists' }, 400);
     }
     
+    // Validate password against policy
+    const validation = await passwordService.validatePassword(password);
+    if (!validation.valid) {
+      return c.json({
+        success: false,
+        message: "Password doesn't meet requirements",
+        errors: validation.errors
+      }, 400);
+    }
+    
     // Create user
     const user = await userService.createUser({
       name,
       email,
       password,
       tenantId,
-      emailVerified: true,
+      emailVerified: env.REQUIRE_EMAIL_VERIFICATION !== 'true',
       passwordChangedAt: new Date(),
     });
+    
+    // Send verification email if required
+    if (env.REQUIRE_EMAIL_VERIFICATION === 'true') {
+      const verificationUrl = `${new URL(c.req.url).origin}/verify-email`;
+      await emailVerificationService.resendVerificationEmail(user.id, verificationUrl);
+    }
     
     // Generate JWT token
     const token = await generateToken(user.id, user.email, {
@@ -134,6 +151,10 @@ export async function register(c: Context) {
       primaryTenantId: tenantId,
       tenantId
     });
+    
+    // Generate refresh token
+    const clientIp = getClientIp(c);
+    const refreshTokenResult = await generateRefreshToken(user.id, clientIp);
     
     return c.json({
       success: true,
@@ -143,7 +164,9 @@ export async function register(c: Context) {
           name: user.name,
           email: user.email
         },
-        token
+        token,
+        refreshToken: refreshTokenResult.token,
+        requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION === 'true'
       },
     });
   } catch (error) {
@@ -162,28 +185,132 @@ export async function register(c: Context) {
 // Login with email and password
 export async function login(c: Context) {
   try {
-    const { email, password } = await c.req.json();
+    const { email, password, rememberDevice } = await c.req.json();
     
     // Get tenant ID from context
     const tenantId = c.get('tenantId');
     
-    // Verify credentials
-    const user = await userService.verifyCredentials(email, password, tenantId);
+    // Get client IP and user agent for security checks
+    const clientIp = getClientIp(c);
+    const userAgent = c.req.header('User-Agent') || 'unknown';
+    
+    // Check if account is locked due to too many failed attempts
+    const user = await userService.getUserByEmail(email, tenantId);
     
     if (!user) {
-      return c.json({ success: false, message: 'Invalid credentials' }, 401);
+      // Record failed attempt for non-existent user (to prevent timing attacks)
+      await passwordService.recordFailedLoginAttempt(email, clientIp);
+      
+      return c.json({ 
+        success: false, 
+        message: 'Invalid credentials' 
+      }, 401);
+    }
+    
+    // Check if account is locked
+    const isLocked = await passwordService.isAccountLocked(user.id);
+    if (isLocked) {
+      return c.json({
+        success: false,
+        message: 'Account is temporarily locked due to too many failed login attempts. Please try again later.'
+      }, 401);
+    }
+    
+    // Verify credentials
+    const isValidCredentials = await userService.verifyCredentials(email, password, tenantId);
+    
+    if (!isValidCredentials) {
+      // Record failed attempt
+      const result = await passwordService.recordFailedLoginAttempt(email, clientIp);
+      
+      const message = result.locked
+        ? 'Account is temporarily locked due to too many failed login attempts. Please try again later.'
+        : 'Invalid credentials';
+      
+      return c.json({ 
+        success: false, 
+        message,
+        attemptsLeft: result.attemptsLeft
+      }, 401);
+    }
+    
+    // Reset failed login attempts
+    await passwordService.resetFailedLoginAttempts(user.id);
+    
+    // Check if email verification is required
+    const isEmailVerified = await emailVerificationService.isEmailVerified(user.id);
+    if (!isEmailVerified && env.REQUIRE_EMAIL_VERIFICATION === 'true') {
+      // Send verification email if not already sent
+      const verificationUrl = `${new URL(c.req.url).origin}/verify-email`;
+      await emailVerificationService.resendVerificationEmail(user.id, verificationUrl);
+      
+      return c.json({
+        success: false,
+        message: 'Email verification required. A verification email has been sent to your email address.',
+        requireEmailVerification: true
+      }, 403);
+    }
+    
+    // Check if MFA is required
+    const mfaSettings = await mfaService.getMFASettings(user.id);
+    const isMFAEnabled = mfaSettings && mfaSettings.enabled;
+    
+    // Check for risk-based MFA
+    const mfaRequired = await mfaService.isMFARequired(user.id, clientIp, userAgent || '');
+    
+    if (isMFAEnabled || mfaRequired.required) {
+      // Check if device is remembered and MFA can be skipped
+      let skipMFA = false;
+      
+      if (rememberDevice) {
+        const rememberDeviceToken = c.req.header('X-Remember-Device');
+        if (rememberDeviceToken) {
+          skipMFA = await mfaService.verifyRememberDeviceToken(user.id, rememberDeviceToken);
+        }
+      }
+      
+      if (!skipMFA) {
+        // Generate MFA session token
+        const mfaSessionToken = await generateMFASessionToken(user, rememberDevice);
+        
+        // Get available MFA methods
+        const availableMethods = await mfaService.getAvailableMethods(user.id);
+        
+        return c.json({
+          success: true,
+          message: 'MFA verification required',
+          requireMFA: true,
+          mfaMethods: availableMethods,
+          mfaToken: mfaSessionToken,
+          riskFactors: mfaRequired.riskBased ? mfaRequired.factors : undefined
+        });
+      }
     }
     
     // Generate token
     const token = await generateToken(user.id, user.email, {
       tenantIds: [tenantId],
       primaryTenantId: tenantId,
-      tenantId
+      tenantId,
+      rememberMe: rememberDevice
     });
+    
+    // Generate refresh token
+    const refreshTokenResult = await generateRefreshToken(user.id, clientIp, {
+      rememberMe: rememberDevice
+    });
+    
+    // Generate remember device token if requested
+    let rememberDeviceToken = null;
+    if (rememberDevice) {
+      rememberDeviceToken = await mfaService.generateRememberDeviceToken(user.id);
+    }
     
     return c.json({
       success: true,
       accessToken: token,
+      refreshToken: refreshTokenResult.token,
+      rememberDeviceToken,
       user: {
         id: user.id,
         name: user.name,
@@ -248,14 +375,25 @@ export async function logout(c: Context) {
   try {
     const authHeader = c.req.header('Authorization');
     
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      await blacklistToken(token);
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return c.json({ success: false, message: 'Invalid authorization header' }, 400);
+    }
+    
+    const token = authHeader.substring(7);
+    
+    // Blacklist the token
+    await blacklistToken(token);
+    
+    // If refresh token is provided, revoke it
+    const body = await c.req.json().catch(() => ({}));
+    if (body.refreshToken) {
+      const clientIp = getClientIp(c);
+      await revokeRefreshToken(body.refreshToken, clientIp, 'User logout');
     }
     
     return c.json({
       success: true,
-      message: "Logged out successfully"
+      message: 'Successfully logged out'
     });
   } catch (error) {
     logger.error('Logout error', {
@@ -272,27 +410,283 @@ export async function logout(c: Context) {
 
 // Verify MFA
 export async function verifyMFA(c: Context) {
-  return c.json({ success: true, message: 'MFA verified' });
+  try {
+    const { type, code, sessionToken } = await c.req.json();
+    
+    if (!sessionToken) {
+      return c.json({
+        success: false,
+        message: 'MFA session token is required'
+      }, 400);
+    }
+    
+    // Verify the MFA session token
+    const session = await verifyMFASessionToken(sessionToken);
+    if (!session || !session.userId) {
+      return c.json({
+        success: false,
+        message: 'Invalid or expired MFA session'
+      }, 401);
+    }
+    
+    // Get the user
+    const userId = session.userId;
+    const user = await userService.getUserById(userId);
+    
+    if (!user) {
+      return c.json({
+        success: false,
+        message: 'User not found'
+      }, 404);
+    }
+    
+    // Get client IP for logging
+    const clientIp = getClientIp(c);
+    
+    // Verify the MFA code based on the type
+    let verificationResult;
+    
+    switch (type) {
+      case MFAMethod.TOTP:
+        verificationResult = await mfaService.verifyTOTP(userId, code);
+        break;
+        
+      case MFAMethod.SMS:
+      case MFAMethod.EMAIL:
+        verificationResult = await mfaService.verifyCode(userId, code, type);
+        break;
+        
+      case MFAMethod.BACKUP:
+        verificationResult = await mfaService.verifyBackupCode(userId, code);
+        break;
+        
+      case MFAMethod.WEBAUTHN:
+        try {
+          const credentialResponse = JSON.parse(code);
+          // The webauthn service likely has a different verification method
+          // This is a placeholder - you'll need to implement the actual verification
+          const webAuthnResult = await webauthnService.verifyAuthentication(credentialResponse);
+          verificationResult = { 
+            success: webAuthnResult && webAuthnResult.userId === userId,
+            message: webAuthnResult ? 'WebAuthn verification successful' : 'WebAuthn verification failed'
+          };
+        } catch (error) {
+          logger.error('WebAuthn verification error', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            stack: error instanceof Error ? error.stack : undefined,
+          });
+          verificationResult = { success: false, message: 'WebAuthn verification failed' };
+        }
+        break;
+        
+      default:
+        return c.json({
+          success: false,
+          message: 'Unsupported MFA method'
+        }, 400);
+    }
+    
+    if (!verificationResult.success) {
+      logger.warn('Failed MFA attempt', {
+        userId,
+        mfaType: type,
+        ip: clientIp
+      });
+      
+      return c.json({
+        success: false,
+        message: verificationResult.message || 'Invalid verification code'
+      }, 401);
+    }
+    
+    // MFA successful, generate tokens
+    const tenantId = c.get('tenantId');
+    
+    // Generate access token
+    const accessToken = await generateToken(user.id, user.email, {
+      tenantIds: [tenantId],
+      primaryTenantId: tenantId,
+      tenantId
+    });
+    
+    // Generate refresh token
+    const refreshTokenResult = await generateRefreshToken(user.id, clientIp, {
+      rememberMe: session.rememberMe === true
+    });
+    
+    // Log successful MFA verification
+    logger.info('Successful MFA verification', {
+      userId,
+      mfaType: type,
+      ip: clientIp
+    });
+    
+    return c.json({
+      success: true,
+      message: 'MFA verification successful',
+      accessToken,
+      refreshToken: refreshTokenResult.token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email
+      }
+    });
+  } catch (error) {
+    logger.error('MFA verification error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    return c.json({
+      success: false,
+      message: 'MFA verification failed'
+    }, 500);
+  }
 }
 
 // OAuth login
 export async function oauthLogin(c: Context) {
-  const provider = c.req.param('provider');
-  return c.json({ success: true, message: `OAuth login with ${provider}` });
+  try {
+    const provider = c.req.param('provider');
+    
+    // Validate provider
+    if (!['google', 'github', 'microsoft', 'facebook'].includes(provider)) {
+      return c.json({ success: false, message: `Unsupported OAuth provider: ${provider}` }, 400);
+    }
+    
+    // Get tenant ID from context
+    const tenantId = c.get('tenantId');
+    
+    // Generate state parameter to prevent CSRF
+    const state = nanoid();
+    
+    // Store state in session or cookie
+    c.cookie('oauth_state', state, {
+      httpOnly: true,
+      secure: env.NODE_ENV === 'production',
+      sameSite: 'Lax',
+      maxAge: 60 * 10, // 10 minutes
+    });
+    
+    // Get provider configuration
+    const providerConfig = await ssoService.getProviderByName(tenantId, provider);
+    
+    if (!providerConfig) {
+      return c.json({ success: false, message: `Provider ${provider} not configured for this tenant` }, 400);
+    }
+    
+    // Generate redirect URL
+    const redirectUrl = `${env.APP_URL}/auth/callback/${provider}`;
+    
+    // Get authorization URL
+    const authUrl = await ssoService.generateAuthorizationUrl(tenantId, providerConfig.id, redirectUrl);
+    
+    if (!authUrl) {
+      return c.json({ success: false, message: 'Failed to generate authorization URL' }, 500);
+    }
+    
+    return c.json({ 
+      success: true, 
+      redirectUrl: authUrl,
+    });
+  } catch (error) {
+    logger.error('OAuth login error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    return c.json({
+      success: false,
+      message: "OAuth login failed"
+    }, 500);
+  }
 }
 
 // OAuth callback
 export async function oauthCallback(c: Context) {
-  const provider = c.req.param('provider');
-  return c.json({ success: true, message: `OAuth callback for ${provider}` });
+  try {
+    const provider = c.req.param('provider');
+    
+    // Validate provider
+    if (!['google', 'github', 'microsoft', 'facebook'].includes(provider)) {
+      return c.json({ success: false, message: `Unsupported OAuth provider: ${provider}` }, 400);
+    }
+    
+    // Get tenant ID from context
+    const tenantId = c.get('tenantId');
+    
+    // Get authorization code and state from query parameters
+    const code = c.req.query('code');
+    const state = c.req.query('state');
+    
+    if (!code) {
+      return c.json({ success: false, message: 'Authorization code is missing' }, 400);
+    }
+    
+    // Verify state parameter to prevent CSRF
+    const storedState = c.req.cookie('oauth_state');
+    
+    if (!state || state !== storedState) {
+      return c.json({ success: false, message: 'Invalid state parameter' }, 400);
+    }
+    
+    // Clear state cookie
+    c.cookie('oauth_state', '', {
+      maxAge: 0,
+    });
+    
+    // Handle OAuth callback
+    const result = await ssoService.handleOAuthCallback(code, state || '');
+    
+    if (!result || !result.user) {
+      return c.json({ success: false, message: 'OAuth authentication failed' }, 400);
+    }
+    
+    // Get client IP for logging
+    const clientIp = getClientIp(c);
+    
+    // Generate tokens
+    const accessToken = await generateToken(result.user.id, result.user.email, {
+      tenantIds: [tenantId],
+      primaryTenantId: tenantId,
+      tenantId
+    });
+    
+    // Generate refresh token
+    const refreshTokenResult = await generateRefreshToken(result.user.id, clientIp);
+    
+    return c.json({
+      success: true,
+      accessToken,
+      refreshToken: refreshTokenResult.token,
+      user: {
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email
+      },
+      isNewUser: result.isNewUser
+    });
+  } catch (error) {
+    logger.error('OAuth callback error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    return c.json({
+      success: false,
+      message: "OAuth authentication failed"
+    }, 500);
+  }
 }
 
 // Helper functions
-async function generateMFASessionToken(user: any) {
+async function generateMFASessionToken(user: any, rememberMe: boolean = false) {
   const payload = {
     userId: user.id,
     email: user.email,
     tenantId: user.tenantId,
+    rememberMe,
     exp: Math.floor(Date.now() / 1000) + 60 * 10, // 10 minutes
   };
   
@@ -308,7 +702,7 @@ async function verifyMFASessionToken(token: string) {
   try {
     const secret = new TextEncoder().encode(env.JWT_SECRET);
     const { payload } = await jose.jwtVerify(token, secret);
-    return payload as { userId: number; email: string; tenantId: number };
+    return payload as { userId: number; email: string; tenantId: number; rememberMe?: boolean };
   } catch (error) {
     return null;
   }

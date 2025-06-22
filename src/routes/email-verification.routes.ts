@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
-import { authenticate } from '../middlewares/auth';
+import { authMiddleware } from '../middlewares/auth';
 import { verifyEmail, resendVerificationEmail, checkEmailVerificationStatus, verifyEmailSchema, responseSchema } from '../controllers/email-verification.controller';
 
 // Create router
@@ -47,7 +47,7 @@ router.openapi(
 
 // Add authentication middleware for protected routes
 const authenticatedRouter = new OpenAPIHono();
-authenticatedRouter.use('*', authenticate);
+authenticatedRouter.use('*', authMiddleware);
 
 // Resend verification email route (authenticated)
 authenticatedRouter.openapi(
