@@ -1,7 +1,5 @@
 import type { Context } from 'hono';
-import { OpenAPIHono } from '@hono/zod-openapi';
 import { z } from 'zod';
-import { createRoute } from '@hono/zod-openapi';
 import { logger } from '../utils/observability';
 import { blockIp, getRateLimitStatus, isRateLimited, resetRateLimit, unblockIp } from '../utils/rateLimiter';
 import { env } from '../config/env';
@@ -144,10 +142,9 @@ export const runJob = async (c: Context) => {
   });
 };
 
-// Define routes
-const router = new OpenAPIHono();
-
-// Get traces
+/**
+ * Get traces
+ */
 export const getTraces = async (c: Context) => {
   try {
     // This is just a placeholder, actual trace data would come from your tracing system
@@ -167,8 +164,147 @@ export const getTraces = async (c: Context) => {
   }
 };
 
-// Get rate limit status for an IP
-const getRateLimitStatusSchema = createRoute({
+/**
+ * Get rate limit status for an IP
+ */
+export const getRateLimitStatusHandler = async (c: Context) => {
+  try {
+    const ip = c.req.param('ip');
+    
+    if (!ip) {
+      return c.json({
+        success: false,
+        message: 'IP address is required',
+      }, 400);
+    }
+    
+    const status = await getRateLimitStatus(ip);
+    
+    return c.json({
+      success: true,
+      data: status,
+    });
+  } catch (error) {
+    logger.error('Error getting rate limit status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      ip: c.req.param('ip'),
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Error getting rate limit status',
+    }, 500);
+  }
+};
+
+/**
+ * Block an IP address
+ */
+export const blockIpHandler = async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { ip, duration } = body;
+    
+    if (!ip) {
+      return c.json({
+        success: false,
+        message: 'IP address is required',
+      }, 400);
+    }
+    
+    // Duration is in seconds, default to 1 hour
+    const blockDuration = duration || 3600;
+    
+    await blockIp(ip, blockDuration);
+    
+    return c.json({
+      success: true,
+      message: `IP ${ip} blocked successfully for ${blockDuration} seconds`,
+      ip,
+      duration: blockDuration,
+    });
+  } catch (error) {
+    logger.error('Error blocking IP', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Error blocking IP',
+    }, 500);
+  }
+};
+
+/**
+ * Unblock an IP address
+ */
+export const unblockIpHandler = async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { ip } = body;
+    
+    if (!ip) {
+      return c.json({
+        success: false,
+        message: 'IP address is required',
+      }, 400);
+    }
+    
+    await unblockIp(ip);
+    
+    return c.json({
+      success: true,
+      message: `IP ${ip} unblocked successfully`,
+      ip,
+    });
+  } catch (error) {
+    logger.error('Error unblocking IP', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Error unblocking IP',
+    }, 500);
+  }
+};
+
+/**
+ * Reset rate limit for an IP address
+ */
+export const resetRateLimitHandler = async (c: Context) => {
+  try {
+    const body = await c.req.json();
+    const { ip } = body;
+    
+    if (!ip) {
+      return c.json({
+        success: false,
+        message: 'IP address is required',
+      }, 400);
+    }
+    
+    await resetRateLimit(ip);
+    
+    return c.json({
+      success: true,
+      message: `Rate limit for IP ${ip} reset successfully`,
+      ip,
+    });
+  } catch (error) {
+    logger.error('Error resetting rate limit', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Error resetting rate limit',
+    }, 500);
+  }
+};
+
+// Schema definitions for routes
+export const getRateLimitStatusSchema = {
   method: 'get',
   path: '/rate-limits/{ip}',
   tags: ['Observability'],
@@ -209,51 +345,9 @@ const getRateLimitStatusSchema = createRoute({
       },
     },
   },
-});
-
-export const getRateLimitStatusHandler = async (c: Context) => {
-  try {
-    const ip = c.req.param('ip');
-    
-    if (!ip) {
-      return c.json({
-        success: false,
-        message: 'IP address is required',
-      }, 400);
-    }
-    
-    // Check if IP is rate limited
-    const isLimited = await isRateLimited(ip);
-    
-    // Get detailed status
-    const status = await getRateLimitStatus(ip);
-    
-    return c.json({
-      success: true,
-      data: {
-        limited: isLimited,
-        blocked: status?.blocked || false,
-        count: status?.count,
-        remaining: status?.remaining,
-        reset: status?.reset,
-        blockExpires: status?.blockExpires,
-      },
-    });
-  } catch (error) {
-    logger.error('Error getting rate limit status', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      ip: c.req.param('ip'),
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Error getting rate limit status',
-    }, 500);
-  }
 };
 
-// Block an IP address
-const blockIpSchema = createRoute({
+export const blockIpSchema = {
   method: 'post',
   path: '/rate-limits/block',
   tags: ['Observability'],
@@ -264,7 +358,7 @@ const blockIpSchema = createRoute({
         'application/json': {
           schema: z.object({
             ip: z.string().describe('IP address to block'),
-            duration: z.number().optional().describe('Block duration in milliseconds (default: 1 hour)'),
+            duration: z.number().optional().describe('Duration in seconds to block the IP'),
           }),
         },
       },
@@ -278,12 +372,14 @@ const blockIpSchema = createRoute({
           schema: z.object({
             success: z.boolean(),
             message: z.string(),
+            ip: z.string(),
+            duration: z.number(),
           }),
         },
       },
     },
     400: {
-      description: 'Invalid request',
+      description: 'Invalid input',
       content: {
         'application/json': {
           schema: z.object({
@@ -305,39 +401,9 @@ const blockIpSchema = createRoute({
       },
     },
   },
-});
-
-export const blockIpHandler = async (c: Context) => {
-  try {
-    const { ip, duration } = await c.req.json<{ip: string, duration?: number}>();
-    
-    if (!ip) {
-      return c.json({
-        success: false,
-        message: 'IP address is required',
-      }, 400);
-    }
-    
-    const success = await blockIp(ip, duration);
-    
-    return c.json({
-      success,
-      message: success ? `IP ${ip} blocked successfully` : `Failed to block IP ${ip}`,
-    });
-  } catch (error) {
-    logger.error('Error blocking IP', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Error blocking IP',
-    }, 500);
-  }
 };
 
-// Unblock an IP address
-const unblockIpSchema = createRoute({
+export const unblockIpSchema = {
   method: 'post',
   path: '/rate-limits/unblock',
   tags: ['Observability'],
@@ -361,12 +427,13 @@ const unblockIpSchema = createRoute({
           schema: z.object({
             success: z.boolean(),
             message: z.string(),
+            ip: z.string(),
           }),
         },
       },
     },
     400: {
-      description: 'Invalid request',
+      description: 'Invalid input',
       content: {
         'application/json': {
           schema: z.object({
@@ -388,49 +455,19 @@ const unblockIpSchema = createRoute({
       },
     },
   },
-});
-
-export const unblockIpHandler = async (c: Context) => {
-  try {
-    const { ip } = await c.req.json<{ip: string}>();
-    
-    if (!ip) {
-      return c.json({
-        success: false,
-        message: 'IP address is required',
-      }, 400);
-    }
-    
-    const success = await unblockIp(ip);
-    
-    return c.json({
-      success,
-      message: success ? `IP ${ip} unblocked successfully` : `Failed to unblock IP ${ip}`,
-    });
-  } catch (error) {
-    logger.error('Error unblocking IP', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Error unblocking IP',
-    }, 500);
-  }
 };
 
-// Reset rate limit for an IP address
-const resetRateLimitSchema = createRoute({
+export const resetRateLimitSchema = {
   method: 'post',
   path: '/rate-limits/reset',
   tags: ['Observability'],
-  summary: 'Reset rate limit counter for an IP address',
+  summary: 'Reset rate limit for an IP address',
   request: {
     body: {
       content: {
         'application/json': {
           schema: z.object({
-            ip: z.string().describe('IP address to reset'),
+            ip: z.string().describe('IP address to reset rate limit for'),
           }),
         },
       },
@@ -444,12 +481,13 @@ const resetRateLimitSchema = createRoute({
           schema: z.object({
             success: z.boolean(),
             message: z.string(),
+            ip: z.string(),
           }),
         },
       },
     },
     400: {
-      description: 'Invalid request',
+      description: 'Invalid input',
       content: {
         'application/json': {
           schema: z.object({
@@ -471,324 +509,4 @@ const resetRateLimitSchema = createRoute({
       },
     },
   },
-});
-
-export const resetRateLimitHandler = async (c: Context) => {
-  try {
-    const { ip } = await c.req.json<{ip: string}>();
-    
-    if (!ip) {
-      return c.json({
-        success: false,
-        message: 'IP address is required',
-      }, 400);
-    }
-    
-    const success = await resetRateLimit(ip);
-    
-    return c.json({
-      success,
-      message: success ? `Rate limit for IP ${ip} reset successfully` : `Failed to reset rate limit for IP ${ip}`,
-    });
-  } catch (error) {
-    logger.error('Error resetting rate limit', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Error resetting rate limit',
-    }, 500);
-  }
-};
-
-// Register routes with OpenAPI
-router.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
-router.openapi(blockIpSchema, blockIpHandler);
-router.openapi(unblockIpSchema, unblockIpHandler);
-router.openapi(resetRateLimitSchema, resetRateLimitHandler);
-
-// Create OpenAPIHono instance for observability routes
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/observability/status',
-    tags: ['Observability'],
-    summary: 'Get observability status',
-    description: 'Returns the current observability status',
-    responses: {
-      200: {
-        description: 'Observability status retrieved successfully',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              data: z.object({
-                metrics: z.object({
-                  enabled: z.boolean(),
-                  port: z.number(),
-                  endpoint: z.string(),
-                  exporter: z.string(),
-                  mimir: z.boolean(),
-                  mimirEndpoint: z.string().nullable(),
-                }),
-                tracing: z.object({
-                  enabled: z.boolean(),
-                  exporter: z.string(),
-                  endpoint: z.string().nullable(),
-                  serviceName: z.string(),
-                  serviceVersion: z.string(),
-                  tempo: z.boolean(),
-                }),
-                health: z.object({
-                  enabled: z.boolean(),
-                  endpoints: z.object({
-                    health: z.string(),
-                    liveness: z.string(),
-                    readiness: z.string(),
-                  }),
-                }),
-                logging: z.object({
-                  level: z.string(),
-                  colors: z.boolean().optional(),
-                  loki: z.boolean(),
-                  lokiEndpoint: z.string().nullable(),
-                }),
-                lgtmStack: z.object({
-                  enabled: z.boolean(),
-                  loki: z.boolean(),
-                  grafana: z.boolean(),
-                  tempo: z.boolean(),
-                  mimir: z.boolean(),
-                }),
-              }),
-            }),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
-          },
-        },
-      },
-    },
-  }),
-  getObservabilityStatus
-);
-
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/tracing/config',
-    tags: ['Observability'],
-    summary: 'Get tracing configuration',
-    description: 'Returns the current tracing configuration',
-    responses: {
-      200: {
-        description: 'Tracing configuration retrieved successfully',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              data: z.object({
-                enabled: z.boolean(),
-                exporter: z.string(),
-                endpoint: z.string().nullable(),
-              }),
-            }),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              error: z.object({
-                type: z.string(),
-                message: z.string(),
-                details: z.any().optional(),
-              }),
-            }),
-          },
-        },
-      },
-    },
-  }),
-  getTracingConfig
-);
-
-router.openapi(getRateLimitStatusSchema, getRateLimitStatusHandler);
-router.openapi(blockIpSchema, blockIpHandler);
-router.openapi(unblockIpSchema, unblockIpHandler);
-router.openapi(resetRateLimitSchema, resetRateLimitHandler);
-
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/websocket/status',
-    tags: ['Observability'],
-    summary: 'Get WebSocket status',
-    description: 'Returns the current WebSocket status',
-    responses: {
-      200: {
-        description: 'WebSocket status retrieved successfully',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              data: z.object({
-                enabled: z.boolean(),
-                connections: z.number(),
-                devices: z.number(),
-              }),
-            }),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
-          },
-        },
-      },
-    },
-  }),
-  getWebSocketStatus
-);
-
-router.openapi(
-  createRoute({
-    method: 'post',
-    path: '/jobs/run',
-    tags: ['Observability'],
-    summary: 'Run a scheduled job',
-    description: 'Manually trigger a scheduled job',
-    request: {
-      body: {
-        content: {
-          'application/json': {
-            schema: z.object({
-              jobName: z.string().describe('Name of the job to run'),
-            }),
-          },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: 'Job triggered successfully',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-              jobName: z.string(),
-            }),
-          },
-        },
-      },
-      400: {
-        description: 'Invalid job name',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
-          },
-        },
-      },
-    },
-  }),
-  runJob
-);
-
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/health',
-    tags: ['Observability'],
-    summary: 'Get health status',
-    description: 'Returns the current health status',
-    responses: {
-      200: {
-        description: 'Health status retrieved successfully',
-        content: {
-          'application/json': {
-            schema: z.object({
-              status: z.string(),
-              timestamp: z.string(),
-            }),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
-          },
-        },
-      },
-    },
-  }),
-  getHealth
-);
-
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/cache-dashboard',
-    tags: ['Observability'],
-    summary: 'Get cache dashboard',
-    description: 'Returns the current cache dashboard',
-    responses: {
-      200: {
-        description: 'Cache dashboard retrieved successfully',
-        content: {
-          'text/html': {
-            schema: z.string(),
-          },
-        },
-      },
-      500: {
-        description: 'Server error',
-        content: {
-          'text/html': {
-            schema: z.string(),
-          },
-        },
-      },
-    },
-  }),
-  getCacheDashboard
-);
-
-export default router; 
+}; 

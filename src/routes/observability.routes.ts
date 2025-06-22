@@ -1,5 +1,22 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import * as observabilityController from '../controllers/observability.controller';
+import {
+  getMetrics,
+  getHealth,
+  getCacheDashboard,
+  getObservabilityStatus,
+  getTracingConfig,
+  getWebSocketStatus,
+  runJob,
+  getTraces,
+  getRateLimitStatusHandler,
+  blockIpHandler,
+  unblockIpHandler,
+  resetRateLimitHandler,
+  getRateLimitStatusSchema as getRateLimitStatusSchemaObj,
+  blockIpSchema as blockIpSchemaObj,
+  unblockIpSchema as unblockIpSchemaObj,
+  resetRateLimitSchema as resetRateLimitSchemaObj
+} from '../controllers/observability.controller';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 
@@ -84,7 +101,7 @@ const jobResponseSchema = z.object({
 });
 
 // Apply permission middleware to all routes except metrics and health
-router.get('/metrics', observabilityController.getMetrics);
+router.get('/metrics', getMetrics);
 
 router.openapi(
   createRoute({
@@ -104,7 +121,7 @@ router.openapi(
       }
     }
   }),
-  observabilityController.getHealth
+  getHealth
 );
 
 // Protected routes
@@ -112,6 +129,7 @@ router.use('/observability/*', permissionMiddleware('observability:admin'));
 router.use('/tracing/*', permissionMiddleware('observability:admin'));
 router.use('/jobs/*', permissionMiddleware('observability:admin'));
 router.use('/cache-dashboard', permissionMiddleware('observability:admin'));
+router.use('/rate-limits/*', permissionMiddleware('observability:admin'));
 
 // Observability routes
 router.openapi(
@@ -133,7 +151,7 @@ router.openapi(
     },
     security: [{ bearerAuth: [] }]
   }),
-  observabilityController.getObservabilityStatus
+  getObservabilityStatus
 );
 
 router.openapi(
@@ -155,7 +173,7 @@ router.openapi(
     },
     security: [{ bearerAuth: [] }]
   }),
-  observabilityController.getTracingConfig
+  getTracingConfig
 );
 
 router.openapi(
@@ -177,7 +195,7 @@ router.openapi(
     },
     security: [{ bearerAuth: [] }]
   }),
-  observabilityController.getWebSocketStatus
+  getWebSocketStatus
 );
 
 router.openapi(
@@ -224,9 +242,22 @@ router.openapi(
     },
     security: [{ bearerAuth: [] }]
   }),
-  observabilityController.runJob
+  runJob
 );
 
-router.get('/cache-dashboard', observabilityController.getCacheDashboard);
+router.get('/cache-dashboard', getCacheDashboard);
+
+// Rate limit routes
+// Get rate limit status
+router.get('/rate-limits/:ip', getRateLimitStatusHandler);
+
+// Block IP
+router.post('/rate-limits/block', blockIpHandler);
+
+// Unblock IP
+router.post('/rate-limits/unblock', unblockIpHandler);
+
+// Reset rate limit
+router.post('/rate-limits/reset', resetRateLimitHandler);
 
 export default router; 
