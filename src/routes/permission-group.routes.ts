@@ -1,19 +1,21 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { z } from 'zod';
+import { authenticate } from '../middlewares/auth';
 import { 
   getAllPermissionGroups, 
   getPermissionGroupById, 
   createPermissionGroup, 
   updatePermissionGroup, 
-  deletePermissionGroup 
+  deletePermissionGroup,
+  createPermissionGroupSchema,
+  updatePermissionGroupSchema
 } from '../controllers/permission-group.controller';
 import { permissionMiddleware as hasPermission } from '../middlewares/permission';
-import { authMiddleware } from '../middlewares/auth';
-import { z } from 'zod';
 
 const router = new OpenAPIHono();
 
 // Apply auth middleware
-router.use('*', authMiddleware);
+router.use('*', authenticate);
 
 // Apply permission middleware
 router.use('/*', hasPermission('permissions.view'));
@@ -67,7 +69,7 @@ router.openapi(
     path: '/{id}',
     tags: ['Permission Groups'],
     summary: 'Get permission group by ID',
-    description: 'Returns a single permission group by ID',
+    description: 'Returns a specific permission group by ID',
     security: [{ bearerAuth: [] }],
     request: {
       params: z.object({
@@ -93,16 +95,6 @@ router.openapi(
                   description: z.string().nullable(),
                 })
               ),
-            }),
-          },
-        },
-      },
-      400: {
-        description: 'Invalid input',
-        content: {
-          'application/json': {
-            schema: z.object({
-              message: z.string(),
             }),
           },
         },
@@ -133,12 +125,6 @@ router.openapi(
 );
 
 // Create permission group
-const createPermissionGroupSchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().optional(),
-  permissions: z.array(z.string()).optional(),
-});
-
 router.openapi(
   createRoute({
     method: 'post',
@@ -208,12 +194,6 @@ router.openapi(
 );
 
 // Update permission group
-const updatePermissionGroupSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  description: z.string().optional().nullable(),
-  permissions: z.array(z.string()).optional(),
-});
-
 router.openapi(
   createRoute({
     method: 'put',

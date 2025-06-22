@@ -71,21 +71,28 @@ export const websocketDeviceSchema = z.object({
 // Notification schemas
 export const notificationSchema = z.object({
   id: z.number(),
+  userId: z.number(),
   title: z.string(),
-  content: z.string(),
+  message: z.string().optional(),
+  content: z.string().optional(),
   type: z.string(),
-  status: z.string(),
-  createdAt: z.string().datetime(),
-  readAt: z.string().datetime().nullable().optional(),
+  status: z.string().optional(),
+  isRead: z.boolean().optional(),
+  data: z.record(z.any()).optional(),
+  createdAt: z.string().optional(),
+  readAt: z.string().nullable().optional(),
 });
 
 export const notificationListResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     notifications: z.array(notificationSchema),
-    total: z.number(),
-    page: z.number(),
-    limit: z.number(),
+    unreadCount: z.number(),
+    pagination: z.object({
+      limit: z.number(),
+      offset: z.number(),
+      includeRead: z.boolean(),
+    }),
   }),
 });
 
@@ -94,6 +101,19 @@ export const notificationCountResponseSchema = z.object({
   data: z.object({
     count: z.number(),
   }),
+});
+
+export const unreadCountResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    unreadCount: z.number(),
+  }),
+});
+
+export const successResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  data: z.record(z.any()).optional(),
 });
 
 export const notificationPreferenceSchema = z.object({

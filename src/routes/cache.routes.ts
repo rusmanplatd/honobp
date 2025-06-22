@@ -2,53 +2,20 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import * as cacheController from '../controllers/cache.controller';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  cacheItemResponseSchema,
+  cacheKeysResponseSchema,
+  cacheStatsResponseSchema,
+  cacheTagResponseSchema,
+  cacheSetRequestSchema
+} from '../controllers/cache.controller';
 
 // Create router
 const router = new OpenAPIHono();
 
 // Schema definitions
-const cacheItemResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.any().optional(),
-  message: z.string().optional()
-});
-
-const cacheKeysResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(z.string()).optional(),
-  message: z.string().optional()
-});
-
-const cacheStatsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    hits: z.number(),
-    misses: z.number(),
-    sets: z.number(),
-    deletes: z.number(),
-    hitRate: z.number(),
-    size: z.number().optional(),
-    keys: z.number().optional(),
-    type: z.string().optional()
-  }).optional(),
-  message: z.string().optional()
-});
-
-const cacheTagResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  data: z.object({
-    tag: z.string(),
-    count: z.number()
-  }).optional()
-});
-
-const cacheSetRequestSchema = z.object({
-  key: z.string().min(1).max(255),
-  value: z.any(),
-  ttl: z.number().int().positive().optional(),
-  tags: z.array(z.string()).optional(),
-});
+// All schemas moved to controller
 
 // Apply permission middleware to all routes except dashboard
 router.use('/dashboard', permissionMiddleware('cache:view'));

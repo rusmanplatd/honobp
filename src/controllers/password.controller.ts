@@ -53,4 +53,10 @@ export const responseSchema = z.object({
   errors: z.array(z.string()).optional(),
 });
 
+export const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  errors: z.array(z.string()).optional(),
+});
+
 // Create password routes

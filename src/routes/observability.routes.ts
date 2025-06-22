@@ -15,7 +15,14 @@ import {
   getRateLimitStatusSchema as getRateLimitStatusSchemaObj,
   blockIpSchema as blockIpSchemaObj,
   unblockIpSchema as unblockIpSchemaObj,
-  resetRateLimitSchema as resetRateLimitSchemaObj
+  resetRateLimitSchema as resetRateLimitSchemaObj,
+  // Import schemas from controller
+  healthResponseSchema,
+  observabilityStatusSchema,
+  tracingConfigSchema,
+  webSocketStatusSchema,
+  jobRequestSchema,
+  jobResponseSchema
 } from '../controllers/observability.controller';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
@@ -24,81 +31,7 @@ import { z } from 'zod';
 const router = new OpenAPIHono();
 
 // Schema definitions
-const healthResponseSchema = z.object({
-  status: z.string(),
-  timestamp: z.string()
-});
-
-const observabilityStatusSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    metrics: z.object({
-      enabled: z.boolean(),
-      port: z.number(),
-      endpoint: z.string(),
-      exporter: z.string(),
-      mimir: z.boolean(),
-      mimirEndpoint: z.string().nullable()
-    }),
-    tracing: z.object({
-      enabled: z.boolean(),
-      exporter: z.string(),
-      endpoint: z.string().nullable(),
-      serviceName: z.string(),
-      serviceVersion: z.string(),
-      tempo: z.boolean()
-    }),
-    health: z.object({
-      enabled: z.boolean(),
-      endpoints: z.object({
-        health: z.string(),
-        liveness: z.string(),
-        readiness: z.string()
-      })
-    }),
-    logging: z.object({
-      level: z.string(),
-      colors: z.boolean(),
-      loki: z.boolean(),
-      lokiEndpoint: z.string().nullable()
-    }),
-    lgtmStack: z.object({
-      enabled: z.boolean(),
-      loki: z.boolean(),
-      grafana: z.boolean(),
-      tempo: z.boolean(),
-      mimir: z.boolean()
-    })
-  })
-});
-
-const tracingConfigSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    enabled: z.boolean(),
-    exporter: z.string(),
-    endpoint: z.string().nullable()
-  })
-});
-
-const webSocketStatusSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    enabled: z.boolean(),
-    connections: z.number(),
-    devices: z.number()
-  })
-});
-
-const jobRequestSchema = z.object({
-  jobName: z.string()
-});
-
-const jobResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  jobName: z.string().optional()
-});
+// All schemas moved to controller
 
 // Apply permission middleware to all routes except metrics and health
 router.get('/metrics', getMetrics);

@@ -2,6 +2,14 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import * as notificationController from '../controllers/notification.controller';
 import { authenticate } from '../middlewares/auth';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  notificationSchema,
+  notificationListResponseSchema,
+  unreadCountResponseSchema,
+  successResponseSchema,
+  createNotificationSchema
+} from '../controllers/notification.controller';
 
 // Create router
 const router = new OpenAPIHono();
@@ -10,53 +18,7 @@ const router = new OpenAPIHono();
 router.use('*', authenticate);
 
 // Schema definitions
-const notificationSchema = z.object({
-  id: z.number(),
-  userId: z.number(),
-  title: z.string(),
-  message: z.string().optional(),
-  content: z.string().optional(),
-  type: z.string(),
-  status: z.string().optional(),
-  isRead: z.boolean().optional(),
-  data: z.record(z.any()).optional(),
-  createdAt: z.string().optional(),
-  readAt: z.string().nullable().optional(),
-});
-
-const notificationListResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    notifications: z.array(notificationSchema),
-    unreadCount: z.number(),
-    pagination: z.object({
-      limit: z.number(),
-      offset: z.number(),
-      includeRead: z.boolean(),
-    }),
-  }),
-});
-
-const unreadCountResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    unreadCount: z.number(),
-  }),
-});
-
-const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  data: z.record(z.any()).optional(),
-});
-
-const createNotificationSchema = z.object({
-  title: z.string().min(1).max(255),
-  message: z.string().min(1),
-  type: z.enum(['info', 'warning', 'error', 'success']).default('info'),
-  data: z.record(z.any()).optional(),
-  sendPush: z.boolean().default(true),
-});
+// All schemas moved to controller
 
 // Get notifications for the authenticated user
 router.openapi(

@@ -2,56 +2,20 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import * as webPushController from '../controllers/web-push.controller';
 import { authenticate as authMiddleware, adminOnly } from '../middlewares/auth';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  publicKeyResponseSchema,
+  subscriptionSchema,
+  subscriptionResponseSchema,
+  unsubscribeSchema,
+  testNotificationResponseSchema,
+  vapidKeysResponseSchema
+} from '../controllers/web-push.controller';
 
 const router = new OpenAPIHono();
 
 // Schema definitions
-const publicKeyResponseSchema = z.object({
-  success: z.boolean(),
-  publicKey: z.string().optional(),
-  message: z.string().optional()
-});
-
-const subscriptionSchema = z.object({
-  subscription: z.object({
-    endpoint: z.string(),
-    expirationTime: z.number().nullable().optional(),
-    keys: z.object({
-      p256dh: z.string(),
-      auth: z.string()
-    })
-  })
-});
-
-const subscriptionResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  data: z.object({
-    id: z.number()
-  }).optional()
-});
-
-const unsubscribeSchema = z.object({
-  endpoint: z.string()
-});
-
-const testNotificationResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  data: z.object({
-    success: z.number(),
-    failure: z.number()
-  }).optional()
-});
-
-const vapidKeysResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  data: z.object({
-    publicKey: z.string(),
-    privateKey: z.string()
-  }).optional()
-});
+// All schemas moved to controller
 
 // Public routes
 router.openapi(

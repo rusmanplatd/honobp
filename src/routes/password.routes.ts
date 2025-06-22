@@ -1,6 +1,14 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { authenticate } from '../middlewares/auth';
+import {
+  // Import schemas from controller
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  changePasswordSchema,
+  responseSchema,
+  errorResponseSchema
+} from '../controllers/password.controller';
 
 // Create a new OpenAPIHono instance for password routes
 const router = new OpenAPIHono();
@@ -9,38 +17,7 @@ const router = new OpenAPIHono();
 router.use('/change', authenticate);
 
 // Define schemas
-const forgotPasswordSchema = z.object({
-  email: z.string().email(),
-});
-
-const resetPasswordSchema = z.object({
-  token: z.string(),
-  password: z.string(),
-  confirmPassword: z.string(),
-}).refine(data => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ['confirmPassword'],
-});
-
-const changePasswordSchema = z.object({
-  currentPassword: z.string(),
-  newPassword: z.string(),
-  confirmPassword: z.string(),
-}).refine(data => data.newPassword === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ['confirmPassword'],
-});
-
-const responseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  errors: z.array(z.string()).optional(),
-});
+// All schemas moved to controller
 
 // Import controllers when they're implemented
 // import { forgotPassword, resetPassword, changePassword } from '../controllers/password.controller';
