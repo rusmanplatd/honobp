@@ -54,6 +54,21 @@ The API supports Single Sign-On (SSO) with external identity providers:
 - Mapping external users to internal roles
 - Custom attribute mapping
 
+### OAuth 2.0 and OpenID Connect
+
+The API implements a comprehensive OAuth 2.0 and OpenID Connect (OIDC) solution:
+
+- **Standard OAuth 2.0**: Support for the authorization code flow
+- **OpenID Connect**: Extended OAuth 2.0 with identity layer
+- **PKCE Support**: Enhanced security with Proof Key for Code Exchange
+- **Auto-Discovery**: Automatic endpoint discovery for OIDC providers via `.well-known/openid-configuration`
+- **Multiple Identity Providers**: Support for various identity providers
+- **JWT Validation**: Validation of ID tokens from OIDC providers
+- **User Account Linking**: Link existing accounts with external identity providers
+- **OIDC Logout**: Support for RP-initiated logout
+
+For detailed documentation, see [OAuth2 and OIDC Documentation](docs/oauth2-oidc.md).
+
 ### OAuth 2.0 Flow
 
 The API implements a complete OAuth 2.0 flow:
@@ -70,8 +85,13 @@ The API implements a complete OAuth 2.0 flow:
 - Generic OAuth 2.0 / OIDC providers
 - Google
 - GitHub
-- Microsoft
+- Microsoft / Azure AD
 - Okta
+- Auth0
+- AWS Cognito
+- Keycloak
+- Facebook
+- Apple
 - Custom provider configuration
 
 ## Multi-Factor Authentication (MFA)

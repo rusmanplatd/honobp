@@ -200,6 +200,14 @@ export const ssoProviders = pgTable('sso_providers', {
   clientSecret: varchar('client_secret', { length: 255 }).notNull(),
   configJson: text('config_json').default('{}'), // Additional provider-specific configuration
   active: boolean('active').default(true),
+  isOidc: boolean('is_oidc').default(false), // Whether this provider uses OIDC
+  issuerUrl: varchar('issuer_url', { length: 255 }), // OIDC issuer URL
+  discoveryUrl: varchar('discovery_url', { length: 255 }), // OIDC discovery URL
+  authorizationEndpoint: varchar('authorization_endpoint', { length: 255 }), // OAuth/OIDC authorization endpoint
+  tokenEndpoint: varchar('token_endpoint', { length: 255 }), // OAuth/OIDC token endpoint
+  userInfoEndpoint: varchar('userinfo_endpoint', { length: 255 }), // OAuth/OIDC user info endpoint
+  jwksUri: varchar('jwks_uri', { length: 255 }), // OIDC JWKS URI for token validation
+  endSessionEndpoint: varchar('end_session_endpoint', { length: 255 }), // OIDC logout endpoint
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -215,6 +223,8 @@ export const oauthStates = pgTable('oauth_states', {
   tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   providerId: integer('provider_id').notNull().references(() => ssoProviders.id, { onDelete: 'cascade' }),
   redirectUrl: text('redirect_url'),
+  codeVerifier: varchar('code_verifier', { length: 255 }), // For PKCE
+  nonce: varchar('nonce', { length: 255 }), // For OIDC
   expiresAt: timestamp('expires_at').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
 });
