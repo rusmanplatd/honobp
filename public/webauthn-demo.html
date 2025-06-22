@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebAuthn Demo - Hono BP</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    h1 {
+      color: #333;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 10px;
+    }
+    .card {
+      background: #f9f9f9;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 10px;
+      margin-bottom: 10px;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    button:disabled {
+      background: #cccccc;
+      cursor: not-allowed;
+    }
+    input {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      width: 250px;
+      margin-bottom: 10px;
+    }
+    pre {
+      background: #f1f1f1;
+      padding: 10px;
+      border-radius: 4px;
+      overflow-x: auto;
+    }
+    .error {
+      color: #d32f2f;
+      background-color: #ffebee;
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 10px;
+      display: none;
+    }
+    .success {
+      color: #388e3c;
+      background-color: #e8f5e9;
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 10px;
+      display: none;
+    }
+    .hidden {
+      display: none;
+    }
+    .credentials-list {
+      list-style: none;
+      padding: 0;
+    }
+    .credentials-list li {
+      padding: 10px;
+      background: #fff;
+      margin-bottom: 5px;
+      border-radius: 4px;
+      border: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .credentials-list button {
+      margin: 0;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>WebAuthn Demo</h1>
+  
+  <div class="card">
+    <h2>WebAuthn Support</h2>
+    <div id="support-status">Checking WebAuthn support...</div>
+    <div id="platform-status">Checking platform authenticator...</div>
+  </div>
+  
+  <div class="card" id="registration-card">
+    <h2>Register a new security key</h2>
+    <div>
+      <input type="text" id="credential-name" placeholder="Credential name (e.g., 'My Security Key')">
+    </div>
+    <div>
+      <button id="register-button" disabled>Register Security Key</button>
+    </div>
+    <div class="error" id="register-error"></div>
+    <div class="success" id="register-success"></div>
+  </div>
+  
+  <div class="card" id="authentication-card">
+    <h2>Authenticate with your security key</h2>
+    <button id="authenticate-button" disabled>Authenticate</button>
+    <div class="error" id="auth-error"></div>
+    <div class="success" id="auth-success"></div>
+  </div>
+  
+  <div class="card" id="credentials-card">
+    <h2>Your registered security keys</h2>
+    <button id="refresh-credentials">Refresh List</button>
+    <ul class="credentials-list" id="credentials-list">
+      <li>No credentials found</li>
+    </ul>
+  </div>
+  
+  <script src="/js/webauthn-client.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Check WebAuthn support
+      const supportStatus = document.getElementById('support-status');
+      const platformStatus = document.getElementById('platform-status');
+      const registerButton = document.getElementById('register-button');
+      const authenticateButton = document.getElementById('authenticate-button');
+      
+      if (webAuthnClient.isSupported()) {
+        supportStatus.textContent = '✅ WebAuthn is supported in this browser';
+        registerButton.disabled = false;
+        authenticateButton.disabled = false;
+        
+        // Check platform authenticator
+        const platformInfo = await webAuthnClient.getPlatformAuthenticatorAvailable();
+        if (platformInfo.available) {
+          platformStatus.textContent = '✅ Platform authenticator (biometric/built-in) is available';
+        } else {
+          platformStatus.textContent = '❓ Platform authenticator not available. You can still use security keys.';
+        }
+      } else {
+        supportStatus.textContent = '❌ WebAuthn is NOT supported in this browser';
+        platformStatus.textContent = 'Platform authenticator check not applicable';
+      }
+      
+      // Register button click handler
+      registerButton.addEventListener('click', async () => {
+        const credentialName = document.getElementById('credential-name').value.trim();
+        const registerError = document.getElementById('register-error');
+        const registerSuccess = document.getElementById('register-success');
+        
+        registerError.style.display = 'none';
+        registerSuccess.style.display = 'none';
+        
+        if (!credentialName) {
+          registerError.textContent = 'Please enter a name for your security key';
+          registerError.style.display = 'block';
+          return;
+        }
+        
+        try {
+          // Fetch registration options from server
+          const response = await fetch('/api/webauthn/register/options');
+          if (!response.ok) {
+            throw new Error(`Server error: ${response.status}`);
+          }
+          
+          const options = await response.json();
+          
+          // Register credential
+          const credential = await webAuthnClient.register(options, credentialName);
+          
+          // Send credential to server
+          const verifyResponse = await fetch('/api/webauthn/register/verify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(credential)
+          });
+          
+          if (!verifyResponse.ok) {
+            throw new Error(`Server verification error: ${verifyResponse.status}`);
+          }
+          
+          const result = await verifyResponse.json();
+          
+          registerSuccess.textContent = `Successfully registered security key: ${credentialName}`;
+          registerSuccess.style.display = 'block';
+          
+          // Refresh credentials list
+          refreshCredentialsList();
+        } catch (error) {
+          console.error('Registration error:', error);
+          registerError.textContent = `Error: ${error.message}`;
+          registerError.style.display = 'block';
+        }
+      });
+      
+      // Authenticate button click handler
+      authenticateButton.addEventListener('click', async () => {
+        const authError = document.getElementById('auth-error');
+        const authSuccess = document.getElementById('auth-success');
+        
+        authError.style.display = 'none';
+        authSuccess.style.display = 'none';
+        
+        try {
+          // Fetch authentication options from server
+          const response = await fetch('/api/webauthn/authenticate/options');
+          if (!response.ok) {
+            throw new Error(`Server error: ${response.status}`);
+          }
+          
+          const options = await response.json();
+          
+          // Authenticate
+          const credential = await webAuthnClient.authenticate(options);
+          
+          // Send credential to server
+          const verifyResponse = await fetch('/api/webauthn/authenticate/verify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(credential)
+          });
+          
+          if (!verifyResponse.ok) {
+            throw new Error(`Server verification error: ${verifyResponse.status}`);
+          }
+          
+          const result = await verifyResponse.json();
+          
+          authSuccess.textContent = 'Authentication successful!';
+          authSuccess.style.display = 'block';
+        } catch (error) {
+          console.error('Authentication error:', error);
+          authError.textContent = `Error: ${error.message}`;
+          authError.style.display = 'block';
+        }
+      });
+      
+      // Refresh credentials list
+      document.getElementById('refresh-credentials').addEventListener('click', refreshCredentialsList);
+      
+      // Initial load of credentials
+      refreshCredentialsList();
+      
+      async function refreshCredentialsList() {
+        const credentialsList = document.getElementById('credentials-list');
+        
+        try {
+          const response = await fetch('/api/webauthn/credentials');
+          if (!response.ok) {
+            throw new Error(`Server error: ${response.status}`);
+          }
+          
+          const credentials = await response.json();
+          
+          if (credentials.length === 0) {
+            credentialsList.innerHTML = '<li>No credentials found</li>';
+            return;
+          }
+          
+          credentialsList.innerHTML = '';
+          credentials.forEach(cred => {
+            const li = document.createElement('li');
+            li.innerHTML = `
+              <span>${cred.name} (Created: ${new Date(cred.createdAt).toLocaleDateString()})</span>
+              <div>
+                <button class="rename-btn" data-id="${cred.credentialId}">Rename</button>
+                <button class="delete-btn" data-id="${cred.credentialId}">Delete</button>
+              </div>
+            `;
+            credentialsList.appendChild(li);
+          });
+          
+          // Add event listeners to buttons
+          document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+              const credentialId = e.target.getAttribute('data-id');
+              
+              if (confirm('Are you sure you want to delete this security key?')) {
+                try {
+                  const response = await fetch(`/api/webauthn/credentials/${credentialId}`, {
+                    method: 'DELETE'
+                  });
+                  
+                  if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                  }
+                  
+                  refreshCredentialsList();
+                } catch (error) {
+                  console.error('Error deleting credential:', error);
+                  alert(`Error: ${error.message}`);
+                }
+              }
+            });
+          });
+          
+          document.querySelectorAll('.rename-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+              const credentialId = e.target.getAttribute('data-id');
+              const newName = prompt('Enter new name for this security key:');
+              
+              if (newName && newName.trim()) {
+                try {
+                  const response = await fetch(`/api/webauthn/credentials/${credentialId}/rename`, {
+                    method: 'PUT',
+                    headers: {
+                      'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name: newName.trim() })
+                  });
+                  
+                  if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                  }
+                  
+                  refreshCredentialsList();
+                } catch (error) {
+                  console.error('Error renaming credential:', error);
+                  alert(`Error: ${error.message}`);
+                }
+              }
+            });
+          });
+        } catch (error) {
+          console.error('Error fetching credentials:', error);
+          credentialsList.innerHTML = `<li>Error loading credentials: ${error.message}</li>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html> 

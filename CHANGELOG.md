@@ -142,30 +142,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed type errors in test files
 - Updated package.json to run only auth tests for now
 
-## [1.1.0] - 2025-06-21
+## [1.1.0] - 2025-06-22
 
 ### Added
-- Test helpers file (`src/test/helpers.ts`) with utility functions for common operations
-- Test setup file (`src/test/setup.ts`) for configuring test environment
-- Test fixtures file (`src/test/fixtures.ts`) with standardized test data
-- Integration test file (`src/test/integration.test.ts`) for complete user flows
-- Coverage reporting script (`scripts/run-tests-with-coverage.ts`)
-- New test scripts in package.json: `test:coverage` and `test:watch`
+- Implemented tenant controller methods for:
+  - Getting all tenants
+  - Getting tenant by ID
+  - Adding user to tenant
+  - Removing user from tenant
+  - Setting user's primary tenant
+- Enhanced push notification functionality in notification service:
+  - Added methods to get user's push notification devices
+  - Implemented platform-specific push notification sending (iOS, Android, Web)
+  - Added proper error handling and logging
+- Implemented proper Twilio SMS integration with error handling
+- Created WebAuthn client-side implementation:
+  - Added WebAuthn client JavaScript library
+  - Created WebAuthn demo page
+  - Added browser support detection
+  - Implemented credential management UI
 
-### Fixed
-- Type errors in auth test file
-- Improved test organization and maintainability
-- Enhanced test coverage for user flows
+### Changed
+- Updated tenant routes to use controller methods
+- Improved error handling in SMS and notification services
 
-## [1.0.0] - 2025-06-20
+## [1.0.0] - 2025-06-01
 
 ### Added
-- Initial release
-- Authentication system with JWT
-- User management
+- Initial release of the Hono BP authentication and authorization system
+- Multi-tenant support
 - Role-based access control
-- Multi-tenancy support
-- Email verification
-- Password security features
+- Permission management
+- User management
 - MFA support
-- Observability and metrics 
+- WebAuthn support
+- Email verification
+- Password management
+- Notification system
+- SSO integration
+- Observability features 

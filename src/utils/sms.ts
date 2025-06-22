@@ -40,21 +40,61 @@ export async function sendSMS(phoneNumber: string, message: string): Promise<boo
 
 /**
  * Send an SMS using Twilio
- * This is a placeholder implementation
  */
 async function sendTwilioSMS(phoneNumber: string, message: string): Promise<boolean> {
   try {
-    // In a real implementation, you would use the Twilio SDK here
-    // For now, we'll just log that it would have been sent
-    logger.info(`Would send SMS via Twilio to ${phoneNumber}`);
+    // Check if Twilio credentials are configured
+    if (!env.SMS_TWILIO_ACCOUNT_SID || !env.SMS_TWILIO_AUTH_TOKEN) {
+      logger.error('Twilio credentials not configured');
+      return false;
+    }
+
+    if (!env.SMS_FROM) {
+      logger.error('SMS_FROM not configured');
+      return false;
+    }
+
+    // Format the phone number if needed (ensure it has + prefix)
+    const formattedPhoneNumber = phoneNumber.startsWith('+') ? phoneNumber : `+${phoneNumber}`;
     
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // Prepare the request to Twilio API
+    const twilioApiUrl = `https://api.twilio.com/2010-04-01/Accounts/${env.SMS_TWILIO_ACCOUNT_SID}/Messages.json`;
     
-    return true;
+    // Create form data for the request
+    const formData = new URLSearchParams();
+    formData.append('To', formattedPhoneNumber);
+    formData.append('From', env.SMS_FROM);
+    formData.append('Body', message);
+    
+    // Send the request to Twilio
+    const response = await axios.post(twilioApiUrl, formData, {
+      auth: {
+        username: env.SMS_TWILIO_ACCOUNT_SID,
+        password: env.SMS_TWILIO_AUTH_TOKEN
+      },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      }
+    });
+    
+    // Check if the request was successful
+    if (response.status >= 200 && response.status < 300) {
+      logger.info('SMS sent successfully via Twilio', {
+        phoneNumber: formattedPhoneNumber.substring(0, 4) + '****',
+        messageId: response.data.sid
+      });
+      return true;
+    } else {
+      logger.error('Failed to send SMS via Twilio', {
+        statusCode: response.status,
+        responseData: response.data
+      });
+      return false;
+    }
   } catch (error) {
     logger.error('Error sending Twilio SMS', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      phoneNumber: phoneNumber.substring(0, 4) + '****'
     });
     
     return false;

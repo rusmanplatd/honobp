@@ -2,26 +2,5 @@
   "version": "0",
   "dialect": "pg",
   "entries": [
-    {
-      "idx": 0,
-      "version": "5",
-      "when": 1750562006266,
-      "tag": "0000_fair_boomer",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "5",
-      "when": 1750562261716,
-      "tag": "0001_superb_deadpool",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "5",
-      "when": 1750563153658,
-      "tag": "0002_burly_talkback",
-      "breakpoints": true
-    }
   ]
 }

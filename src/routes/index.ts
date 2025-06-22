@@ -96,6 +96,19 @@ app.route('/api/preferences', userPreferencesRoutes);
 app.route('/api/tenant-features', tenantFeatureRoutes);
 app.route('/api/cache', cacheRoutes);
 
+// Serve WebAuthn demo page
+app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));
+
+// Root route
+app.get('/', (c) => {
+  return c.json({
+    name: env.APP_NAME,
+    version: '1.0.0',
+    environment: env.NODE_ENV,
+    status: 'running',
+  });
+});
+
 // Error handler
 app.onError(errorHandler);
 
