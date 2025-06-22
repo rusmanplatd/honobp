@@ -9,11 +9,11 @@
  * 4. Creating a production-ready build
  */
 
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+// Replace Node.js imports with Bun's native APIs
+import { join } from 'path';
 import { env } from '../src/config/env';
 import { logger } from '../src/utils/observability';
+import { file, write, spawnSync } from 'bun';
 
 // Configuration
 const DIST_DIR = join(process.cwd(), 'dist');
@@ -24,12 +24,16 @@ const BUILD_TARGET = env.NODE_ENV === 'production' ? 'node' : 'bun';
 function cleanDistDirectory() {
   logger.info('Cleaning dist directory...');
   
-  if (existsSync(DIST_DIR)) {
-    rmSync(DIST_DIR, { recursive: true, force: true });
+  try {
+    // Check if directory exists and remove it
+    spawnSync(['rm', '-rf', DIST_DIR]);
+    
+    // Create fresh directory
+    spawnSync(['mkdir', '-p', DIST_DIR]);
+    logger.info('Dist directory cleaned');
+  } catch (error) {
+    logger.error('Failed to clean dist directory', { error });
   }
-  
-  mkdirSync(DIST_DIR, { recursive: true });
-  logger.info('Dist directory cleaned');
 }
 
 // Copy static assets
@@ -38,10 +42,10 @@ function copyStaticAssets() {
   
   // Create public directory in dist
   const distPublicDir = join(DIST_DIR, 'public');
-  mkdirSync(distPublicDir, { recursive: true });
+  spawnSync(['mkdir', '-p', distPublicDir]);
   
   // Copy public directory contents
-  spawnSync('cp', ['-r', `${PUBLIC_DIR}/*`, distPublicDir], { stdio: 'inherit', shell: true });
+  spawnSync(['cp', '-r', `${PUBLIC_DIR}/*`, distPublicDir], { shell: true });
   
   logger.info('Static assets copied');
 }
@@ -50,19 +54,17 @@ function copyStaticAssets() {
 function buildApplication() {
   logger.info(`Building application for ${BUILD_TARGET}...`);
   
-  const result = spawnSync('bun', [
-    'build', 
+  const result = spawnSync([
+    'bun', 'build', 
     './start.ts', 
-    '--outdir', 
-    './dist', 
-    '--target', 
-    BUILD_TARGET,
-    env.NODE_ENV === 'production' ? '--minify' : ''
-  ].filter(Boolean), { 
+    '--outdir', './dist', 
+    '--target', BUILD_TARGET,
+    ...(env.NODE_ENV === 'production' ? ['--minify'] : [])
+  ], { 
     stdio: 'inherit' 
   });
   
-  if (result.status !== 0) {
+  if (result.exitCode !== 0) {
     logger.error('Build failed');
     process.exit(1);
   }
@@ -91,7 +93,7 @@ function createProductionPackageJson() {
       }
     };
     
-    Bun.write(
+    write(
       join(DIST_DIR, 'package.json'),
       JSON.stringify(packageJson, null, 2)
     );

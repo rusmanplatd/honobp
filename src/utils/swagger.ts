@@ -1,10 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { env } from '../config/env';
 import { Hono } from 'hono';
-import fs from 'node:fs';
-import path from 'node:path';
+import { join, dirname } from 'path';
 import { logger } from './observability';
 import { jobOpenApiSchema } from '../routes/job.routes';
+import { readdir, readFile } from 'fs/promises';
 
 // Define OpenAPI document type
 interface OpenAPIDocument {
@@ -411,15 +411,15 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
     logger.info('Collecting OpenAPI routes...');
     
     // Get all route files
-    const routesDir = path.join(process.cwd(), 'src', 'routes');
-    const routeFiles = fs.readdirSync(routesDir)
-      .filter(file => file.endsWith('.routes.ts') && file !== 'index.ts');
+    const routesDir = join(process.cwd(), 'src', 'routes');
+    const routeFiles = await readdir(routesDir)
+      .then(files => files.filter(file => file.endsWith('.routes.ts') && file !== 'index.ts'));
     
     logger.info(`Found ${routeFiles.length} route files`);
     
     // Read the index.ts file to get the correct API paths
-    const indexPath = path.join(routesDir, 'index.ts');
-    const indexContent = fs.readFileSync(indexPath, 'utf8');
+    const indexPath = join(routesDir, 'index.ts');
+    const indexContent = await readFile(indexPath, 'utf8');
     const routePathMap: Record<string, string> = {};
     
     // Extract route paths from index.ts
@@ -515,7 +515,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
         const apiPrefix = routeFileToApiPathMap[routeFile];
         
         // Import the route file first to get the OpenAPIHono instance
-        const routePath = `../routes/${routeFile.replace('.ts', '')}`;
+        const routePath = join(routesDir, routeFile.replace('.ts', ''));
         const routeModule = await import(routePath);
         
         // Check if the route module exports an OpenAPIHono instance
@@ -598,7 +598,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
           // try to import from the controller
           try {
             // Import the controller file that contains the OpenAPIHono instance
-            const controllerPath = `../controllers/${routeName}.controller`;
+            const controllerPath = join(routesDir, routeName + '.controller');
             const controllerModule = await import(controllerPath);
             
             // Get the OpenAPIHono instance - try different naming patterns

@@ -4,36 +4,54 @@
  * This script generates a static OpenAPI documentation file from the current API schema.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
+import { join } from 'path';
 import { collectOpenAPIRoutes } from './swagger';
 import { logger } from './observability';
+import { mkdir } from 'fs/promises';
+import { write, file } from 'bun';
+import { spawnSync } from 'bun';
 
 // Output directory
-const OUTPUT_DIR = path.join(process.cwd(), 'public', 'docs');
-const OUTPUT_FILE = path.join(OUTPUT_DIR, 'openapi.json');
+const OUTPUT_DIR = join(process.cwd(), 'public', 'docs');
+const OUTPUT_FILE = join(OUTPUT_DIR, 'openapi.json');
 
 // Ensure output directory exists
-if (!fs.existsSync(OUTPUT_DIR)) {
-  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+try {
+  spawnSync(['mkdir', '-p', OUTPUT_DIR]);
+} catch (error) {
+  logger.error('Failed to create output directory', {
+    error: error instanceof Error ? error.message : 'Unknown error',
+  });
 }
 
 // Ensure swagger-ui directory exists
-const SWAGGER_UI_DIR = path.join(OUTPUT_DIR, 'swagger-ui');
-if (!fs.existsSync(SWAGGER_UI_DIR)) {
-  fs.mkdirSync(SWAGGER_UI_DIR, { recursive: true });
+const SWAGGER_UI_DIR = join(OUTPUT_DIR, 'swagger-ui');
+try {
+  spawnSync(['mkdir', '-p', SWAGGER_UI_DIR]);
+} catch (error) {
+  logger.error('Failed to create swagger-ui directory', {
+    error: error instanceof Error ? error.message : 'Unknown error',
+  });
 }
 
 // Copy Swagger UI files
 try {
-  const cssSource = path.join(process.cwd(), 'public', 'swagger-ui', 'swagger-ui.css');
-  const jsSource = path.join(process.cwd(), 'public', 'swagger-ui', 'swagger-ui-bundle.js');
+  const cssSource = join(process.cwd(), 'public', 'swagger-ui', 'swagger-ui.css');
+  const jsSource = join(process.cwd(), 'public', 'swagger-ui', 'swagger-ui-bundle.js');
   
-  const cssTarget = path.join(SWAGGER_UI_DIR, 'swagger-ui.css');
-  const jsTarget = path.join(SWAGGER_UI_DIR, 'swagger-ui-bundle.js');
+  const cssTarget = join(SWAGGER_UI_DIR, 'swagger-ui.css');
+  const jsTarget = join(SWAGGER_UI_DIR, 'swagger-ui-bundle.js');
   
-  fs.copyFileSync(cssSource, cssTarget);
-  fs.copyFileSync(jsSource, jsTarget);
+  const cssFile = file(cssSource);
+  const jsFile = file(jsSource);
+  
+  if (await cssFile.exists()) {
+    await write(cssTarget, await cssFile.arrayBuffer());
+  }
+  
+  if (await jsFile.exists()) {
+    await write(jsTarget, await jsFile.arrayBuffer());
+  }
   
   console.log('Swagger UI files copied to docs directory');
 } catch (error) {
@@ -51,7 +69,7 @@ async function generateDocs() {
     const completeSwaggerDoc = await collectOpenAPIRoutes();
     
     // Write the OpenAPI specification to a file
-    fs.writeFileSync(OUTPUT_FILE, JSON.stringify(completeSwaggerDoc, null, 2));
+    await write(OUTPUT_FILE, JSON.stringify(completeSwaggerDoc, null, 2));
     
     console.log(`OpenAPI documentation generated at ${OUTPUT_FILE}`);
     logger.info('OpenAPI documentation generated', { 
@@ -70,7 +88,7 @@ async function generateDocs() {
 
 // Generate HTML documentation
 try {
-  const htmlPath = path.join(OUTPUT_DIR, 'index.html');
+  const htmlPath = join(OUTPUT_DIR, 'index.html');
   const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -115,7 +133,7 @@ try {
 </html>
   `;
   
-  fs.writeFileSync(htmlPath, html);
+  await write(htmlPath, html);
   
   console.log(`HTML documentation generated at ${htmlPath}`);
   logger.info('HTML documentation generated', { 
