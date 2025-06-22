@@ -31,6 +31,18 @@ const envSchema = z.object({
   CACHE_TTL: z.string().default('300'), // 5 minutes default TTL
   CACHE_PREFIX: z.string().default('honobp:'),
   
+  // File Storage
+  FILE_STORAGE_PATH: z.string().default('./uploads'),
+  FILE_MAX_SIZE: z.string().default('10485760'), // 10MB default max file size
+  FILE_ALLOWED_TYPES: z.string().default('*'), // * means all types allowed
+  FILE_DEDUPLICATE: z.string().default('true').transform(val => val === 'true'),
+  FILE_STORAGE_TYPE: z.enum(['local', 's3']).default('local'),
+  FILE_S3_BUCKET: z.string().optional(),
+  FILE_S3_REGION: z.string().optional(),
+  FILE_S3_ACCESS_KEY: z.string().optional(),
+  FILE_S3_SECRET_KEY: z.string().optional(),
+  FILE_S3_ENDPOINT: z.string().optional(),
+  
   // CORS
   CORS_ORIGIN: z.string().default('*'),
   

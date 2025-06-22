@@ -36,6 +36,7 @@ import tenantFeatureRoutes from './tenant-feature.routes';
 import cacheRoutes from './cache.routes';
 import webPushRoutes from './web-push.routes';
 import jobRoutes from './job.routes';
+import fileRoutes from './file.routes';
 
 // Create the app
 const app = new Hono();
@@ -103,12 +104,16 @@ app.route('/api/tenant-features', tenantFeatureRoutes);
 app.route('/api/cache', cacheRoutes);
 app.route('/api/web-push', webPushRoutes);
 app.route('/api/jobs', jobRoutes);
+app.route('/api/files', fileRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));
 
 // Serve Web Push demo page
 app.get('/web-push-demo', serveStatic({ path: './public/web-push-demo.html' }));
+
+// Serve File Upload demo page
+app.get('/file-upload-demo', serveStatic({ path: './public/file-upload-demo.html' }));
 
 // Serve Jobs Dashboard
 app.get('/jobs-dashboard', serveStatic({ path: './public/jobs-dashboard.html' }));

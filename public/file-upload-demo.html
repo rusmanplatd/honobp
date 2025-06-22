@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File Upload Demo</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    
+    h1, h2 {
+      color: #333;
+    }
+    
+    .container {
+      margin-top: 30px;
+    }
+    
+    .card {
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    
+    .form-group {
+      margin-bottom: 15px;
+    }
+    
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+    
+    input[type="file"] {
+      display: block;
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background-color: #f9f9f9;
+    }
+    
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    
+    textarea {
+      height: 100px;
+      resize: vertical;
+    }
+    
+    button {
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    
+    button:hover {
+      background-color: #45a049;
+    }
+    
+    button:disabled {
+      background-color: #cccccc;
+      cursor: not-allowed;
+    }
+    
+    .file-list {
+      margin-top: 20px;
+    }
+    
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .file-item:last-child {
+      border-bottom: none;
+    }
+    
+    .file-actions {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .btn-view {
+      background-color: #2196F3;
+    }
+    
+    .btn-view:hover {
+      background-color: #0b7dda;
+    }
+    
+    .btn-delete {
+      background-color: #f44336;
+    }
+    
+    .btn-delete:hover {
+      background-color: #da190b;
+    }
+    
+    .status {
+      margin-top: 20px;
+      padding: 10px;
+      border-radius: 4px;
+    }
+    
+    .status.success {
+      background-color: #dff0d8;
+      color: #3c763d;
+    }
+    
+    .status.error {
+      background-color: #f2dede;
+      color: #a94442;
+    }
+    
+    .tag {
+      display: inline-block;
+      background-color: #e0e0e0;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-right: 5px;
+      margin-bottom: 5px;
+    }
+    
+    .tag-input {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .tag-input input {
+      flex-grow: 1;
+    }
+    
+    .tags-container {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>File Upload Demo</h1>
+  <p>This demo shows how to use the file storage API to upload, download, and manage files.</p>
+  
+  <div class="container">
+    <div class="card">
+      <h2>Upload File</h2>
+      <form id="uploadForm">
+        <div class="form-group">
+          <label for="file">Select File</label>
+          <input type="file" id="file" name="file" required>
+        </div>
+        
+        <div class="form-group">
+          <label for="tags">Tags (comma separated)</label>
+          <div class="tag-input">
+            <input type="text" id="tagInput" placeholder="Enter tag and press Add">
+            <button type="button" id="addTagBtn">Add</button>
+          </div>
+          <div class="tags-container" id="tagsContainer"></div>
+        </div>
+        
+        <div class="form-group">
+          <label for="metadata">Metadata (JSON)</label>
+          <textarea id="metadata" name="metadata" placeholder='{"description": "My file description"}'></textarea>
+        </div>
+        
+        <div class="form-group">
+          <button type="submit" id="uploadBtn">Upload File</button>
+        </div>
+      </form>
+      
+      <div id="uploadStatus" class="status" style="display: none;"></div>
+    </div>
+    
+    <div class="card">
+      <h2>My Files</h2>
+      <div class="form-group">
+        <label for="searchTags">Search by Tags</label>
+        <div class="tag-input">
+          <input type="text" id="searchTagInput" placeholder="Enter tag and press Add">
+          <button type="button" id="addSearchTagBtn">Add</button>
+        </div>
+        <div class="tags-container" id="searchTagsContainer"></div>
+        <button type="button" id="searchBtn" style="margin-top: 10px;">Search</button>
+      </div>
+      
+      <div id="fileList" class="file-list">
+        <p>Loading files...</p>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // Global variables
+    let authToken = '';
+    let tags = [];
+    let searchTags = [];
+    
+    // DOM elements
+    const uploadForm = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('file');
+    const tagInput = document.getElementById('tagInput');
+    const addTagBtn = document.getElementById('addTagBtn');
+    const tagsContainer = document.getElementById('tagsContainer');
+    const metadataInput = document.getElementById('metadata');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const uploadStatus = document.getElementById('uploadStatus');
+    const searchTagInput = document.getElementById('searchTagInput');
+    const addSearchTagBtn = document.getElementById('addSearchTagBtn');
+    const searchTagsContainer = document.getElementById('searchTagsContainer');
+    const searchBtn = document.getElementById('searchBtn');
+    const fileList = document.getElementById('fileList');
+    
+    // Initialize the app
+    async function init() {
+      try {
+        // Check if user is logged in
+        const token = localStorage.getItem('authToken');
+        if (!token) {
+          // Redirect to login page if not logged in
+          alert('Please log in to use the file upload demo');
+          window.location.href = '/login.html?redirect=/file-upload-demo.html';
+          return;
+        }
+        
+        authToken = token;
+        
+        // Load files
+        await loadFiles();
+      } catch (error) {
+        console.error('Initialization error:', error);
+      }
+    }
+    
+    // Add tag to the list
+    function addTag() {
+      const tag = tagInput.value.trim();
+      if (tag && !tags.includes(tag)) {
+        tags.push(tag);
+        renderTags();
+        tagInput.value = '';
+      }
+    }
+    
+    // Render tags
+    function renderTags() {
+      tagsContainer.innerHTML = '';
+      tags.forEach(tag => {
+        const tagElement = document.createElement('span');
+        tagElement.classList.add('tag');
+        tagElement.textContent = tag;
+        tagElement.onclick = () => {
+          tags = tags.filter(t => t !== tag);
+          renderTags();
+        };
+        tagsContainer.appendChild(tagElement);
+      });
+    }
+    
+    // Add search tag
+    function addSearchTag() {
+      const tag = searchTagInput.value.trim();
+      if (tag && !searchTags.includes(tag)) {
+        searchTags.push(tag);
+        renderSearchTags();
+        searchTagInput.value = '';
+      }
+    }
+    
+    // Render search tags
+    function renderSearchTags() {
+      searchTagsContainer.innerHTML = '';
+      searchTags.forEach(tag => {
+        const tagElement = document.createElement('span');
+        tagElement.classList.add('tag');
+        tagElement.textContent = tag;
+        tagElement.onclick = () => {
+          searchTags = searchTags.filter(t => t !== tag);
+          renderSearchTags();
+        };
+        searchTagsContainer.appendChild(tagElement);
+      });
+    }
+    
+    // Upload file
+    async function uploadFile(event) {
+      event.preventDefault();
+      
+      try {
+        uploadBtn.disabled = true;
+        
+        const file = fileInput.files[0];
+        if (!file) {
+          showStatus('Please select a file to upload', 'error');
+          return;
+        }
+        
+        // Create form data
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // Add options
+        const options = {
+          tags: tags,
+          deduplicateByHash: true
+        };
+        
+        // Add metadata if provided
+        if (metadataInput.value.trim()) {
+          try {
+            options.metadata = JSON.parse(metadataInput.value.trim());
+          } catch (e) {
+            showStatus('Invalid JSON in metadata field', 'error');
+            return;
+          }
+        }
+        
+        formData.append('options', JSON.stringify(options));
+        
+        // Upload file
+        const response = await fetch('/api/files', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showStatus('File uploaded successfully!', 'success');
+          fileInput.value = '';
+          metadataInput.value = '';
+          tags = [];
+          renderTags();
+          
+          // Reload file list
+          await loadFiles();
+        } else {
+          showStatus(`Upload failed: ${data.error || data.message || 'Unknown error'}`, 'error');
+        }
+      } catch (error) {
+        showStatus(`Upload error: ${error.message}`, 'error');
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    }
+    
+    // Show status message
+    function showStatus(message, type) {
+      uploadStatus.textContent = message;
+      uploadStatus.className = `status ${type}`;
+      uploadStatus.style.display = 'block';
+      
+      // Hide after 5 seconds
+      setTimeout(() => {
+        uploadStatus.style.display = 'none';
+      }, 5000);
+    }
+    
+    // Load files
+    async function loadFiles() {
+      try {
+        fileList.innerHTML = '<p>Loading files...</p>';
+        
+        let url = '/api/files';
+        
+        // If search tags are provided, use search endpoint
+        if (searchTags.length > 0) {
+          url = '/api/files/search/tags';
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${authToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ tags: searchTags })
+          });
+          
+          if (!response.ok) {
+            throw new Error('Failed to search files');
+          }
+          
+          const data = await response.json();
+          renderFiles(data.files || []);
+        } else {
+          // For now, we'll just show a message since we don't have a list files endpoint yet
+          fileList.innerHTML = '<p>To view files, search by tags or use the file ID directly.</p>';
+        }
+      } catch (error) {
+        fileList.innerHTML = `<p>Error loading files: ${error.message}</p>`;
+      }
+    }
+    
+    // Render files
+    function renderFiles(files) {
+      if (!files || files.length === 0) {
+        fileList.innerHTML = '<p>No files found</p>';
+        return;
+      }
+      
+      fileList.innerHTML = '';
+      
+      files.forEach(file => {
+        const fileItem = document.createElement('div');
+        fileItem.classList.add('file-item');
+        
+        const fileInfo = document.createElement('div');
+        fileInfo.innerHTML = `
+          <strong>${file.originalName}</strong>
+          <div>${formatFileSize(file.size)} - ${file.mimeType}</div>
+          <div>
+            ${file.tags ? file.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : ''}
+          </div>
+        `;
+        
+        const fileActions = document.createElement('div');
+        fileActions.classList.add('file-actions');
+        
+        const viewBtn = document.createElement('button');
+        viewBtn.classList.add('btn-view');
+        viewBtn.textContent = 'View';
+        viewBtn.onclick = () => {
+          window.open(`/api/files/${file.id}?inline=true`, '_blank');
+        };
+        
+        const downloadBtn = document.createElement('button');
+        downloadBtn.textContent = 'Download';
+        downloadBtn.onclick = () => {
+          window.open(`/api/files/${file.id}`, '_blank');
+        };
+        
+        const deleteBtn = document.createElement('button');
+        deleteBtn.classList.add('btn-delete');
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.onclick = async () => {
+          if (confirm('Are you sure you want to delete this file?')) {
+            await deleteFile(file.id);
+          }
+        };
+        
+        fileActions.appendChild(viewBtn);
+        fileActions.appendChild(downloadBtn);
+        fileActions.appendChild(deleteBtn);
+        
+        fileItem.appendChild(fileInfo);
+        fileItem.appendChild(fileActions);
+        
+        fileList.appendChild(fileItem);
+      });
+    }
+    
+    // Format file size
+    function formatFileSize(bytes) {
+      if (bytes === 0) return '0 Bytes';
+      
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    
+    // Delete file
+    async function deleteFile(fileId) {
+      try {
+        const response = await fetch(`/api/files/${fileId}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+        
+        if (response.ok) {
+          showStatus('File deleted successfully', 'success');
+          await loadFiles();
+        } else {
+          const data = await response.json();
+          showStatus(`Delete failed: ${data.error || data.message || 'Unknown error'}`, 'error');
+        }
+      } catch (error) {
+        showStatus(`Delete error: ${error.message}`, 'error');
+      }
+    }
+    
+    // Event listeners
+    uploadForm.addEventListener('submit', uploadFile);
+    addTagBtn.addEventListener('click', addTag);
+    addSearchTagBtn.addEventListener('click', addSearchTag);
+    searchBtn.addEventListener('click', loadFiles);
+    
+    // Initialize the app
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html> 

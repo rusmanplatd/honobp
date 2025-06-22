@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- File storage system with Bun's native file APIs:
+  - Secure file upload and download with metadata
+  - File deduplication using content hashing
+  - Tenant and user isolation for files
+  - Tag-based file organization and search
+  - File metadata storage with cache integration
+  - MIME type detection and validation
+  - File size validation
+  - Secure file access control with permissions
+  - RESTful API for file operations
 - Advanced caching system:
   - Redis-based distributed caching with in-memory fallback
   - Tag-based cache invalidation

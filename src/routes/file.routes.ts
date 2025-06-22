@@ -1,0 +1,51 @@
+import { Hono } from 'hono';
+import { fileController } from '../controllers/file.controller';
+import { authMiddleware } from '../middlewares/auth';
+import { permissionMiddleware } from '../middlewares/permission';
+import { cacheMiddleware } from '../middlewares/cache';
+import { fileConfig } from '../config/file';
+
+// Create router
+const router = new Hono();
+
+// Apply middleware
+router.use('*', authMiddleware);
+
+// File upload - requires 'files:upload' permission
+router.post(
+  '/',
+  permissionMiddleware(fileConfig.permissions.upload),
+  fileController.uploadFile.bind(fileController)
+);
+
+// Get file - requires 'files:read' permission
+router.get(
+  '/:id',
+  permissionMiddleware(fileConfig.permissions.read),
+  fileController.getFile.bind(fileController)
+);
+
+// Get file metadata - requires 'files:read' permission
+// Apply cache middleware to improve performance
+router.get(
+  '/:id/metadata',
+  permissionMiddleware(fileConfig.permissions.read),
+  cacheMiddleware({ ttl: fileConfig.metadataCacheTtl, prefix: 'file:metadata:' }),
+  fileController.getFileMetadata.bind(fileController)
+);
+
+// Delete file - requires 'files:delete' permission
+router.delete(
+  '/:id',
+  permissionMiddleware(fileConfig.permissions.delete),
+  fileController.deleteFile.bind(fileController)
+);
+
+// Search files by tags - requires 'files:read' permission
+router.post(
+  '/search/tags',
+  permissionMiddleware(fileConfig.permissions.read),
+  fileController.searchFilesByTags.bind(fileController)
+);
+
+export default router; 

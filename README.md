@@ -16,6 +16,12 @@ Hono BP is a boilerplate for building APIs with [Hono](https://hono.dev/) and [B
 - **Notifications**: Notification system for real-time updates
 - **Observability**: Logging, metrics, and tracing with OpenTelemetry
 - **Rate Limiting**: Request rate limiting with Redis
+- **File Storage**: Secure file management with metadata and access control
+  - File upload and download with metadata
+  - Content-based deduplication
+  - Tenant and user isolation
+  - Tag-based organization and search
+  - MIME type validation and detection
 - **Caching System**: Advanced caching system with Redis and in-memory fallback
   - Tag-based cache invalidation
   - Cache statistics and monitoring
