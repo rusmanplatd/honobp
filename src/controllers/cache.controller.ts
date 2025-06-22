@@ -3,6 +3,7 @@ import { getCache, cacheEvents, CacheEventType } from '../utils/cache';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
+import { CacheDashboard } from '../utils/cache-dashboard';
 
 // Schema for cache key validation
 const cacheKeySchema = z.object({
@@ -161,6 +162,21 @@ export const getCacheStats = async (c: Context) => {
   } catch (error) {
     logger.error('Error getting cache stats', { error });
     return c.json({ success: false, message: 'Failed to get cache statistics' }, 500);
+  }
+};
+
+/**
+ * Render cache dashboard HTML
+ */
+export const renderCacheDashboard = async (c: Context) => {
+  try {
+    const cacheDashboard = CacheDashboard.getInstance();
+    const html = cacheDashboard.generateHtmlDashboard();
+    
+    return c.html(html);
+  } catch (error) {
+    logger.error('Error rendering cache dashboard', { error });
+    return c.json({ success: false, message: 'Failed to render cache dashboard' }, 500);
   }
 };
 
