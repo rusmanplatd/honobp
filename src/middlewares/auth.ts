@@ -2,8 +2,8 @@ import type { Context, Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../db/index';
 import { extractToken, verifyToken, verifyJWT } from '../utils/jwt';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { users, userTenants } from '../db/schema';
+import { eq, and } from 'drizzle-orm';
 import * as permissionService from '../services/permission.service';
 import { UserService } from '../services/user.service';
 import { env } from '../config/env';
@@ -17,7 +17,9 @@ const userService = new UserService();
 export interface AuthUser {
   id: number;
   email: string;
-  tenantId: number | null;
+  tenantIds: number[];
+  primaryTenantId: number | null;
+  currentTenantId: number | null;
   roles: string[];
 }
 
@@ -64,56 +66,64 @@ export const authMiddleware = async (c: Context, next: Next) => {
       throw new HTTPException(401, { message: 'Invalid token' });
     }
     
+    const userId = parseInt(payload.sub);
+    
+    // Get user's tenant IDs
+    const userTenantsList = await db
+      .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+      .from(userTenants)
+      .where(eq(userTenants.userId, userId));
+    
+    const tenantIds = userTenantsList.map(ut => ut.tenantId);
+    const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
+    
     // Check if token is for the correct tenant
     const tenantId = getTenantId(c);
     
-    if (tenantId && payload.tenantId && payload.tenantId !== tenantId) {
-      throw new HTTPException(403, { message: 'Token not valid for this tenant' });
+    // If a tenant is specified in the context, make sure the user belongs to it
+    if (tenantId !== undefined && !tenantIds.includes(tenantId)) {
+      throw new HTTPException(403, { message: 'User does not have access to this tenant' });
     }
     
     // Set user in context
     c.set('user', {
-      id: parseInt(payload.sub),
+      id: userId,
       email: payload.email || '',
-      tenantId: payload.tenantId ? parseInt(String(payload.tenantId)) : null,
+      tenantIds,
+      primaryTenantId,
+      currentTenantId: tenantId || null,
       roles: payload.roles || [],
     });
     
     // Set token in context
     c.set('token', token);
     
-    // Set token expiration in context
-    if (payload.exp) {
-      c.set('tokenExpiration', payload.exp);
-      
-      // Check if token is about to expire (less than 5 minutes)
-      const now = Math.floor(Date.now() / 1000);
-      const fiveMinutes = 5 * 60;
-      
-      if (payload.exp - now < fiveMinutes) {
-        c.set('tokenNearExpiry', true);
-        
-        // Add header to indicate token is near expiry
-        c.header('X-Token-Expiring-Soon', 'true');
-      }
-    }
-    
     // Preload permissions if available
     try {
-      const userId = parseInt(payload.sub);
-      const userTenantId = payload.tenantId ? parseInt(String(payload.tenantId)) : undefined;
-      const permissions = await getCachedUserPermissions(userId, userTenantId);
+      const permissions = await getCachedUserPermissions(userId, tenantId);
       
       if (permissions) {
         c.set('permissions', permissions);
       }
     } catch (error) {
-      // Log but continue - permissions will be loaded on demand if needed
-      logger.warn('Failed to preload permissions', {
+      logger.error('Error preloading permissions', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        userId: payload.sub,
-        tenantId: payload.tenantId
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
       });
+    }
+    
+    // Check if token is near expiry
+    if (payload.exp) {
+      const now = Math.floor(Date.now() / 1000);
+      const timeLeft = payload.exp - now;
+      const refreshThreshold = 300; // 5 minutes
+      
+      if (timeLeft < refreshThreshold) {
+        c.set('tokenNearExpiry', true);
+        c.set('tokenExpiration', payload.exp);
+      }
     }
     
     await next();
@@ -124,7 +134,8 @@ export const authMiddleware = async (c: Context, next: Next) => {
     
     logger.error('Authentication error', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined
+      stack: error instanceof Error ? error.stack : undefined,
+      path: c.req.path
     });
     
     throw new HTTPException(401, { message: 'Authentication failed' });
@@ -159,11 +170,27 @@ export const optionalAuthMiddleware = async (c: Context, next: Next) => {
       return next();
     }
     
+    const userId = parseInt(payload.sub);
+    
+    // Get user's tenant IDs
+    const userTenantsList = await db
+      .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+      .from(userTenants)
+      .where(eq(userTenants.userId, userId));
+    
+    const tenantIds = userTenantsList.map(ut => ut.tenantId);
+    const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
+    
+    // Get tenant ID from context
+    const tenantId = getTenantId(c);
+    
     // Set user in context
     c.set('user', {
-      id: parseInt(payload.sub),
+      id: userId,
       email: payload.email || '',
-      tenantId: payload.tenantId ? parseInt(String(payload.tenantId)) : null,
+      tenantIds,
+      primaryTenantId,
+      currentTenantId: tenantId || null,
       roles: payload.roles || [],
     });
     
@@ -172,9 +199,7 @@ export const optionalAuthMiddleware = async (c: Context, next: Next) => {
     
     // Preload permissions if available
     try {
-      const userId = parseInt(payload.sub);
-      const userTenantId = payload.tenantId ? parseInt(String(payload.tenantId)) : undefined;
-      const permissions = await getCachedUserPermissions(userId, userTenantId);
+      const permissions = await getCachedUserPermissions(userId, tenantId);
       
       if (permissions) {
         c.set('permissions', permissions);

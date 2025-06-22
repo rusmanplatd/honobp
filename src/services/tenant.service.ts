@@ -831,4 +831,28 @@ export class TenantService {
       completedAt
     };
   }
+
+  /**
+   * Increment the tenant usage count
+   */
+  async incrementUsageCount(tenantId: number): Promise<boolean> {
+    try {
+      await db
+        .update(tenants)
+        .set({
+          usageCount: sql`${tenants.usageCount} + 1`,
+          lastActivityAt: new Date()
+        })
+        .where(eq(tenants.id, tenantId));
+      
+      return true;
+    } catch (error) {
+      logger.error('Error incrementing tenant usage count', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        tenantId
+      });
+      return false;
+    }
+  }
 } 

@@ -180,8 +180,17 @@ export const authRoutes = new OpenAPIHono()
           await emailVerificationService.sendVerificationEmail(user.id, verificationUrl);
         }
         
+        // Get user tenants
+        const userTenants = await userService.getUserTenants(user.id);
+        const tenantIds = userTenants.map(ut => ut.tenantId);
+        const primaryTenantId = userTenants.find(ut => ut.isPrimary)?.tenantId || null;
+        
         // Generate JWT token
-        const token = await generateToken(user.id, user.email);
+        const token = await generateToken(user.id, user.email, {
+          tenantIds,
+          primaryTenantId,
+          currentTenantId: tenantId
+        });
         
         return c.json({
           success: true,
@@ -190,6 +199,8 @@ export const authRoutes = new OpenAPIHono()
               id: user.id,
               name: user.name,
               email: user.email,
+              tenantIds,
+              primaryTenantId
             },
             token,
             requiresEmailVerification: env.REQUIRE_EMAIL_VERIFICATION === 'true',
@@ -215,150 +226,232 @@ export const authRoutes = new OpenAPIHono()
       method: 'post',
       path: '/login',
       tags: ['Authentication'],
-      summary: 'User login',
+      summary: 'Login with email and password',
       description: 'Authenticate a user with email and password',
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: loginSchema,
-            },
-          },
-        },
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: loginSchema
+          }
+        }
       },
       responses: {
-        200: {
+        '200': {
           description: 'Login successful',
           content: {
             'application/json': {
-              schema: loginResponseSchema,
-            },
-          },
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  data: {
+                    type: 'object',
+                    properties: {
+                      user: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'number' },
+                          name: { type: 'string' },
+                          email: { type: 'string' },
+                          tenantIds: { 
+                            type: 'array',
+                            items: { type: 'number' }
+                          },
+                          primaryTenantId: { 
+                            type: 'number',
+                            nullable: true
+                          }
+                        }
+                      },
+                      token: { type: 'string' },
+                      requiresMfa: { type: 'boolean' },
+                      mfaMethods: { 
+                        type: 'array',
+                        items: { type: 'string' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
-        400: {
-          description: 'Invalid input',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
-          },
-        },
-        401: {
+        '401': {
           description: 'Authentication failed',
           content: {
             'application/json': {
-              schema: errorResponseSchema,
-            },
-          },
-        },
-      },
-    }),
-    async (c) => {
-      try {
-        const { email, password, rememberDevice } = await c.req.json();
-        
-        // Get client IP and user agent for risk assessment
-        const ipAddress = getClientIp(c);
-        const userAgent = c.req.header('User-Agent') || '';
-        
-        // Attempt to authenticate user
-        const result = await authService.login(email, password, ipAddress);
-        
-        if (!result.success) {
-          return c.json({
-            success: false,
-            message: result.message || 'Authentication failed',
-          }, 401);
-        }
-        
-        const { user, accessToken, refreshToken } = result;
-        
-        // Check if MFA is required
-        const isMfaEnabled = await mfaService.isMFAEnabled(user.id);
-        
-        // If MFA is enabled, check if we need to verify
-        if (isMfaEnabled) {
-          // Check for remember device token
-          const rememberToken = c.req.header('X-Remember-Device');
-          if (rememberToken) {
-            const isValidToken = await mfaService.verifyRememberDeviceToken(user.id, rememberToken);
-            if (isValidToken) {
-              // Skip MFA if device is remembered
-              logger.info('MFA skipped due to remembered device', { userId: user.id });
-            } else {
-              // Check if MFA is required based on risk assessment
-              const mfaRequired = await mfaService.isMFARequired(user.id, ipAddress, userAgent);
-              
-              if (mfaRequired.required) {
-                // Get available MFA methods
-                const methods = await mfaService.getAvailableMethods(user.id);
-                
-                // Return partial authentication response
-                return c.json({
-                  success: true,
-                  requireMFA: true,
-                  mfaMethods: methods,
-                  mfaToken: accessToken,
-                  riskFactors: mfaRequired.riskBased ? mfaRequired.factors : undefined,
-                });
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' }
+                }
               }
-            }
-          } else {
-            // Check if MFA is required based on risk assessment
-            const mfaRequired = await mfaService.isMFARequired(user.id, ipAddress, userAgent);
-            
-            if (mfaRequired.required) {
-              // Get available MFA methods
-              const methods = await mfaService.getAvailableMethods(user.id);
-              
-              // Return partial authentication response
-              return c.json({
-                success: true,
-                requireMFA: true,
-                mfaMethods: methods,
-                mfaToken: accessToken,
-                riskFactors: mfaRequired.riskBased ? mfaRequired.factors : undefined,
-              });
             }
           }
         }
+      }
+    }),
+    async (c) => {
+      try {
+        const { email, password, tenantId } = c.req.valid('json');
+        const clientIp = getClientIp(c);
         
-        // Generate remember device token if requested
-        let deviceToken = null;
-        if (rememberDevice && isMfaEnabled) {
-          deviceToken = await mfaService.generateRememberDeviceToken(user.id);
+        // Get tenant ID from context if not provided in request
+        const contextTenantId = c.get('tenantId');
+        const effectiveTenantId = tenantId || contextTenantId;
+        
+        // Verify credentials
+        const user = await userService.verifyCredentials(email, password, effectiveTenantId);
+        
+        if (!user) {
+          // Log failed login attempt
+          await userService.recordFailedLoginAttempt(email);
+          
+          return c.json({
+            success: false,
+            message: 'Invalid email or password'
+          }, 401);
         }
+        
+        // Check if account is locked
+        if (user.lockedUntil && user.lockedUntil > new Date()) {
+          const remainingTime = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000 / 60);
+          
+          return c.json({
+            success: false,
+            message: `Account is locked. Please try again in ${remainingTime} minute(s).`
+          }, 401);
+        }
+        
+        // Check if email verification is required
+        if (env.REQUIRE_EMAIL_VERIFICATION === 'true' && !user.emailVerified) {
+          return c.json({
+            success: false,
+            message: 'Email verification required',
+            requiresEmailVerification: true
+          }, 401);
+        }
+        
+        // Reset failed login attempts
+        await userService.resetFailedLoginAttempts(user.id);
+        
+        // Check if MFA is required
+        const mfaSettings = await mfaService.getUserMfaSettings(user.id);
+        const requiresMfa = mfaSettings && mfaSettings.enabled;
+        
+        // Get user tenants
+        const userTenants = await userService.getUserTenants(user.id);
+        const tenantIds = userTenants.map(ut => ut.tenantId);
+        const primaryTenantId = userTenants.find(ut => ut.isPrimary)?.tenantId || null;
+        
+        // If a specific tenant was requested, check if user belongs to it
+        if (effectiveTenantId && !tenantIds.includes(effectiveTenantId)) {
+          return c.json({
+            success: false,
+            message: 'User does not have access to this tenant'
+          }, 403);
+        }
+        
+        // Get user roles
+        const roles = await userService.getUserRoles(user.id);
+        const roleNames = roles.map(role => role.name);
+        
+        // Get user permissions
+        const permissions = await userService.getUserPermissions(user.id);
+        const permissionNames = permissions.map(permission => permission.name);
+        
+        // Generate token with tenant information
+        const token = await generateToken(user.id, user.email, {
+          tenantIds,
+          primaryTenantId,
+          currentTenantId: effectiveTenantId || primaryTenantId,
+          roles: roleNames,
+          permissions: permissionNames,
+        });
         
         // Record successful login
-        await recordLoginAttempt(user.id, true, ipAddress, userAgent);
+        await userService.recordSuccessfulLogin(user.id);
         
-        // Set cookies if enabled
-        if (env.USE_COOKIES === 'true') {
-          setCookies(c, accessToken, refreshToken);
+        // Check for login risk
+        const loginRiskLevel = await assessLoginRisk(user.id, clientIp);
+        
+        // If MFA is required or login risk is high, return MFA challenge
+        if (requiresMfa || loginRiskLevel === 'high') {
+          // Get available MFA methods
+          const mfaMethods = [];
+          
+          if (mfaSettings?.totpEnabled) {
+            mfaMethods.push('totp');
+          }
+          
+          if (mfaSettings?.webauthnEnabled) {
+            mfaMethods.push('webauthn');
+          }
+          
+          if (mfaSettings?.smsEnabled) {
+            mfaMethods.push('sms');
+          }
+          
+          if (mfaSettings?.emailEnabled) {
+            mfaMethods.push('email');
+          }
+          
+          // Generate temporary MFA token
+          const mfaToken = await mfaService.generateMfaToken(user.id);
+          
+          // If login risk is high but MFA is not enabled, force email verification
+          if (loginRiskLevel === 'high' && mfaMethods.length === 0) {
+            // Send risk-based verification email
+            await mfaService.sendRiskBasedVerificationEmail(user.id, user.email);
+            
+            return c.json({
+              success: false,
+              message: 'Suspicious login detected',
+              requiresRiskVerification: true,
+              mfaToken
+            }, 401);
+          }
+          
+          return c.json({
+            success: false,
+            message: 'MFA verification required',
+            requiresMfa: true,
+            mfaMethods,
+            mfaToken
+          }, 401);
         }
         
-        // Return full authentication response
+        // Generate refresh token if enabled
+        let refreshToken = null;
+        if (env.USE_REFRESH_TOKENS === 'true') {
+          refreshToken = await generateRefreshToken(user.id, clientIp);
+        }
+        
         return c.json({
           success: true,
-          message: 'Authentication successful',
-          accessToken,
-          refreshToken,
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-          },
-          rememberDeviceToken: deviceToken,
+          data: {
+            user: {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              tenantIds,
+              primaryTenantId
+            },
+            token,
+            refreshToken
+          }
         });
       } catch (error) {
         logger.error('Login error', {
           error: error instanceof Error ? error.message : 'Unknown error',
-          stack: error instanceof Error ? error.stack : undefined,
+          stack: error instanceof Error ? error.stack : undefined
         });
         
         return c.json({
           success: false,
-          message: 'An error occurred during authentication',
+          message: 'Authentication failed'
         }, 500);
       }
     }

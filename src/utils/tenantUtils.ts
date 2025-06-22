@@ -1,6 +1,10 @@
 import type { Context } from "hono";
 import { TenantService } from "../services/tenant.service";
 import { env } from "../config/env";
+import { db } from '../db';
+import { userTenants } from '../db/schema';
+import { eq, and } from 'drizzle-orm';
+import { logger } from './observability';
 
 const tenantService = new TenantService();
 
@@ -37,7 +41,7 @@ export function getTenantDomain(c: Context): string {
  * Get default tenant domain
  */
 export function getDefaultTenantDomain(): string {
-  return env.DEFAULT_TENANT_DOMAIN;
+  return env.DEFAULT_TENANT_DOMAIN || 'localhost';
 }
 
 /**
@@ -89,8 +93,77 @@ export function getTenantIdFromResource(resource: string): number | undefined {
 /**
  * Check if user belongs to tenant
  */
-export function userBelongsToTenant(user: { tenantId: number | null }, tenantId: number): boolean {
-  return user.tenantId === tenantId;
+export async function userBelongsToTenant(userId: number, tenantId: number): Promise<boolean> {
+  try {
+    const result = await db
+      .select()
+      .from(userTenants)
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.tenantId, tenantId)
+        )
+      )
+      .limit(1);
+    
+    return result.length > 0;
+  } catch (error) {
+    logger.error('Error checking if user belongs to tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      tenantId
+    });
+    return false;
+  }
+}
+
+/**
+ * Get user's primary tenant
+ */
+export async function getUserPrimaryTenant(userId: number): Promise<number | null> {
+  try {
+    const result = await db
+      .select()
+      .from(userTenants)
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.isPrimary, true)
+        )
+      )
+      .limit(1);
+    
+    return result.length > 0 && result[0]?.tenantId ? result[0].tenantId : null;
+  } catch (error) {
+    logger.error('Error getting user primary tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    return null;
+  }
+}
+
+/**
+ * Get all tenant IDs for a user
+ */
+export async function getUserTenantIds(userId: number): Promise<number[]> {
+  try {
+    const result = await db
+      .select({ tenantId: userTenants.tenantId })
+      .from(userTenants)
+      .where(eq(userTenants.userId, userId));
+    
+    return result.map(row => row.tenantId);
+  } catch (error) {
+    logger.error('Error getting user tenant IDs', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    return [];
+  }
 }
 
 /**

@@ -19,7 +19,9 @@
     "generate-migration": "bun scripts/generate-migration.ts",
     "generate-docs": "bun src/utils/generate-docs.ts",
     "metrics": "bun metrics-server.ts",
-    "lgtm": "scripts/start-lgtm.sh"
+    "lgtm": "scripts/start-lgtm.sh",
+    "lgtm:monitor": "scripts/monitor-lgtm.sh",
+    "lgtm:dev": "docker-compose -f docker-compose.dev.yml up -d"
   },
   "keywords": [
     "bun",

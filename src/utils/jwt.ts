@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { env } from '../config/env';
 import { logger } from './observability';
 import { db } from '../db';
-import { refreshTokens, tokenBlacklist } from '../db/schema';
+import { refreshTokens, tokenBlacklist, userTenants } from '../db/schema';
 import { eq, and, gt, lt } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { HTTPException } from 'hono/http-exception';
@@ -26,7 +26,9 @@ export interface JWTPayload {
   iat?: number;
   jti?: string;
   email?: string;
-  tenantId?: number | string;
+  tenantIds?: number[];
+  primaryTenantId?: number | null;
+  currentTenantId?: number | null;
   roles?: string[];
   permissions?: string[];
   [key: string]: unknown;
@@ -40,6 +42,8 @@ export async function generateToken(
   email: string, 
   options: {
     tenantId?: number;
+    tenantIds?: number[];
+    primaryTenantId?: number;
     roles?: string[];
     permissions?: string[];
     expiresIn?: string;
@@ -54,10 +58,48 @@ export async function generateToken(
   // Generate a unique token ID (jti)
   const jti = nanoid();
   
+  // If tenantIds are not provided but tenantId is, use it as the only tenant
+  let tenantIds = options.tenantIds || [];
+  let primaryTenantId = options.primaryTenantId || null;
+  let currentTenantId = options.tenantId || null;
+  
+  // If no tenant information is provided, fetch from database
+  if (tenantIds.length === 0 && !primaryTenantId) {
+    try {
+      const userTenantsList = await db
+        .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+        .from(userTenants)
+        .where(eq(userTenants.userId, userId));
+      
+      tenantIds = userTenantsList.map(ut => ut.tenantId);
+      
+      const primaryTenant = userTenantsList.find(ut => ut.isPrimary);
+      if (primaryTenant) {
+        primaryTenantId = primaryTenant.tenantId;
+      }
+      
+      // If a specific tenant is requested and it's in the user's tenants, set it as current
+      if (options.tenantId && tenantIds.includes(options.tenantId)) {
+        currentTenantId = options.tenantId;
+      } else if (primaryTenantId) {
+        // Otherwise use the primary tenant as current
+        currentTenantId = primaryTenantId;
+      }
+    } catch (error) {
+      logger.error('Error fetching user tenants for token generation', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
+    }
+  }
+  
   // Create the payload without the 'sub' field first
   const payload = {
     email,
-    tenantId: options.tenantId,
+    tenantIds,
+    primaryTenantId,
+    currentTenantId,
     roles: options.roles || [],
     permissions: options.permissions || [],
   };

@@ -1,11 +1,11 @@
 import { db } from '../db';
-import { users, userRoles, roles, permissions, userPermissions, rolePermissions } from '../db/schema';
-import { eq, and, ne, inArray, like, sql, desc, asc } from 'drizzle-orm';
-import { hashPassword } from '../utils/auth';
-import * as permissionService from './permission.service';
-import type { User, NewUser } from '../db/schema';
+import { users, roles, permissions, userRoles, rolePermissions, userPermissions, mfaSettings, userTenants } from '../db/schema';
+import { eq, and, or, like, ilike, sql, desc, asc, inArray, isNull } from 'drizzle-orm';
 import { hash, compare } from 'bcryptjs';
+import * as permissionService from './permission.service';
+import { clearUserPermissionCache } from '../utils/permissionCache';
 import { logger } from '../utils/observability';
+import { getUserPrimaryTenant } from '../utils/tenantUtils';
 
 /**
  * Get all users with their roles
@@ -70,7 +70,7 @@ export async function getUserById(userId: number): Promise<any | null> {
 /**
  * Get user by email
  */
-export async function getUserByEmail(email: string): Promise<User | null> {
+export async function getUserByEmail(email: string): Promise<any | null> {
   try {
     return await db
       .select()
@@ -92,7 +92,7 @@ export async function createUser(userData: {
   email: string; 
   password: string; 
   roles?: string[] 
-}): Promise<User | null> {
+}): Promise<any | null> {
   try {
     // Check if email is already taken
     const existingUser = await getUserByEmail(userData.email);
@@ -144,7 +144,7 @@ export async function updateUser(
     password?: string; 
     roles?: string[] 
   }
-): Promise<User | null> {
+): Promise<any | null> {
   try {
     // Check if user exists
     const existingUser = await getUserById(userId);
@@ -153,7 +153,7 @@ export async function updateUser(
     }
     
     // Prepare update data
-    const updateData: Partial<NewUser> = {};
+    const updateData: Partial<any> = {};
     
     if (userData.name) {
       updateData.name = userData.name;
@@ -222,7 +222,7 @@ export async function deleteUser(userId: number): Promise<boolean> {
       .where(eq(users.id, userId));
     
     // Clear permission cache
-    permissionService.clearUserPermissionCache(userId);
+    clearUserPermissionCache(userId);
     
     return true;
   } catch (error) {
@@ -248,7 +248,7 @@ export async function assignRolesToUser(userId: number, roleNames: string[]): Pr
 /**
  * Get users with a specific role
  */
-export async function getUsersByRole(roleName: string): Promise<User[]> {
+export async function getUsersByRole(roleName: string): Promise<any[]> {
   try {
     // Find the role
     const role = await db
@@ -281,7 +281,7 @@ export async function getUsersByRole(roleName: string): Promise<User[]> {
 /**
  * Get users with a specific permission
  */
-export async function getUsersByPermission(permissionName: string): Promise<User[]> {
+export async function getUsersByPermission(permissionName: string): Promise<any[]> {
   try {
     // This is more complex as permissions are assigned to roles, not users directly
     // First, we need to find all users and check each one
@@ -295,7 +295,7 @@ export async function getUsersByPermission(permissionName: string): Promise<User
       })
     );
     
-    return usersWithPermission.filter(Boolean) as User[];
+    return usersWithPermission.filter(Boolean) as any[];
   } catch (error) {
     console.error('Error getting users by permission:', error);
     throw error;
@@ -313,10 +313,19 @@ export interface UserSearchOptions {
   tenantId?: number;
 }
 
-// User with roles and permissions interface
-export interface UserWithRolesAndPermissions extends User {
-  roles: string[];
-  permissions: string[];
+// User interface for service operations
+export interface UserData {
+  id: number;
+  name: string;
+  email: string;
+  tenantIds?: number[];
+  primaryTenantId?: number | null;
+  externalId?: string | null;
+  externalProvider?: string | null;
+  emailVerified: boolean;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export class UserService {
@@ -342,7 +351,6 @@ export class UserService {
         id: users.id,
         name: users.name,
         email: users.email,
-        tenantId: users.tenantId,
         externalId: users.externalId,
         externalProvider: users.externalProvider,
         createdAt: users.createdAt,
@@ -351,7 +359,9 @@ export class UserService {
       
       // Apply tenant filter if provided
       if (tenantId !== undefined) {
-        query_builder = query_builder.where(eq(users.tenantId, tenantId));
+        query_builder = query_builder
+          .innerJoin(userTenants, eq(users.id, userTenants.userId))
+          .where(eq(userTenants.tenantId, tenantId));
       }
       
       // Apply search filter if provided
@@ -378,56 +388,75 @@ export class UserService {
       // Execute query
       const usersList = await query_builder;
       
-      // Get total count for pagination
-      const totalCountResult = await db.select({
-        count: sql<number>`count(*)`
-      }).from(users);
+      // If tenant filter is applied, get the total count with the filter
+      let totalCount = 0;
       
-      const totalCount = totalCountResult[0]?.count || 0;
+      if (tenantId !== undefined) {
+        const countResult = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(users)
+          .innerJoin(userTenants, eq(users.id, userTenants.userId))
+          .where(eq(userTenants.tenantId, tenantId));
+        
+        totalCount = countResult[0]?.count || 0;
+      } else {
+        const countResult = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(users);
+        
+        totalCount = countResult[0]?.count || 0;
+      }
       
-      // Get roles for each user
-      const usersWithRoles = await Promise.all(
-        usersList.map(async (user) => {
-          const userRoleNames = await permissionService.getUserRoles(user.id);
-          
-          // Filter by roles if provided
-          if (roleFilter.length > 0) {
-            const hasRole = roleFilter.some(role => userRoleNames.includes(role));
-            if (!hasRole) return null;
-          }
-          
-          return {
-            ...user,
-            roles: userRoleNames,
-          };
-        })
-      );
-      
-      // Filter out null values (users that don't match role filter)
-      const filteredUsers = usersWithRoles.filter(user => user !== null);
+      // Enrich user data with tenant information
+      const enrichedUsers = await Promise.all(usersList.map(async (user) => {
+        // Get user tenants
+        const userTenantsList = await db
+          .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+          .from(userTenants)
+          .where(eq(userTenants.userId, user.id));
+        
+        const tenantIds = userTenantsList.map(ut => ut.tenantId);
+        const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
+        
+        return {
+          ...user,
+          tenantIds,
+          primaryTenantId
+        };
+      }));
       
       return {
-        users: filteredUsers,
+        data: enrichedUsers,
         pagination: {
-          total: totalCount,
           page,
           limit,
-          pages: Math.ceil(totalCount / limit)
+          totalCount,
+          totalPages: Math.ceil(totalCount / limit)
         }
       };
     } catch (error) {
       logger.error('Error getting all users', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined
+        stack: error instanceof Error ? error.stack : undefined,
+        options
       });
-      throw error;
+      
+      return {
+        data: [],
+        pagination: {
+          page: options.page || 1,
+          limit: options.limit || 20,
+          totalCount: 0,
+          totalPages: 0
+        }
+      };
     }
   }
 
   /**
    * Get user by ID
    */
-  async getUserById(id: number): Promise<UserWithRolesAndPermissions | null> {
+  async getUserById(id: number): Promise<any | null> {
     try {
       // Get user
       const user = await db
@@ -463,78 +492,342 @@ export class UserService {
   }
 
   /**
-   * Get user by email
+   * Get user by email, optionally filtered by tenant
    */
-  async getUserByEmail(email: string, tenantId?: number): Promise<User | null> {
+  async getUserByEmail(email: string, tenantId?: number): Promise<any | null> {
     try {
-      let query = db
-        .select()
-        .from(users)
-        .where(eq(users.email, email));
+      const result = await db.select().from(users).where(eq(users.email, email));
       
-      if (tenantId !== undefined) {
-        query = query.where(eq(users.tenantId, tenantId));
+      if (result.length === 0) {
+        return null;
       }
       
-      return await query.limit(1).then(rows => rows[0] || null);
+      const user = result[0];
+      
+      // Get user tenants
+      const userTenantsList = await db
+        .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+        .from(userTenants)
+        .where(eq(userTenants.userId, user.id));
+      
+      const tenantIds = userTenantsList.map(ut => ut.tenantId);
+      const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
+      
+      // If tenantId is specified, check if user belongs to that tenant
+      if (tenantId !== undefined && !tenantIds.includes(tenantId)) {
+        return null;
+      }
+      
+      // Get user roles
+      const userRoleNames = await permissionService.getUserRoles(user.id);
+      
+      // Get user permissions
+      const userPermissions = await permissionService.getUserPermissions(user.id);
+      
+      return {
+        ...user,
+        tenantIds,
+        primaryTenantId,
+        roles: userRoleNames,
+        permissions: userPermissions,
+      };
     } catch (error) {
       logger.error('Error getting user by email', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        email
+        email,
+        tenantId
       });
-      throw error;
+      return null;
     }
   }
 
   /**
    * Create a new user
    */
-  async createUser(data: Omit<NewUser, 'createdAt' | 'updatedAt'> & { roles?: string[] }): Promise<User> {
+  async createUser(data: {
+    name: string;
+    email: string;
+    password?: string;
+    tenantId?: number;
+    externalId?: string;
+    externalProvider?: string;
+    emailVerified?: boolean;
+    passwordChangedAt?: Date;
+  }): Promise<any | null> {
     try {
+      // Hash password if provided
+      let hashedPassword: string | undefined = undefined;
+      
+      if (data.password) {
+        hashedPassword = await hash(data.password, 10);
+      }
+      
       // Create user
-      const [newUser] = await db
-        .insert(users)
-        .values({
-          name: data.name,
-          email: data.email,
-          password: data.password ? await hashPassword(data.password) : null,
+      const [user] = await db.insert(users).values({
+        name: data.name,
+        email: data.email,
+        password: hashedPassword,
+        externalId: data.externalId,
+        externalProvider: data.externalProvider,
+        emailVerified: data.emailVerified || false,
+        passwordChangedAt: data.passwordChangedAt,
+      }).returning();
+      
+      if (!user) {
+        return null;
+      }
+      
+      // If tenantId is provided, associate user with tenant
+      if (data.tenantId) {
+        await db.insert(userTenants).values({
+          userId: user.id,
           tenantId: data.tenantId,
-          externalId: data.externalId,
-          externalProvider: data.externalProvider,
-        })
-        .returning();
-      
-      if (!newUser) {
-        throw new Error('Failed to create user');
+          isPrimary: true, // First tenant is primary by default
+        });
       }
       
-      // Assign roles if provided
-      if (data.roles && data.roles.length > 0) {
-        await permissionService.syncRoles(newUser.id, data.roles);
-      } else {
-        // Assign default user role
-        await permissionService.assignRoleToUser(newUser.id, 'user');
-      }
+      // Get user roles
+      const userRoleNames = await permissionService.getUserRoles(user.id);
       
-      return newUser;
+      // Get user permissions
+      const userPermissions = await permissionService.getUserPermissions(user.id);
+      
+      // Return user with tenant information
+      return {
+        ...user,
+        tenantIds: data.tenantId ? [data.tenantId] : [],
+        primaryTenantId: data.tenantId || null,
+        roles: userRoleNames,
+        permissions: userPermissions,
+      };
     } catch (error) {
       logger.error('Error creating user', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         email: data.email
       });
-      throw error;
+      return null;
+    }
+  }
+
+  /**
+   * Add a user to a tenant
+   */
+  async addUserToTenant(userId: number, tenantId: number, isPrimary: boolean = false): Promise<boolean> {
+    try {
+      // Check if user already belongs to tenant
+      const existingRelation = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1);
+      
+      if (existingRelation.length > 0) {
+        // If relation exists and we need to update isPrimary
+        if (isPrimary && !existingRelation[0].isPrimary) {
+          // First, set all existing relations to non-primary
+          if (isPrimary) {
+            await db
+              .update(userTenants)
+              .set({ isPrimary: false })
+              .where(eq(userTenants.userId, userId));
+          }
+          
+          // Then update this relation
+          await db
+            .update(userTenants)
+            .set({ isPrimary })
+            .where(
+              and(
+                eq(userTenants.userId, userId),
+                eq(userTenants.tenantId, tenantId)
+              )
+            );
+        }
+        
+        return true;
+      }
+      
+      // If this is going to be the primary tenant, first set all existing to non-primary
+      if (isPrimary) {
+        await db
+          .update(userTenants)
+          .set({ isPrimary: false })
+          .where(eq(userTenants.userId, userId));
+      }
+      
+      // Create new relation
+      await db.insert(userTenants).values({
+        userId,
+        tenantId,
+        isPrimary
+      });
+      
+      return true;
+    } catch (error) {
+      logger.error('Error adding user to tenant', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Remove a user from a tenant
+   */
+  async removeUserFromTenant(userId: number, tenantId: number): Promise<boolean> {
+    try {
+      // Check if this is the user's primary tenant
+      const relation = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1);
+      
+      if (relation.length === 0) {
+        return true; // User is not part of this tenant, nothing to do
+      }
+      
+      const isPrimary = relation[0].isPrimary;
+      
+      // Delete the relation
+      await db
+        .delete(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        );
+      
+      // If this was the primary tenant, set another tenant as primary if available
+      if (isPrimary) {
+        const remainingTenants = await db
+          .select()
+          .from(userTenants)
+          .where(eq(userTenants.userId, userId))
+          .limit(1);
+        
+        if (remainingTenants.length > 0) {
+          await db
+            .update(userTenants)
+            .set({ isPrimary: true })
+            .where(
+              and(
+                eq(userTenants.userId, userId),
+                eq(userTenants.tenantId, remainingTenants[0].tenantId)
+              )
+            );
+        }
+      }
+      
+      return true;
+    } catch (error) {
+      logger.error('Error removing user from tenant', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Set user's primary tenant
+   */
+  async setUserPrimaryTenant(userId: number, tenantId: number): Promise<boolean> {
+    try {
+      // Check if user belongs to the tenant
+      const belongsToTenant = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1);
+      
+      if (belongsToTenant.length === 0) {
+        return false; // User doesn't belong to this tenant
+      }
+      
+      // Set all tenants to non-primary
+      await db
+        .update(userTenants)
+        .set({ isPrimary: false })
+        .where(eq(userTenants.userId, userId));
+      
+      // Set the specified tenant as primary
+      await db
+        .update(userTenants)
+        .set({ isPrimary: true })
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        );
+      
+      return true;
+    } catch (error) {
+      logger.error('Error setting user primary tenant', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Get all tenants for a user
+   */
+  async getUserTenants(userId: number): Promise<{ tenantId: number; isPrimary: boolean }[]> {
+    try {
+      const result = await db
+        .select({ 
+          tenantId: userTenants.tenantId,
+          isPrimary: userTenants.isPrimary
+        })
+        .from(userTenants)
+        .where(eq(userTenants.userId, userId));
+      
+      return result;
+    } catch (error) {
+      logger.error('Error getting user tenants', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
+      return [];
     }
   }
 
   /**
    * Create multiple users in bulk
    */
-  async bulkCreateUsers(users: Array<Omit<NewUser, 'createdAt' | 'updatedAt'> & { roles?: string[] }>): Promise<{ success: User[], failed: Array<{ email: string, reason: string }> }> {
+  async bulkCreateUsers(users: Array<Omit<any, 'createdAt' | 'updatedAt'> & { roles?: string[] }>): Promise<{ success: any[]; failed: Array<{ email: string; reason: string }> }> {
     const results = {
-      success: [] as User[],
-      failed: [] as Array<{ email: string, reason: string }>
+      success: [] as any[],
+      failed: [] as Array<{ email: string; reason: string }>
     };
     
     for (const userData of users) {
@@ -562,7 +855,7 @@ export class UserService {
   /**
    * Update a user
    */
-  async updateUser(id: number, data: Partial<Omit<NewUser, 'createdAt' | 'updatedAt'>> & { roles?: string[] }): Promise<User | null> {
+  async updateUser(id: number, data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] }): Promise<any | null> {
     try {
       // Check if user exists
       const existingUser = await this.getUserById(id);
@@ -571,7 +864,7 @@ export class UserService {
       }
       
       // Prepare update data
-      const updateData: Partial<NewUser> = {};
+      const updateData: Partial<any> = {};
       
       if (data.name !== undefined) {
         updateData.name = data.name;
@@ -641,10 +934,10 @@ export class UserService {
   /**
    * Bulk update users
    */
-  async bulkUpdateUsers(updates: Array<{ id: number, data: Partial<Omit<NewUser, 'createdAt' | 'updatedAt'>> & { roles?: string[] } }>): Promise<{ success: User[], failed: Array<{ id: number, reason: string }> }> {
+  async bulkUpdateUsers(updates: Array<{ id: number; data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] } }>): Promise<{ success: any[]; failed: Array<{ id: number; reason: string }> }> {
     const results = {
-      success: [] as User[],
-      failed: [] as Array<{ id: number, reason: string }>
+      success: [] as any[],
+      failed: [] as Array<{ id: number; reason: string }>
     };
     
     for (const update of updates) {
@@ -683,7 +976,7 @@ export class UserService {
         .where(eq(users.id, id));
       
       // Clear permission cache
-      permissionService.clearUserPermissionCache(id);
+      clearUserPermissionCache(id);
       
       return true;
     } catch (error) {
@@ -699,10 +992,10 @@ export class UserService {
   /**
    * Bulk delete users
    */
-  async bulkDeleteUsers(ids: number[]): Promise<{ success: number[], failed: Array<{ id: number, reason: string }> }> {
+  async bulkDeleteUsers(ids: number[]): Promise<{ success: number[]; failed: Array<{ id: number; reason: string }> }> {
     const results = {
       success: [] as number[],
-      failed: [] as Array<{ id: number, reason: string }>
+      failed: [] as Array<{ id: number; reason: string }>
     };
     
     for (const id of ids) {
@@ -748,7 +1041,7 @@ export class UserService {
   /**
    * Verify credentials and return user
    */
-  async verifyCredentials(email: string, password: string, tenantId?: number): Promise<User | null> {
+  async verifyCredentials(email: string, password: string, tenantId?: number): Promise<any | null> {
     try {
       const user = await this.getUserByEmail(email, tenantId);
       if (!user || !user.password) {
@@ -817,7 +1110,7 @@ export class UserService {
         });
       
       // Clear permission cache
-      permissionService.clearUserPermissionCache(userId);
+      clearUserPermissionCache(userId);
       
       return true;
     } catch (error) {
@@ -845,7 +1138,7 @@ export class UserService {
         ));
       
       // Clear permission cache
-      permissionService.clearUserPermissionCache(userId);
+      clearUserPermissionCache(userId);
       
       return true;
     } catch (error) {

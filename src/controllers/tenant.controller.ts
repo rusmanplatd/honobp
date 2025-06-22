@@ -3,8 +3,11 @@ import { TenantService } from '../services/tenant.service';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { UserService } from '../services/user.service';
+import { logger } from '../utils/observability/logger';
 
 const tenantService = new TenantService();
+const userService = new UserService();
 
 // Validation schemas
 const createTenantSchema = z.object({
@@ -1296,5 +1299,291 @@ export const tenantRoutes = new OpenAPIHono()
       }
       
       return c.json({ success: true, data: result });
+    }
+  )
+  
+  // Add user to tenant
+  .openapi(
+    {
+      tags: ['Tenants'],
+      summary: 'Add user to tenant',
+      description: 'Add an existing user to a tenant',
+      parameters: [
+        {
+          name: 'tenantId',
+          in: 'path',
+          required: true,
+          schema: { type: 'number' }
+        }
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['userId'],
+              properties: {
+                userId: { type: 'number' },
+                isPrimary: { type: 'boolean' }
+              }
+            }
+          }
+        }
+      },
+      responses: {
+        '200': {
+          description: 'User added to tenant',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' }
+                }
+              }
+            }
+          }
+        },
+        '400': {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' }
+                }
+              }
+            }
+          }
+        },
+        '404': {
+          description: 'Tenant or user not found',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    async (c) => {
+      try {
+        const tenantId = parseInt(c.req.param('tenantId'));
+        const { userId, isPrimary = false } = await c.req.json();
+        
+        // Check if tenant exists
+        const tenant = await tenantService.getTenantById(tenantId);
+        if (!tenant) {
+          return c.json({ success: false, message: 'Tenant not found' }, 404);
+        }
+        
+        // Check if user exists
+        const user = await userService.getUserById(userId);
+        if (!user) {
+          return c.json({ success: false, message: 'User not found' }, 404);
+        }
+        
+        // Add user to tenant
+        const result = await userService.addUserToTenant(userId, tenantId, isPrimary);
+        
+        if (!result) {
+          return c.json({ success: false, message: 'Failed to add user to tenant' }, 500);
+        }
+        
+        return c.json({ success: true });
+      } catch (error) {
+        logger.error('Error adding user to tenant', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: c.req.param('tenantId')
+        });
+        
+        return c.json({ success: false, message: 'Failed to add user to tenant' }, 500);
+      }
+    }
+  )
+  
+  // Remove user from tenant
+  .openapi(
+    {
+      tags: ['Tenants'],
+      summary: 'Remove user from tenant',
+      description: 'Remove a user from a tenant',
+      parameters: [
+        {
+          name: 'tenantId',
+          in: 'path',
+          required: true,
+          schema: { type: 'number' }
+        },
+        {
+          name: 'userId',
+          in: 'path',
+          required: true,
+          schema: { type: 'number' }
+        }
+      ],
+      responses: {
+        '200': {
+          description: 'User removed from tenant',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' }
+                }
+              }
+            }
+          }
+        },
+        '404': {
+          description: 'Tenant or user not found',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    async (c) => {
+      try {
+        const tenantId = parseInt(c.req.param('tenantId'));
+        const userId = parseInt(c.req.param('userId'));
+        
+        // Check if tenant exists
+        const tenant = await tenantService.getTenantById(tenantId);
+        if (!tenant) {
+          return c.json({ success: false, message: 'Tenant not found' }, 404);
+        }
+        
+        // Check if user exists
+        const user = await userService.getUserById(userId);
+        if (!user) {
+          return c.json({ success: false, message: 'User not found' }, 404);
+        }
+        
+        // Remove user from tenant
+        const result = await userService.removeUserFromTenant(userId, tenantId);
+        
+        if (!result) {
+          return c.json({ success: false, message: 'Failed to remove user from tenant' }, 500);
+        }
+        
+        return c.json({ success: true });
+      } catch (error) {
+        logger.error('Error removing user from tenant', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: c.req.param('tenantId'),
+          userId: c.req.param('userId')
+        });
+        
+        return c.json({ success: false, message: 'Failed to remove user from tenant' }, 500);
+      }
+    }
+  )
+  
+  // Set user's primary tenant
+  .openapi(
+    {
+      tags: ['Tenants'],
+      summary: 'Set primary tenant for user',
+      description: 'Set a tenant as the primary tenant for a user',
+      parameters: [
+        {
+          name: 'tenantId',
+          in: 'path',
+          required: true,
+          schema: { type: 'number' }
+        },
+        {
+          name: 'userId',
+          in: 'path',
+          required: true,
+          schema: { type: 'number' }
+        }
+      ],
+      responses: {
+        '200': {
+          description: 'Primary tenant set',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' }
+                }
+              }
+            }
+          }
+        },
+        '404': {
+          description: 'Tenant or user not found',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    async (c) => {
+      try {
+        const tenantId = parseInt(c.req.param('tenantId'));
+        const userId = parseInt(c.req.param('userId'));
+        
+        // Check if tenant exists
+        const tenant = await tenantService.getTenantById(tenantId);
+        if (!tenant) {
+          return c.json({ success: false, message: 'Tenant not found' }, 404);
+        }
+        
+        // Check if user exists
+        const user = await userService.getUserById(userId);
+        if (!user) {
+          return c.json({ success: false, message: 'User not found' }, 404);
+        }
+        
+        // Set primary tenant
+        const result = await userService.setUserPrimaryTenant(userId, tenantId);
+        
+        if (!result) {
+          return c.json({ success: false, message: 'Failed to set primary tenant' }, 500);
+        }
+        
+        return c.json({ success: true });
+      } catch (error) {
+        logger.error('Error setting primary tenant', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: c.req.param('tenantId'),
+          userId: c.req.param('userId')
+        });
+        
+        return c.json({ success: false, message: 'Failed to set primary tenant' }, 500);
+      }
     }
   ); 

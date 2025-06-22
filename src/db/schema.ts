@@ -26,7 +26,6 @@ export const users = pgTable('users', {
   name: varchar('name', { length: 100 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   password: varchar('password', { length: 255 }),
-  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
   externalId: varchar('external_id', { length: 255 }),
   externalProvider: varchar('external_provider', { length: 50 }),
   emailVerified: boolean('email_verified').notNull().default(false),
@@ -49,6 +48,18 @@ export const users = pgTable('users', {
 // Define User type
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+
+// User Tenants (many-to-many)
+export const userTenants = pgTable('user_tenants', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  isPrimary: boolean('is_primary').notNull().default(false),
+  createdAt: timestamp('created_at').defaultNow(),
+}, (table) => {
+  return {
+    pk: primaryKey(table.userId, table.tenantId),
+  };
+});
 
 // Roles table
 export const roles = pgTable('roles', {

@@ -3,26 +3,18 @@ import { TenantService } from '../services/tenant.service';
 import { getDefaultTenantDomain } from '../utils/tenantUtils';
 import { logger } from '../utils/observability';
 import { HTTPException } from 'hono/http-exception';
+import { userBelongsToTenant } from '../utils/tenantUtils';
 
 const tenantService = new TenantService();
 
 /**
- * Middleware to detect and set tenant based on domain
- * Improved with better error handling, logging, and caching
+ * Middleware to identify tenant from domain
  */
 export const tenantMiddleware = async (c: Context, next: Next) => {
   try {
-    // Get domain from request
-    const host = c.req.header('host') || '';
-    const domain = host.split(':')[0]; // Remove port if present
+    const domain = c.req.header('host')?.split(':')[0] || '';
     
-    if (!domain) {
-      logger.warn('No host header found in request');
-      await next();
-      return;
-    }
-
-    // Try to find tenant by domain
+    // Check for exact domain match
     const tenant = await tenantService.getTenantByDomain(domain);
     
     if (tenant) {
@@ -184,38 +176,50 @@ export const requireActiveTenantMiddleware = async (c: Context, next: Next) => {
 };
 
 /**
+ * Middleware to check if user has access to the tenant
+ */
+export const requireTenantAccessMiddleware = async (c: Context, next: Next) => {
+  const user = c.get('user');
+  const tenantId = c.get('tenantId');
+  
+  if (!user) {
+    throw new HTTPException(401, { message: 'Authentication required' });
+  }
+  
+  if (!tenantId) {
+    throw new HTTPException(404, { message: 'Tenant not found' });
+  }
+  
+  // Check if user has access to this tenant
+  if (!user.tenantIds.includes(tenantId)) {
+    logger.warn('User attempted to access unauthorized tenant', { 
+      userId: user.id, 
+      tenantId,
+      userTenants: user.tenantIds
+    });
+    throw new HTTPException(403, { message: 'You do not have access to this tenant' });
+  }
+  
+  await next();
+};
+
+/**
  * Middleware to track tenant usage
  */
 export const trackTenantUsageMiddleware = async (c: Context, next: Next) => {
   const tenantId = c.get('tenantId');
-  const startTime = Date.now();
   
-  // Continue with the request
-  await next();
-  
-  // After the request is processed, track usage asynchronously
   if (tenantId) {
-    // Only track successful requests
-    const status = c.res.status;
-    if (status >= 200 && status < 300) {
-      try {
-        const duration = Date.now() - startTime;
-        const path = c.req.path;
-        const method = c.req.method;
-        
-        // Don't await to avoid delaying the response
-        tenantService.trackTenantUsage(tenantId, 1, { duration, path, method }).catch(error => {
-          logger.error('Error tracking tenant usage', {
-            error: error instanceof Error ? error.message : 'Unknown error',
-            tenantId
-          });
-        });
-      } catch (error) {
-        logger.error('Error setting up tenant usage tracking', {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          tenantId
-        });
-      }
+    try {
+      await tenantService.incrementUsageCount(tenantId);
+    } catch (error) {
+      logger.error('Error tracking tenant usage', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        tenantId
+      });
     }
   }
+  
+  await next();
 }; 
