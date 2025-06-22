@@ -127,6 +127,20 @@ const envSchema = z.object({
   SMS_FROM: z.string().default(''),
   SMS_TWILIO_ACCOUNT_SID: z.string().default(''),
   SMS_TWILIO_AUTH_TOKEN: z.string().default(''),
+  
+  // Push Notification Settings
+  // Firebase Cloud Messaging (Android)
+  FIREBASE_SERVER_KEY: z.string().optional(),
+  
+  // Apple Push Notification Service (iOS)
+  APNS_KEY_ID: z.string().optional(),
+  APNS_TEAM_ID: z.string().optional(),
+  APNS_KEY_PATH: z.string().optional(),
+  APNS_BUNDLE_ID: z.string().optional(),
+  
+  // Web Push
+  WEB_PUSH_PUBLIC_KEY: z.string().optional(),
+  WEB_PUSH_PRIVATE_KEY: z.string().optional(),
 });
 
 // Parse and validate environment variables

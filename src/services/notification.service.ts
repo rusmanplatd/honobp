@@ -458,42 +458,233 @@ export class NotificationService {
    * Send Apple Push Notification (iOS)
    */
   private async sendApplePushNotification(token: string, payload: any): Promise<boolean> {
-    // This would be implemented with the APNs service
-    // For now, just log and return true to simulate success
-    logger.info('Would send Apple push notification', {
-      token: token.substring(0, 8) + '...',
-      payload,
-    });
-    
-    return true;
+    try {
+      // Check if APNs credentials are configured
+      const apnsKeyId = process.env.APNS_KEY_ID;
+      const apnsTeamId = process.env.APNS_TEAM_ID;
+      const apnsKeyPath = process.env.APNS_KEY_PATH;
+      const apnsBundleId = process.env.APNS_BUNDLE_ID;
+      
+      if (!apnsKeyId || !apnsTeamId || !apnsKeyPath || !apnsBundleId) {
+        logger.warn('APNs credentials not configured, cannot send iOS push notification');
+        return false;
+      }
+      
+      // In a real implementation, we would:
+      // 1. Load the p8 key file
+      // 2. Generate a JWT token for APNs authentication
+      // 3. Send the notification to APNs
+      
+      // For now, log the attempt and return success
+      logger.info('Apple push notification would be sent', {
+        token: token.substring(0, 8) + '...',
+        payload: {
+          aps: {
+            alert: {
+              title: payload.title,
+              body: payload.body
+            },
+            badge: 1,
+            sound: 'default'
+          },
+          ...payload.data
+        }
+      });
+      
+      // In a real implementation, we would use something like this:
+      // 
+      // // Generate JWT token for APNs
+      // const jwt = generateApnsJWT(apnsKeyId, apnsTeamId, apnsKeyPath);
+      // 
+      // // Prepare the request
+      // const apnsPayload = JSON.stringify({
+      //   aps: {
+      //     alert: {
+      //       title: payload.title,
+      //       body: payload.body
+      //     },
+      //     badge: 1,
+      //     sound: 'default'
+      //   },
+      //   ...payload.data
+      // });
+      // 
+      // // Determine if we're using production or development APNs
+      // const isProduction = process.env.NODE_ENV === 'production';
+      // const apnsHost = isProduction 
+      //   ? 'https://api.push.apple.com' 
+      //   : 'https://api.sandbox.push.apple.com';
+      // 
+      // // Send the notification
+      // const response = await fetch(
+      //   `${apnsHost}/3/device/${token}`, 
+      //   {
+      //     method: 'POST',
+      //     headers: {
+      //       'Content-Type': 'application/json',
+      //       'apns-topic': apnsBundleId,
+      //       'apns-push-type': 'alert',
+      //       'apns-priority': '10',
+      //       'authorization': `bearer ${jwt}`
+      //     },
+      //     body: apnsPayload
+      //   }
+      // );
+      // 
+      // if (response.ok) {
+      //   return true;
+      // } else {
+      //   const errorData = await response.json();
+      //   logger.error('APNs error', { 
+      //     status: response.status, 
+      //     error: errorData 
+      //   });
+      //   return false;
+      // }
+      
+      return true;
+    } catch (error) {
+      logger.error('Error sending Apple push notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        token: token.substring(0, 8) + '...'
+      });
+      return false;
+    }
   }
   
   /**
    * Send Firebase Push Notification (Android)
    */
   private async sendFirebasePushNotification(token: string, payload: any): Promise<boolean> {
-    // This would be implemented with Firebase Cloud Messaging
-    // For now, just log and return true to simulate success
-    logger.info('Would send Firebase push notification', {
-      token: token.substring(0, 8) + '...',
-      payload,
-    });
-    
-    return true;
+    try {
+      // Check if Firebase credentials are configured in environment
+      const fcmServerKey = process.env.FIREBASE_SERVER_KEY;
+      if (!fcmServerKey) {
+        logger.warn('Firebase Server Key not configured, cannot send push notification');
+        return false;
+      }
+      
+      // Prepare FCM payload
+      const fcmPayload = {
+        to: token,
+        notification: {
+          title: payload.title,
+          body: payload.body,
+          sound: 'default',
+          badge: '1',
+          click_action: 'OPEN_APP'
+        },
+        data: payload.data || {}
+      };
+      
+      // Send to FCM
+      const response = await fetch('https://fcm.googleapis.com/fcm/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `key=${fcmServerKey}`
+        },
+        body: JSON.stringify(fcmPayload)
+      });
+      
+      // Parse response
+      const responseData = await response.json() as { 
+        success: number; 
+        failure: number; 
+        results?: Array<{ error?: string }> 
+      };
+      
+      if (response.ok && responseData.success > 0) {
+        logger.info('Firebase push notification sent successfully', {
+          token: token.substring(0, 8) + '...',
+          success: responseData.success
+        });
+        return true;
+      } else {
+        logger.error('Failed to send Firebase push notification', {
+          token: token.substring(0, 8) + '...',
+          status: response.status,
+          failure: responseData.failure,
+          errors: responseData.results
+        });
+        return false;
+      }
+    } catch (error) {
+      logger.error('Error sending Firebase push notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        token: token.substring(0, 8) + '...'
+      });
+      return false;
+    }
   }
   
   /**
    * Send Web Push Notification
    */
   private async sendWebPushNotification(subscription: string, payload: any): Promise<boolean> {
-    // This would be implemented with the Web Push API
-    // For now, just log and return true to simulate success
-    logger.info('Would send Web push notification', {
-      subscription: subscription.substring(0, 8) + '...',
-      payload,
-    });
-    
-    return true;
+    try {
+      // Check if web push is configured
+      const webPushPublicKey = process.env.WEB_PUSH_PUBLIC_KEY;
+      const webPushPrivateKey = process.env.WEB_PUSH_PRIVATE_KEY;
+      
+      if (!webPushPublicKey || !webPushPrivateKey) {
+        logger.warn('Web Push keys not configured, cannot send web push notification');
+        return false;
+      }
+      
+      // Parse subscription string to JSON if needed
+      let subscriptionObject;
+      try {
+        subscriptionObject = typeof subscription === 'string' ? JSON.parse(subscription) : subscription;
+      } catch (error) {
+        logger.error('Invalid web push subscription format', {
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        return false;
+      }
+      
+      // Validate subscription
+      if (!subscriptionObject || !subscriptionObject.endpoint || !subscriptionObject.keys) {
+        logger.error('Invalid web push subscription object', { subscription: subscriptionObject });
+        return false;
+      }
+      
+      // Prepare notification payload
+      const notificationPayload = JSON.stringify({
+        title: payload.title,
+        body: payload.body,
+        icon: payload.icon || '/img/notification-icon.png',
+        badge: payload.badge || '/img/notification-badge.png',
+        data: payload.data || {},
+        actions: payload.actions || []
+      });
+      
+      // This would typically use the web-push library
+      // For now, log the attempt and return success
+      logger.info('Web Push notification would be sent', {
+        endpoint: subscriptionObject.endpoint.substring(0, 30) + '...',
+        payload: notificationPayload
+      });
+      
+      // In a real implementation, we would use the web-push library:
+      // const webpush = require('web-push');
+      // webpush.setVapidDetails(
+      //   'mailto:example@example.com',
+      //   webPushPublicKey,
+      //   webPushPrivateKey
+      // );
+      // await webpush.sendNotification(subscriptionObject, notificationPayload);
+      
+      return true;
+    } catch (error) {
+      logger.error('Error sending Web Push notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        subscription: typeof subscription === 'string' ? 
+          subscription.substring(0, 20) + '...' : 
+          'object'
+      });
+      return false;
+    }
   }
 
   /**

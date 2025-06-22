@@ -66,28 +66,33 @@ async function sendTwilioSMS(phoneNumber: string, message: string): Promise<bool
     formData.append('From', env.SMS_FROM);
     formData.append('Body', message);
     
-    // Send the request to Twilio
-    const response = await axios.post(twilioApiUrl, formData, {
-      auth: {
-        username: env.SMS_TWILIO_ACCOUNT_SID,
-        password: env.SMS_TWILIO_AUTH_TOKEN
-      },
+    // Create authorization header (Basic auth)
+    const authHeader = 'Basic ' + Buffer.from(`${env.SMS_TWILIO_ACCOUNT_SID}:${env.SMS_TWILIO_AUTH_TOKEN}`).toString('base64');
+    
+    // Send the request to Twilio using fetch
+    const response = await fetch(twilioApiUrl, {
+      method: 'POST',
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
-      }
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': authHeader
+      },
+      body: formData
     });
     
+    // Parse the response
+    const data = await response.json() as { sid: string; error_code?: string; error_message?: string };
+    
     // Check if the request was successful
-    if (response.status >= 200 && response.status < 300) {
+    if (response.ok) {
       logger.info('SMS sent successfully via Twilio', {
         phoneNumber: formattedPhoneNumber.substring(0, 4) + '****',
-        messageId: response.data.sid
+        messageId: data.sid
       });
       return true;
     } else {
       logger.error('Failed to send SMS via Twilio', {
         statusCode: response.status,
-        responseData: response.data
+        responseData: data
       });
       return false;
     }

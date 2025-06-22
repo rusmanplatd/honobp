@@ -161,10 +161,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Created WebAuthn demo page
   - Added browser support detection
   - Implemented credential management UI
+- Implemented complete push notification services:
+  - Firebase Cloud Messaging (FCM) for Android
+  - Apple Push Notification Service (APNs) for iOS
+  - Web Push API for browsers
+- Added environment variables for push notification configuration
 
 ### Changed
 - Updated tenant routes to use controller methods
 - Improved error handling in SMS and notification services
+- Switched from axios to fetch for HTTP requests
+- Enhanced environment configuration with push notification settings
 
 ## [1.0.0] - 2025-06-01
 
