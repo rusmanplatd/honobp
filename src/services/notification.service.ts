@@ -362,12 +362,135 @@ export class NotificationService {
    * Send push notification (placeholder)
    */
   private async sendPushNotification(userId: number, title: string, content: string): Promise<boolean> {
-    // This would be implemented with a push notification service
-    // For now, just log and return true
-    logger.info('Would send push notification', {
-      userId,
-      title,
-      content,
+    try {
+      // Get user's push notification devices
+      const devices = await this.getUserPushDevices(userId);
+      
+      if (!devices || devices.length === 0) {
+        logger.debug('No push notification devices found for user', { userId });
+        return false;
+      }
+      
+      // Send to each device
+      const promises = devices.map(device => this.sendPushToDevice(device, title, content));
+      const results = await Promise.all(promises);
+      
+      // Return true if at least one notification was sent successfully
+      return results.some(result => result === true);
+    } catch (error) {
+      logger.error('Failed to send push notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId,
+      });
+      return false;
+    }
+  }
+  
+  /**
+   * Get user's push notification devices
+   */
+  private async getUserPushDevices(userId: number): Promise<any[]> {
+    try {
+      // Query the database for user's push notification devices
+      const devices = await db.select().from(notificationChannels)
+        .where(
+          and(
+            eq(notificationChannels.userId, userId),
+            eq(notificationChannels.type, 'push'),
+            eq(notificationChannels.active, true)
+          )
+        );
+      
+      return devices;
+    } catch (error) {
+      logger.error('Failed to get user push devices', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId,
+      });
+      return [];
+    }
+  }
+  
+  /**
+   * Send push notification to a specific device
+   */
+  private async sendPushToDevice(device: any, title: string, content: string): Promise<boolean> {
+    try {
+      // Extract device token and platform
+      const { token, platform, metadata } = device;
+      
+      if (!token) {
+        logger.warn('Push device has no token', { deviceId: device.id });
+        return false;
+      }
+      
+      // Prepare notification payload
+      const payload = {
+        title,
+        body: content,
+        data: {
+          notificationType: 'app_notification',
+          timestamp: new Date().toISOString(),
+        },
+      };
+      
+      // Send based on platform
+      if (platform === 'ios') {
+        return await this.sendApplePushNotification(token, payload);
+      } else if (platform === 'android') {
+        return await this.sendFirebasePushNotification(token, payload);
+      } else if (platform === 'web') {
+        return await this.sendWebPushNotification(token, payload);
+      } else {
+        logger.warn('Unknown push notification platform', { platform, deviceId: device.id });
+        return false;
+      }
+    } catch (error) {
+      logger.error('Failed to send push to device', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        deviceId: device?.id,
+      });
+      return false;
+    }
+  }
+  
+  /**
+   * Send Apple Push Notification (iOS)
+   */
+  private async sendApplePushNotification(token: string, payload: any): Promise<boolean> {
+    // This would be implemented with the APNs service
+    // For now, just log and return true to simulate success
+    logger.info('Would send Apple push notification', {
+      token: token.substring(0, 8) + '...',
+      payload,
+    });
+    
+    return true;
+  }
+  
+  /**
+   * Send Firebase Push Notification (Android)
+   */
+  private async sendFirebasePushNotification(token: string, payload: any): Promise<boolean> {
+    // This would be implemented with Firebase Cloud Messaging
+    // For now, just log and return true to simulate success
+    logger.info('Would send Firebase push notification', {
+      token: token.substring(0, 8) + '...',
+      payload,
+    });
+    
+    return true;
+  }
+  
+  /**
+   * Send Web Push Notification
+   */
+  private async sendWebPushNotification(subscription: string, payload: any): Promise<boolean> {
+    // This would be implemented with the Web Push API
+    // For now, just log and return true to simulate success
+    logger.info('Would send Web push notification', {
+      subscription: subscription.substring(0, 8) + '...',
+      payload,
     });
     
     return true;

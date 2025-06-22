@@ -1,6 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { authenticate as authMiddleware, hasPermission as permissionMiddleware } from '../middlewares/auth';
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
+import * as tenantController from '../controllers/tenant.controller';
 
 const app = new OpenAPIHono();
 
@@ -23,36 +24,22 @@ app.use('/*', trackTenantUsageMiddleware);
 
 // Get all tenants
 app.use('/', permissionMiddleware('tenant:list'));
-app.get('/', async (c) => {
-  return c.json({ message: 'Get all tenants - Not yet implemented' });
-});
+app.get('/', tenantController.getAllTenants);
 
 // Get tenant by ID
 app.use('/:tenantId', requireActiveTenantMiddleware);
-app.get('/:tenantId', async (c) => {
-  return c.json({ message: `Get tenant ${c.req.param('tenantId')} - Not yet implemented` });
-});
+app.get('/:tenantId', tenantController.getTenantById);
 
 // Add user to tenant
 app.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));
-app.post('/:tenantId/users', async (c) => {
-  return c.json({ message: `Add user to tenant ${c.req.param('tenantId')} - Not yet implemented` });
-});
+app.post('/:tenantId/users', tenantController.addUserToTenant);
 
 // Remove user from tenant
 app.use('/:tenantId/users/:userId', permissionMiddleware('tenant:manage-users'));
-app.delete('/:tenantId/users/:userId', async (c) => {
-  return c.json({ 
-    message: `Remove user ${c.req.param('userId')} from tenant ${c.req.param('tenantId')} - Not yet implemented` 
-  });
-});
+app.delete('/:tenantId/users/:userId', tenantController.removeUserFromTenant);
 
 // Set user's primary tenant
 app.use('/:tenantId/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
-app.put('/:tenantId/users/:userId/primary', async (c) => {
-  return c.json({ 
-    message: `Set tenant ${c.req.param('tenantId')} as primary for user ${c.req.param('userId')} - Not yet implemented` 
-  });
-});
+app.put('/:tenantId/users/:userId/primary', tenantController.setUserPrimaryTenant);
 
 export default app; 
