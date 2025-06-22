@@ -636,15 +636,15 @@ export async function oauthCallback(c: Context) {
       maxAge: 0,
     });
     
-    // Handle OAuth callback
+    // Get client IP for logging
+    const clientIp = getClientIp(c);
+    
+    // Exchange code for tokens and user info
     const result = await ssoService.handleOAuthCallback(code, state || '');
     
     if (!result || !result.user) {
       return c.json({ success: false, message: 'OAuth authentication failed' }, 400);
     }
-    
-    // Get client IP for logging
-    const clientIp = getClientIp(c);
     
     // Generate tokens
     const accessToken = await generateToken(result.user.id, result.user.email, {
@@ -656,7 +656,8 @@ export async function oauthCallback(c: Context) {
     // Generate refresh token
     const refreshTokenResult = await generateRefreshToken(result.user.id, clientIp);
     
-    return c.json({
+    // Create response object
+    const response = {
       success: true,
       accessToken,
       refreshToken: refreshTokenResult.token,
@@ -664,9 +665,15 @@ export async function oauthCallback(c: Context) {
         id: result.user.id,
         name: result.user.name,
         email: result.user.email
-      },
-      isNewUser: result.isNewUser
-    });
+      }
+    };
+    
+    // Add isNewUser flag if available
+    if ('isNewUser' in result) {
+      Object.assign(response, { isNewUser: result.isNewUser });
+    }
+    
+    return c.json(response);
   } catch (error) {
     logger.error('OAuth callback error', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -676,6 +683,108 @@ export async function oauthCallback(c: Context) {
     return c.json({
       success: false,
       message: "OAuth authentication failed"
+    }, 500);
+  }
+}
+
+// Get WebAuthn authentication options for passwordless login
+export async function getWebAuthnLoginOptions(c: Context) {
+  try {
+    // Get tenant ID from context
+    const tenantId = c.get('tenantId');
+    
+    // Get email from request if provided (optional)
+    const body = await c.req.json().catch(() => ({}));
+    const email = body.email || undefined;
+    
+    // Generate authentication options
+    const options = await webauthnService.generateLoginOptions(email, tenantId);
+    
+    return c.json({
+      success: true,
+      options
+    });
+  } catch (error) {
+    logger.error('WebAuthn login options error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    return c.json({
+      success: false,
+      message: "Failed to generate WebAuthn login options"
+    }, 500);
+  }
+}
+
+// Verify WebAuthn authentication for passwordless login
+export async function verifyWebAuthnLogin(c: Context) {
+  try {
+    // Get tenant ID from context
+    const tenantId = c.get('tenantId');
+    
+    // Get authentication response from request
+    const { authenticationResponse } = await c.req.json();
+    
+    if (!authenticationResponse) {
+      return c.json({
+        success: false,
+        message: "Authentication response is required"
+      }, 400);
+    }
+    
+    // Verify authentication
+    const verification = await webauthnService.verifyAuthentication(authenticationResponse);
+    
+    if (!verification || !verification.userId) {
+      return c.json({
+        success: false,
+        message: "Authentication failed"
+      }, 401);
+    }
+    
+    // Get user
+    const user = await userService.getUserById(verification.userId);
+    
+    if (!user) {
+      return c.json({
+        success: false,
+        message: "User not found"
+      }, 404);
+    }
+    
+    // Get client IP for logging
+    const clientIp = getClientIp(c);
+    
+    // Generate token
+    const token = await generateToken(user.id, user.email, {
+      tenantIds: [tenantId],
+      primaryTenantId: tenantId,
+      tenantId
+    });
+    
+    // Generate refresh token
+    const refreshTokenResult = await generateRefreshToken(user.id, clientIp);
+    
+    return c.json({
+      success: true,
+      accessToken: token,
+      refreshToken: refreshTokenResult.token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email
+      }
+    });
+  } catch (error) {
+    logger.error('WebAuthn login verification error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    return c.json({
+      success: false,
+      message: "WebAuthn authentication failed"
     }, 500);
   }
 }

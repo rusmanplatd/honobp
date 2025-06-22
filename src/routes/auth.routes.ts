@@ -9,6 +9,8 @@ import {
   verifyMFA,
   oauthLogin,
   oauthCallback,
+  getWebAuthnLoginOptions,
+  verifyWebAuthnLogin,
   // Import schemas from controller
   registerSchema,
   loginSchema,
@@ -267,7 +269,7 @@ router.openapi(
 // OAuth login route
 router.openapi(
   createRoute({
-    method: 'post',
+    method: 'get',
     path: '/oauth/:provider',
     tags: ['Authentication'],
     summary: 'OAuth login',
@@ -284,7 +286,7 @@ router.openapi(
           'application/json': {
             schema: z.object({
               success: z.boolean(),
-              url: z.string()
+              redirectUrl: z.string()
             })
           }
         }
@@ -333,7 +335,13 @@ router.openapi(
         description: 'OAuth login successful',
         content: {
           'application/json': {
-            schema: authResponseSchema
+            schema: z.object({
+              success: z.boolean(),
+              accessToken: z.string(),
+              refreshToken: z.string(),
+              user: userSchema,
+              isNewUser: z.boolean().optional()
+            })
           }
         }
       },
@@ -356,6 +364,113 @@ router.openapi(
     }
   }),
   oauthCallback
+);
+
+// WebAuthn login options route
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/webauthn/login/options',
+    tags: ['Authentication'],
+    summary: 'Get WebAuthn login options',
+    description: 'Get WebAuthn authentication options for passwordless login',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: z.object({
+              email: z.string().email().optional()
+            })
+          }
+        }
+      }
+    },
+    responses: {
+      200: {
+        description: 'WebAuthn login options',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              options: z.any(),
+              message: z.string().optional()
+            })
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getWebAuthnLoginOptions
+);
+
+// WebAuthn login verification route
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/webauthn/login/verify',
+    tags: ['Authentication'],
+    summary: 'Verify WebAuthn login',
+    description: 'Verify WebAuthn authentication for passwordless login',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: z.object({
+              authenticationResponse: z.any()
+            })
+          }
+        }
+      }
+    },
+    responses: {
+      200: {
+        description: 'WebAuthn login successful',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              accessToken: z.string(),
+              refreshToken: z.string(),
+              user: userSchema
+            })
+          }
+        }
+      },
+      400: {
+        description: 'Invalid authentication response',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Authentication failed',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  verifyWebAuthnLogin
 );
 
 export default router; 
