@@ -10,7 +10,7 @@ import { swaggerDoc, collectOpenAPIRoutes } from './swagger';
 import { logger } from './observability';
 
 // Output directory
-const OUTPUT_DIR = path.join(process.cwd(), 'docs');
+const OUTPUT_DIR = path.join(process.cwd(), 'public', 'docs');
 const OUTPUT_FILE = path.join(OUTPUT_DIR, 'openapi.json');
 
 // Ensure output directory exists

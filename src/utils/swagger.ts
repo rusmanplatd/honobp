@@ -5,8 +5,47 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { logger } from './observability';
 
+// Define OpenAPI document type
+interface OpenAPIDocument {
+  openapi: string;
+  info: {
+    title: string;
+    version: string;
+    description: string;
+    contact?: {
+      name: string;
+      url: string;
+      email: string;
+    };
+    license?: {
+      name: string;
+      url: string;
+    };
+  };
+  servers: Array<{
+    url: string;
+    description: string;
+  }>;
+  tags: Array<{
+    name: string;
+    description: string;
+  }>;
+  paths: Record<string, any>;
+  components?: {
+    securitySchemes?: Record<string, any>;
+    schemas?: Record<string, any>;
+    responses?: Record<string, any>;
+    parameters?: Record<string, any>;
+    examples?: Record<string, any>;
+    requestBodies?: Record<string, any>;
+    headers?: Record<string, any>;
+    links?: Record<string, any>;
+    callbacks?: Record<string, any>;
+  };
+}
+
 // Create a base OpenAPI document
-export const swaggerDoc = {
+export const swaggerDoc: OpenAPIDocument = {
   openapi: '3.0.0',
   info: {
     title: 'HonoBP API',
@@ -43,6 +82,7 @@ export const swaggerDoc = {
     { name: 'observability', description: 'Observability endpoints' },
     { name: 'notifications', description: 'Notification management' },
   ],
+  paths: {},
   components: {
     securitySchemes: {
       bearerAuth: {
@@ -371,7 +411,6 @@ export const swaggerDoc = {
       },
     },
   },
-  paths: {},
 };
 
 /**
@@ -379,7 +418,7 @@ export const swaggerDoc = {
  * This function scans all route files and collects their OpenAPI routes
  * to generate a complete OpenAPI specification
  */
-export async function collectOpenAPIRoutes() {
+export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
   try {
     logger.info('Collecting OpenAPI routes...');
     
@@ -541,51 +580,101 @@ export async function collectOpenAPIRoutes() {
       },
     };
     
-    // Add routes for each controller
-    // Auth routes
-    addAuthRoutes();
-    
-    // User routes
-    addUserRoutes();
-    
-    // Role routes
-    addRoleRoutes();
-    
-    // Permission routes
-    addPermissionRoutes();
-    
-    // Tenant routes
-    addTenantRoutes();
-    
-    // MFA routes
-    addMFARoutes();
-    
-    // Notification routes
-    addNotificationRoutes();
-    
-    // Profile routes
-    addProfileRoutes();
-    
-    // Email verification routes
-    addEmailVerificationRoutes();
-    
-    // Password routes
-    addPasswordRoutes();
-    
-    // WebAuthn routes
-    addWebAuthnRoutes();
-    
-    // SSO routes
-    addSSORoutes();
-    
-    // Observability routes
-    addObservabilityRoutes();
-    
-    // User preferences routes
-    addUserPreferencesRoutes();
-    
-    // Tenant feature routes
-    addTenantFeatureRoutes();
+    // Dynamically import and collect routes from all controller files
+    for (const routeFile of routeFiles) {
+      try {
+        // Extract route name without extension (e.g., 'auth.routes.ts' -> 'auth')
+        const routeName = routeFile.replace('.routes.ts', '');
+        
+        // Import the controller file that contains the OpenAPIHono instance
+        const controllerPath = `../controllers/${routeName}.controller`;
+        const controllerModule = await import(controllerPath);
+        
+        // Get the OpenAPIHono instance
+        const routeInstance = controllerModule[`${routeName}Routes`] as OpenAPIHono<any, any>;
+        
+        if (routeInstance && typeof routeInstance.getOpenAPIDocument === 'function') {
+          // Get OpenAPI document from the route instance
+          const routeOpenAPI = routeInstance.getOpenAPIDocument() as Partial<OpenAPIDocument>;
+          
+          // Merge paths from the route's OpenAPI document into the main document
+          if (routeOpenAPI && routeOpenAPI.paths) {
+            // Add API prefix to paths
+            const apiPrefix = `/api/${routeName}`;
+            
+            for (const [path, methods] of Object.entries(routeOpenAPI.paths)) {
+              const fullPath = path.startsWith('/') 
+                ? `${apiPrefix}${path}` 
+                : `${apiPrefix}/${path}`;
+                
+              swaggerDoc.paths[fullPath] = methods;
+            }
+            
+            // Merge components if they exist
+            if (routeOpenAPI.components) {
+              // Ensure components object exists
+              if (!swaggerDoc.components) {
+                swaggerDoc.components = {
+                  securitySchemes: {},
+                  schemas: {},
+                  responses: {},
+                  parameters: {},
+                  examples: {},
+                  requestBodies: {},
+                  headers: {},
+                  links: {},
+                  callbacks: {}
+                };
+              }
+              
+              // Merge schemas
+              if (routeOpenAPI.components.schemas) {
+                if (!swaggerDoc.components.schemas) {
+                  swaggerDoc.components.schemas = {};
+                }
+                
+                const sourceSchemas = routeOpenAPI.components.schemas as Record<string, unknown>;
+                Object.assign(swaggerDoc.components.schemas, sourceSchemas);
+              }
+              
+              // Merge other component types as needed
+              ['responses', 'parameters', 'examples', 'requestBodies', 'headers', 'links', 'callbacks'].forEach((componentType) => {
+                const key = componentType as keyof typeof routeOpenAPI.components;
+                if (routeOpenAPI.components && routeOpenAPI.components[key]) {
+                  if (!swaggerDoc.components) {
+                    swaggerDoc.components = {
+                      securitySchemes: {},
+                      schemas: {},
+                      responses: {},
+                      parameters: {},
+                      examples: {},
+                      requestBodies: {},
+                      headers: {},
+                      links: {},
+                      callbacks: {}
+                    };
+                  }
+                  
+                  if (!swaggerDoc.components[key]) {
+                    swaggerDoc.components[key] = {};
+                  }
+                  
+                  const source = routeOpenAPI.components[key] as Record<string, unknown>;
+                  const target = swaggerDoc.components[key] as Record<string, unknown>;
+                  Object.assign(target, source);
+                }
+              });
+            }
+          } else {
+            logger.warn(`No OpenAPI paths found in ${routeName} routes`);
+          }
+        } else {
+          logger.warn(`No OpenAPIHono instance found in ${routeName} controller`);
+        }
+      } catch (error) {
+        logger.error(`Error processing route file ${routeFile}:`, error);
+      }
+    }
     
     logger.info('Finished collecting OpenAPI routes');
     return swaggerDoc;
@@ -593,403 +682,6 @@ export async function collectOpenAPIRoutes() {
     logger.error('Error collecting OpenAPI routes:', error);
     throw error;
   }
-}
-
-// Helper functions to add routes for each controller
-function addAuthRoutes() {
-  swaggerDoc.paths['/api/auth/login'] = {
-    post: {
-      summary: 'Login user',
-      description: 'Authenticate a user and return a JWT token',
-      tags: ['auth'],
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                email: {
-                  type: 'string',
-                  format: 'email',
-                },
-                password: {
-                  type: 'string',
-                },
-                rememberDevice: {
-                  type: 'boolean',
-                  default: false,
-                },
-              },
-              required: ['email', 'password'],
-            },
-          },
-        },
-      },
-      responses: {
-        '200': {
-          description: 'Login successful',
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: {
-                  success: {
-                    type: 'boolean',
-                  },
-                  accessToken: {
-                    type: 'string',
-                  },
-                  refreshToken: {
-                    type: 'string',
-                  },
-                  user: {
-                    type: 'object',
-                    properties: {
-                      id: {
-                        type: 'number',
-                      },
-                      name: {
-                        type: 'string',
-                      },
-                      email: {
-                        type: 'string',
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        '400': {
-          description: 'Invalid input',
-          content: {
-            'application/json': {
-              schema: {
-                $ref: '#/components/schemas/Error',
-              },
-            },
-          },
-        },
-        '401': {
-          description: 'Authentication failed',
-          content: {
-            'application/json': {
-              schema: {
-                $ref: '#/components/schemas/Error',
-              },
-            },
-          },
-        },
-      },
-    },
-  };
-  
-  swaggerDoc.paths['/api/auth/register'] = {
-    post: {
-      summary: 'Register a new user',
-      description: 'Register a new user for the current tenant',
-      tags: ['auth'],
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                name: {
-                  type: 'string',
-                  minLength: 3,
-                  maxLength: 255,
-                },
-                email: {
-                  type: 'string',
-                  format: 'email',
-                },
-                password: {
-                  type: 'string',
-                  minLength: 6,
-                },
-              },
-              required: ['name', 'email', 'password'],
-            },
-          },
-        },
-      },
-      responses: {
-        '201': {
-          description: 'User registered successfully',
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: {
-                  success: {
-                    type: 'boolean',
-                  },
-                  data: {
-                    type: 'object',
-                    properties: {
-                      user: {
-                        type: 'object',
-                        properties: {
-                          id: {
-                            type: 'number',
-                          },
-                          name: {
-                            type: 'string',
-                          },
-                          email: {
-                            type: 'string',
-                          },
-                        },
-                      },
-                      token: {
-                        type: 'string',
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        '400': {
-          description: 'Invalid input',
-          content: {
-            'application/json': {
-              schema: {
-                $ref: '#/components/schemas/Error',
-              },
-            },
-          },
-        },
-      },
-    },
-  };
-  
-  // Add more auth routes as needed
-}
-
-function addUserRoutes() {
-  swaggerDoc.paths['/api/users'] = {
-    get: {
-      summary: 'Get all users',
-      description: 'Returns a list of all users',
-      tags: ['users'],
-      security: [{ bearerAuth: [] }],
-      parameters: [
-        {
-          name: 'page',
-          in: 'query',
-          description: 'Page number',
-          schema: {
-            type: 'integer',
-            default: 1,
-          },
-        },
-        {
-          name: 'limit',
-          in: 'query',
-          description: 'Number of items per page',
-          schema: {
-            type: 'integer',
-            default: 10,
-          },
-        },
-      ],
-      responses: {
-        '200': {
-          description: 'List of users',
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: {
-                  users: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: {
-                          type: 'number',
-                        },
-                        name: {
-                          type: 'string',
-                        },
-                        email: {
-                          type: 'string',
-                        },
-                      },
-                    },
-                  },
-                  pagination: {
-                    type: 'object',
-                    properties: {
-                      page: {
-                        type: 'number',
-                      },
-                      limit: {
-                        type: 'number',
-                      },
-                      total: {
-                        type: 'number',
-                      },
-                      totalPages: {
-                        type: 'number',
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        '401': {
-          $ref: '#/components/responses/UnauthorizedError',
-        },
-        '403': {
-          $ref: '#/components/responses/ForbiddenError',
-        },
-      },
-    },
-    post: {
-      summary: 'Create a new user',
-      description: 'Creates a new user',
-      tags: ['users'],
-      security: [{ bearerAuth: [] }],
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                name: {
-                  type: 'string',
-                },
-                email: {
-                  type: 'string',
-                  format: 'email',
-                },
-                password: {
-                  type: 'string',
-                },
-                roles: {
-                  type: 'array',
-                  items: {
-                    type: 'string',
-                  },
-                },
-              },
-              required: ['name', 'email', 'password'],
-            },
-          },
-        },
-      },
-      responses: {
-        '201': {
-          description: 'User created successfully',
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: {
-                  success: {
-                    type: 'boolean',
-                  },
-                  data: {
-                    type: 'object',
-                    properties: {
-                      user: {
-                        type: 'object',
-                        properties: {
-                          id: {
-                            type: 'number',
-                          },
-                          name: {
-                            type: 'string',
-                          },
-                          email: {
-                            type: 'string',
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        '400': {
-          $ref: '#/components/responses/ValidationError',
-        },
-        '401': {
-          $ref: '#/components/responses/UnauthorizedError',
-        },
-        '403': {
-          $ref: '#/components/responses/ForbiddenError',
-        },
-      },
-    },
-  };
-  
-  // Add more user routes as needed
-}
-
-// Add placeholder functions for other controllers
-function addRoleRoutes() {
-  // Add role routes
-}
-
-function addPermissionRoutes() {
-  // Add permission routes
-}
-
-function addTenantRoutes() {
-  // Add tenant routes
-}
-
-function addMFARoutes() {
-  // Add MFA routes
-}
-
-function addNotificationRoutes() {
-  // Add notification routes
-}
-
-function addProfileRoutes() {
-  // Add profile routes
-}
-
-function addEmailVerificationRoutes() {
-  // Add email verification routes
-}
-
-function addPasswordRoutes() {
-  // Add password routes
-}
-
-function addWebAuthnRoutes() {
-  // Add WebAuthn routes
-}
-
-function addSSORoutes() {
-  // Add SSO routes
-}
-
-function addObservabilityRoutes() {
-  // Add observability routes
-}
-
-function addUserPreferencesRoutes() {
-  // Add user preferences routes
-}
-
-function addTenantFeatureRoutes() {
-  // Add tenant feature routes
 }
 
 // Create OpenAPI app
