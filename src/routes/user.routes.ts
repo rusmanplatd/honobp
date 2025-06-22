@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { 
   getAllUsers, 
@@ -30,22 +30,18 @@ app.use('/bulk-update', hasPermission('users.update'));
 app.use('/bulk-delete', hasPermission('users.delete'));
 app.use('/by-role', hasPermission('users.list'));
 
-// Define routes with OpenAPI documentation
-const userRoutes = new OpenAPIHono()
-  .get('/', getAllUsers)
-  .get('/:id', getUserById)
-  .post('/', createUser)
-  .put('/:id', updateUser)
-  .delete('/:id', deleteUser)
-  .post('/bulk-create', bulkCreateUsers)
-  .post('/bulk-update', bulkUpdateUsers)
-  .post('/bulk-delete', bulkDeleteUsers)
-  .get('/me', getCurrentUser)
-  .post('/:id/roles', assignRolesToUser)
-  .post('/check-permissions', checkUserPermissions)
-  .get('/by-role/:roleId', getUsersByRole);
-
-// Mount user routes
-app.route('/', userRoutes);
+// Define user routes
+app.get('/', getAllUsers);
+app.get('/:id', getUserById);
+app.post('/', createUser);
+app.put('/:id', updateUser);
+app.delete('/:id', deleteUser);
+app.post('/bulk-create', bulkCreateUsers);
+app.post('/bulk-update', bulkUpdateUsers);
+app.post('/bulk-delete', bulkDeleteUsers);
+app.get('/me', getCurrentUser);
+app.post('/:id/roles', assignRolesToUser);
+app.post('/check-permissions', checkUserPermissions);
+app.get('/by-role/:roleId', getUsersByRole);
 
 export default app; 
