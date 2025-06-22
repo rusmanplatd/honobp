@@ -32,6 +32,7 @@ import notificationRoutes from './notification.routes';
 import userPreferencesRoutes from './user-preferences.routes';
 import tenantFeatureRoutes from './tenant-feature.routes';
 import cacheRoutes from './cache.routes';
+import webPushRoutes from './web-push.routes';
 
 // Create the app
 const app = new Hono();
@@ -95,9 +96,13 @@ app.route('/api/notifications', notificationRoutes);
 app.route('/api/preferences', userPreferencesRoutes);
 app.route('/api/tenant-features', tenantFeatureRoutes);
 app.route('/api/cache', cacheRoutes);
+app.route('/api/web-push', webPushRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));
+
+// Serve Web Push demo page
+app.get('/web-push-demo', serveStatic({ path: './public/web-push-demo.html' }));
 
 // Root route
 app.get('/', (c) => {

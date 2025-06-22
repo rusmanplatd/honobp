@@ -358,4 +358,53 @@ export function hasAnyRole(roleNames: string[]) {
 /**
  * Alias for authMiddleware for backward compatibility
  */
-export const authenticate = authMiddleware; 
+export const authenticate = authMiddleware;
+
+/**
+ * Admin only middleware
+ * Verifies the user has admin permissions
+ */
+export const adminOnly = async (c: Context, next: Next) => {
+  try {
+    const user = c.get('user');
+    
+    if (!user) {
+      throw new HTTPException(401, { message: 'Authentication required' });
+    }
+    
+    // Check if user has admin role
+    let isAdmin = false;
+    
+    // Check for admin role
+    if (user.roles.includes('admin')) {
+      isAdmin = true;
+    } else {
+      // Check for admin permissions
+      const permissions = c.get('permissions') || [];
+      isAdmin = permissions.includes('admin.access');
+      
+      // If permissions not loaded in context, check directly
+      if (!isAdmin && !permissions.length) {
+        isAdmin = await permissionService.hasPermission(user.id, 'admin.access');
+      }
+    }
+    
+    if (!isAdmin) {
+      throw new HTTPException(403, { message: 'Admin access required' });
+    }
+    
+    await next();
+  } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
+    logger.error('Admin authorization error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      path: c.req.path
+    });
+    
+    throw new HTTPException(403, { message: 'Admin access required' });
+  }
+}; 

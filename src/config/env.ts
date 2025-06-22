@@ -135,7 +135,8 @@ const envSchema = z.object({
   // Apple Push Notification Service (iOS)
   APNS_KEY_ID: z.string().optional(),
   APNS_TEAM_ID: z.string().optional(),
-  APNS_KEY_PATH: z.string().optional(),
+  APNS_KEY_FILE: z.string().optional(),
+  APNS_PRODUCTION: z.string().transform(val => val === 'true').optional(),
   APNS_BUNDLE_ID: z.string().optional(),
   
   // Web Push
