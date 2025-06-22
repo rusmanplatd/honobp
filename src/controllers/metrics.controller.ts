@@ -2,6 +2,8 @@ import type { Context } from 'hono';
 import { metrics, logger } from '../utils/observability';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
+import { register } from 'prom-client';
+import { cacheMonitor } from '../utils/cache-monitor';
 
 /**
  * Get metrics in Prometheus format
@@ -17,6 +19,38 @@ export const getPrometheusMetrics = async (c: Context) => {
     });
     
     return c.text('Error getting metrics', 500);
+  }
+};
+
+/**
+ * Get Prometheus metrics
+ */
+export const getMetrics = async (c: Context) => {
+  try {
+    const metrics = await register.metrics();
+    return c.text(metrics);
+  } catch (error) {
+    logger.error('Error getting metrics', { error });
+    return c.text('Error getting metrics', 500);
+  }
+};
+
+/**
+ * Get cache metrics
+ */
+export const getCacheMetrics = async (c: Context) => {
+  try {
+    const stats = cacheMonitor.getStats();
+    return c.json({
+      success: true,
+      data: stats
+    });
+  } catch (error) {
+    logger.error('Error getting cache metrics', { error });
+    return c.json({
+      success: false,
+      message: 'Error getting cache metrics'
+    }, 500);
   }
 };
 

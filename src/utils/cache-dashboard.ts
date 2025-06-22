@@ -250,41 +250,73 @@ export class CacheDashboard {
           </tbody>
         </table>
         
-        <h2>Configuration</h2>
-        <div class="card">
-          <div class="metric">
-            <span class="metric-name">Enabled</span>
-            <span class="metric-value">${cacheConfig.enabled ? 'Yes' : 'No'}</span>
-          </div>
-          <div class="metric">
-            <span class="metric-name">Default TTL</span>
-            <span class="metric-value">${cacheConfig.defaultTtl} seconds</span>
-          </div>
-          <div class="metric">
-            <span class="metric-name">Redis URL</span>
-            <span class="metric-value">${this.maskRedisUrl(cacheConfig.redis.url)}</span>
-          </div>
-          <div class="metric">
-            <span class="metric-name">Monitoring Interval</span>
-            <span class="metric-value">${cacheConfig.monitoring.collectInterval / 1000} seconds</span>
+        <h2>Latency Statistics</h2>
+        <div class="dashboard">
+          <div class="card">
+            <h3>Operation Latency (ms)</h3>
+            <div class="metric">
+              <span class="metric-name">Get (avg)</span>
+              <span class="metric-value">${stats.latency?.get?.avg?.toFixed(2) || 'N/A'}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-name">Set (avg)</span>
+              <span class="metric-value">${stats.latency?.set?.avg?.toFixed(2) || 'N/A'}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-name">Delete (avg)</span>
+              <span class="metric-value">${stats.latency?.del?.avg?.toFixed(2) || 'N/A'}</span>
+            </div>
           </div>
         </div>
+        
+        <h2>Configuration</h2>
+        <div class="dashboard">
+          <div class="card">
+            <h3>Cache Settings</h3>
+            <div class="metric">
+              <span class="metric-name">Enabled</span>
+              <span class="metric-value">${cacheConfig.enabled ? 'Yes' : 'No'}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-name">Default TTL</span>
+              <span class="metric-value">${cacheConfig.defaultTtl}s</span>
+            </div>
+            <div class="metric">
+              <span class="metric-name">Prefix</span>
+              <span class="metric-value">${cacheConfig.prefix}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-name">Redis URL</span>
+              <span class="metric-value">${this.maskRedisUrl(cacheConfig.redis.url)}</span>
+            </div>
+          </div>
+        </div>
+        
+        <script>
+          // Auto-refresh every 30 seconds
+          setTimeout(() => {
+            window.location.reload();
+          }, 30000);
+        </script>
       </body>
       </html>
     `;
   }
   
   /**
-   * Get HTML representation of namespace statistics
+   * Get namespace statistics
    */
   private getNamespaceStats(namespace: string): string {
     try {
       const cache = getCache(namespace);
       const stats = cache.getStats();
-      const hitRate = stats.hits + stats.misses > 0 ? stats.hits / (stats.hits + stats.misses) : 0;
+      
+      const hitRate = stats.hits + stats.misses > 0 
+        ? (stats.hits / (stats.hits + stats.misses)) 
+        : 0;
       
       return `
-        <span class="${this.getStatusClass(hitRate, 0.8, 0.5)}">${(hitRate * 100).toFixed(1)}%</span>
+        <td class="${this.getStatusClass(hitRate, 0.8, 0.5)}">${(hitRate * 100).toFixed(1)}%</td>
         <td>${stats.hits}</td>
         <td>${stats.misses}</td>
         <td>${stats.sets}</td>
@@ -292,14 +324,8 @@ export class CacheDashboard {
         <td>${stats.size || 'N/A'}</td>
       `;
     } catch (error) {
-      logger.error('Error getting namespace stats', { namespace, error });
       return `
-        <span>N/A</span>
-        <td>0</td>
-        <td>0</td>
-        <td>0</td>
-        <td>0</td>
-        <td>N/A</td>
+        <td colspan="6">Error: ${error instanceof Error ? error.message : 'Unknown error'}</td>
       `;
     }
   }
@@ -320,20 +346,17 @@ export class CacheDashboard {
   }
   
   /**
-   * Mask Redis URL for security
+   * Mask Redis URL to hide credentials
    */
   private maskRedisUrl(url: string): string {
     try {
-      const redisUrl = new URL(url);
-      
-      // Mask password if present
-      if (redisUrl.password) {
-        redisUrl.password = '******';
+      const parsedUrl = new URL(url);
+      if (parsedUrl.password) {
+        parsedUrl.password = '********';
       }
-      
-      return redisUrl.toString();
+      return parsedUrl.toString();
     } catch (error) {
-      return url;
+      return 'Invalid URL';
     }
   }
 }

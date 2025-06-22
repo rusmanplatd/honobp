@@ -9,11 +9,12 @@
 
 // Configuration
 const API_URL = 'http://localhost:3000/api/cache';
+const METRICS_URL = 'http://localhost:3000/api/metrics';
 const AUTH_TOKEN = 'YOUR_AUTH_TOKEN'; // Replace with a valid token
 
 // Helper function for making API requests
-async function apiRequest(endpoint, method = 'GET', body = null) {
-  const url = `${API_URL}${endpoint}`;
+async function apiRequest(endpoint, method = 'GET', body = null, baseUrl = API_URL) {
+  const url = `${baseUrl}${endpoint}`;
   const headers = {
     'Authorization': `Bearer ${AUTH_TOKEN}`,
     'Content-Type': 'application/json',
@@ -27,10 +28,19 @@ async function apiRequest(endpoint, method = 'GET', body = null) {
 
   try {
     const response = await fetch(url, options);
-    const data = await response.json();
+    
+    // Handle different response types
+    const contentType = response.headers.get('content-type');
+    let data;
+    
+    if (contentType && contentType.includes('application/json')) {
+      data = await response.json();
+    } else {
+      data = await response.text();
+    }
     
     if (!response.ok) {
-      throw new Error(`API error: ${data.message || response.statusText}`);
+      throw new Error(`API error: ${typeof data === 'object' ? data.message : response.statusText}`);
     }
     
     return data;
@@ -76,6 +86,13 @@ async function getStats() {
   return result;
 }
 
+async function getCacheMetrics() {
+  console.log('Getting cache metrics');
+  const result = await apiRequest('/cache', 'GET', null, METRICS_URL);
+  console.log('Result:', result);
+  return result;
+}
+
 async function invalidateByTag(tag) {
   console.log(`Invalidating cache by tag: ${tag}`);
   const result = await apiRequest(`/tag/${tag}`, 'DELETE');
@@ -88,6 +105,19 @@ async function flushCache() {
   const result = await apiRequest('/', 'DELETE');
   console.log('Result:', result);
   return result;
+}
+
+async function viewCacheDashboard() {
+  console.log('Opening cache dashboard in browser');
+  console.log(`Dashboard URL: ${API_URL}/dashboard`);
+  // On platforms that support it, open the browser
+  try {
+    const { exec } = require('child_process');
+    const cmd = process.platform === 'win32' ? 'start' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+    exec(`${cmd} ${API_URL}/dashboard`);
+  } catch (error) {
+    console.log('Could not open browser automatically. Please open the URL manually.');
+  }
 }
 
 // Run the example
@@ -110,6 +140,9 @@ async function runExample() {
     // Get stats
     await getStats();
     
+    // Get metrics
+    await getCacheMetrics();
+    
     // Invalidate by tag
     await invalidateByTag('users');
     
@@ -128,6 +161,9 @@ async function runExample() {
     
     // Flush everything
     await flushCache();
+    
+    // View dashboard
+    await viewCacheDashboard();
     
     console.log('\n=== Example completed ===');
   } catch (error) {

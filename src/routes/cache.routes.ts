@@ -366,4 +366,42 @@ router.openapi(
   cacheController.flushCache
 );
 
+router.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/tag/:tag',
+    tags: ['Cache'],
+    summary: 'Invalidate cache by tag',
+    description: 'Invalidates all cache items with the specified tag',
+    request: {
+      params: z.object({
+        tag: z.string().min(1).max(255)
+      }),
+      query: z.object({
+        namespace: z.string().optional()
+      })
+    },
+    responses: {
+      200: {
+        description: 'Cache invalidated successfully',
+        content: {
+          'application/json': {
+            schema: cacheTagResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: cacheTagResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  cacheController.invalidateCacheByTag
+);
+
 export default router; 
