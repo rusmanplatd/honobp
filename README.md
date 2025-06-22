@@ -218,3 +218,23 @@ The caching system provides two implementations:
 
 The system automatically selects the appropriate implementation based on Redis availability.
 
+### Cache Dashboard
+
+Hono BP includes a built-in cache dashboard for monitoring cache performance. The dashboard provides real-time statistics about cache hits, misses, and other metrics.
+
+To access the cache dashboard:
+
+```
+http://localhost:3000/api/cache/dashboard
+```
+
+The dashboard includes:
+
+- Overall cache hit ratio
+- Cache operations statistics
+- Namespace-specific metrics
+- Size monitoring
+- Error tracking
+
+You need the `cache:view` permission to access the dashboard.
+

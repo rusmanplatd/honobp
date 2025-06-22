@@ -1,204 +1,139 @@
 /**
- * Example cache client for Hono BP
+ * Cache Client Example
  * 
- * This example demonstrates how to use the cache API endpoints.
+ * This example demonstrates how to use the cache API to store, retrieve, and manage cached data.
  * 
- * Usage: 
- *   bun examples/cache-client.js
+ * Usage:
+ * bun examples/cache-client.js
  */
 
-const API_URL = 'http://localhost:3000/api';
-const API_TOKEN = 'your_api_token_here'; // Replace with a valid token
+// Configuration
+const API_URL = 'http://localhost:3000/api/cache';
+const AUTH_TOKEN = 'YOUR_AUTH_TOKEN'; // Replace with a valid token
 
-// Example data
-const userData = {
-  id: 123,
-  name: 'John Doe',
-  email: 'john@example.com',
-  roles: ['user'],
-  createdAt: new Date().toISOString()
-};
-
-/**
- * Make an API request
- */
-async function apiRequest(method, path, body = null) {
-  const url = `${API_URL}${path}`;
+// Helper function for making API requests
+async function apiRequest(endpoint, method = 'GET', body = null) {
+  const url = `${API_URL}${endpoint}`;
   const headers = {
-    'Authorization': `Bearer ${API_TOKEN}`,
-    'Content-Type': 'application/json'
+    'Authorization': `Bearer ${AUTH_TOKEN}`,
+    'Content-Type': 'application/json',
   };
-  
+
   const options = {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined
+    body: body ? JSON.stringify(body) : undefined,
   };
-  
-  console.log(`${method} ${url}`);
-  
+
   try {
     const response = await fetch(url, options);
     const data = await response.json();
     
     if (!response.ok) {
-      throw new Error(`API Error: ${data.message || response.statusText}`);
+      throw new Error(`API error: ${data.message || response.statusText}`);
     }
     
     return data;
   } catch (error) {
-    console.error('Request failed:', error.message);
-    return null;
+    console.error(`Error making request to ${url}:`, error.message);
+    throw error;
   }
 }
 
-/**
- * Set a cache item
- */
-async function setCacheItem(key, value, ttl = 300, namespace = null, tags = []) {
-  const path = `/cache${namespace ? `?namespace=${namespace}` : ''}`;
-  const body = { key, value, ttl, tags };
-  
-  return await apiRequest('POST', path, body);
+// Example functions
+async function setItem(key, value, ttl = 300, tags = []) {
+  console.log(`Setting cache item: ${key}`);
+  const result = await apiRequest('/', 'POST', { key, value, ttl, tags });
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * Get a cache item
- */
-async function getCacheItem(key, namespace = null) {
-  const path = `/cache/${key}${namespace ? `?namespace=${namespace}` : ''}`;
-  
-  return await apiRequest('GET', path);
+async function getItem(key) {
+  console.log(`Getting cache item: ${key}`);
+  const result = await apiRequest(`/${key}`);
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * Delete a cache item
- */
-async function deleteCacheItem(key, namespace = null) {
-  const path = `/cache/${key}${namespace ? `?namespace=${namespace}` : ''}`;
-  
-  return await apiRequest('DELETE', path);
+async function deleteItem(key) {
+  console.log(`Deleting cache item: ${key}`);
+  const result = await apiRequest(`/${key}`, 'DELETE');
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * List cache keys by pattern
- */
-async function listCacheKeys(pattern = '*', namespace = null) {
-  const path = `/cache/keys?pattern=${pattern}${namespace ? `&namespace=${namespace}` : ''}`;
-  
-  return await apiRequest('GET', path);
+async function listKeys(pattern = '*') {
+  console.log(`Listing cache keys with pattern: ${pattern}`);
+  const result = await apiRequest(`/keys?pattern=${encodeURIComponent(pattern)}`);
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * Invalidate cache by tag
- */
-async function invalidateCacheByTag(tag, namespace = null) {
-  const path = `/cache/tag/${tag}${namespace ? `?namespace=${namespace}` : ''}`;
-  
-  return await apiRequest('DELETE', path);
+async function getStats() {
+  console.log('Getting cache statistics');
+  const result = await apiRequest('/stats');
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * Get cache statistics
- */
-async function getCacheStats() {
-  const path = '/cache/stats';
-  
-  return await apiRequest('GET', path);
+async function invalidateByTag(tag) {
+  console.log(`Invalidating cache by tag: ${tag}`);
+  const result = await apiRequest(`/tag/${tag}`, 'DELETE');
+  console.log('Result:', result);
+  return result;
 }
 
-/**
- * Flush all cache
- */
-async function flushCache(namespace = null) {
-  const path = `/cache${namespace ? `?namespace=${namespace}` : ''}`;
-  
-  return await apiRequest('DELETE', path);
-}
-
-/**
- * Run the example
- */
-async function runExample() {
-  console.log('=== Cache Client Example ===');
-  
-  // Set a cache item with tags
-  console.log('\n1. Setting cache item with tags...');
-  const setResult = await setCacheItem(
-    'user:123', 
-    userData, 
-    60, 
-    'example', 
-    ['users', 'premium']
-  );
-  console.log('Result:', setResult);
-  
-  // Get the cache item
-  console.log('\n2. Getting cache item...');
-  const getResult = await getCacheItem('user:123', 'example');
-  console.log('Result:', getResult);
-  
-  // Get cache statistics
-  console.log('\n3. Getting cache statistics...');
-  const statsResult = await getCacheStats();
-  console.log('Result:', statsResult);
-  
-  // List cache keys
-  console.log('\n4. Listing cache keys...');
-  const listResult = await listCacheKeys('user:*', 'example');
-  console.log('Result:', listResult);
-  
-  // Set multiple items with different tags
-  console.log('\n5. Setting multiple cache items with tags...');
-  await setCacheItem('product:1', { id: 1, name: 'Product 1' }, 60, 'example', ['products', 'featured']);
-  await setCacheItem('product:2', { id: 2, name: 'Product 2' }, 60, 'example', ['products']);
-  await setCacheItem('product:3', { id: 3, name: 'Product 3' }, 60, 'example', ['products', 'sale']);
-  
-  // List all products
-  console.log('\n6. Listing all product cache keys...');
-  const productsResult = await listCacheKeys('product:*', 'example');
-  console.log('Result:', productsResult);
-  
-  // Invalidate by tag
-  console.log('\n7. Invalidating cache by "featured" tag...');
-  const invalidateResult = await invalidateCacheByTag('featured', 'example');
-  console.log('Result:', invalidateResult);
-  
-  // Verify tag invalidation
-  console.log('\n8. Verifying tag invalidation...');
-  const verifyFeaturedResult = await getCacheItem('product:1', 'example');
-  console.log('Featured product should be gone:', verifyFeaturedResult);
-  
-  const verifyNormalResult = await getCacheItem('product:2', 'example');
-  console.log('Normal product should still exist:', verifyNormalResult);
-  
-  // Delete cache item
-  console.log('\n9. Deleting cache item...');
-  const deleteResult = await deleteCacheItem('user:123', 'example');
-  console.log('Result:', deleteResult);
-  
-  // Verify deletion
-  console.log('\n10. Verifying deletion...');
-  const verifyResult = await getCacheItem('user:123', 'example');
-  console.log('Result:', verifyResult);
-  
-  // Get updated statistics
-  console.log('\n11. Getting updated cache statistics...');
-  const updatedStatsResult = await getCacheStats();
-  console.log('Result:', updatedStatsResult);
-  
-  // Flush all cache
-  console.log('\n12. Flushing all cache...');
-  const flushResult = await flushCache('example');
-  console.log('Result:', flushResult);
-  
-  // Verify flush
-  console.log('\n13. Verifying flush...');
-  const verifyFlushResult = await listCacheKeys('*', 'example');
-  console.log('Result:', verifyFlushResult);
+async function flushCache() {
+  console.log('Flushing cache');
+  const result = await apiRequest('/', 'DELETE');
+  console.log('Result:', result);
+  return result;
 }
 
 // Run the example
-runExample().catch(error => {
-  console.error('Example failed:', error);
-}); 
+async function runExample() {
+  try {
+    console.log('=== Cache Client Example ===\n');
+    
+    // Set some cache items
+    await setItem('user:123', { id: 123, name: 'John Doe', email: 'john@example.com' }, 300, ['users', 'active']);
+    await setItem('user:456', { id: 456, name: 'Jane Smith', email: 'jane@example.com' }, 300, ['users', 'active']);
+    await setItem('product:789', { id: 789, name: 'Awesome Product', price: 99.99 }, 600, ['products']);
+    
+    // Get the items
+    await getItem('user:123');
+    await getItem('product:789');
+    
+    // List keys
+    await listKeys('user:*');
+    
+    // Get stats
+    await getStats();
+    
+    // Invalidate by tag
+    await invalidateByTag('users');
+    
+    // Verify invalidation
+    try {
+      await getItem('user:123'); // Should be gone
+    } catch (error) {
+      console.log('Expected error: Item was invalidated');
+    }
+    
+    // Product should still be there
+    await getItem('product:789');
+    
+    // Delete specific item
+    await deleteItem('product:789');
+    
+    // Flush everything
+    await flushCache();
+    
+    console.log('\n=== Example completed ===');
+  } catch (error) {
+    console.error('Example failed:', error);
+  }
+}
+
+// Run the example
+runExample(); 

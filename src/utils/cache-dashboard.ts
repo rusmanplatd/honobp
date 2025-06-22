@@ -275,41 +275,32 @@ export class CacheDashboard {
   }
   
   /**
-   * Get namespace stats HTML
+   * Get HTML representation of namespace statistics
    */
   private getNamespaceStats(namespace: string): string {
     try {
       const cache = getCache(namespace);
       const stats = cache.getStats();
+      const hitRate = stats.hits + stats.misses > 0 ? stats.hits / (stats.hits + stats.misses) : 0;
       
       return `
-        <div class="metric">
-          <span class="metric-name">Hit Rate</span>
-          <span class="metric-value ${this.getStatusClass(stats.hitRate, 0.8, 0.5)}">${(stats.hitRate * 100).toFixed(1)}%</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">Hits</span>
-          <span class="metric-value">${stats.hits}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">Misses</span>
-          <span class="metric-value">${stats.misses}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">Sets</span>
-          <span class="metric-value">${stats.sets}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">Deletes</span>
-          <span class="metric-value">${stats.deletes}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">Size</span>
-          <span class="metric-value">${stats.size || 'Unknown'}</span>
-        </div>
+        <span class="${this.getStatusClass(hitRate, 0.8, 0.5)}">${(hitRate * 100).toFixed(1)}%</span>
+        <td>${stats.hits}</td>
+        <td>${stats.misses}</td>
+        <td>${stats.sets}</td>
+        <td>${stats.deletes}</td>
+        <td>${stats.size || 'N/A'}</td>
       `;
     } catch (error) {
-      return `<span class="bad">Error: ${error instanceof Error ? error.message : 'Unknown error'}</span>`;
+      logger.error('Error getting namespace stats', { namespace, error });
+      return `
+        <span>N/A</span>
+        <td>0</td>
+        <td>0</td>
+        <td>0</td>
+        <td>0</td>
+        <td>N/A</td>
+      `;
     }
   }
   

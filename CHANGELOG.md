@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Centralized cache configuration
   - Cache monitoring with Prometheus metrics
   - Cache management API endpoints
+  - Cache dashboard for real-time monitoring
   - Detailed documentation and examples
 - Enhanced observability with correlated logs, metrics, and traces:
   - Unified context for request observability
