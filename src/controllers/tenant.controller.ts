@@ -18,6 +18,8 @@ const createTenantSchema = z.object({
   metadata: z.record(z.any()).optional(),
   branding: z.record(z.any()).optional(),
   usageQuota: z.number().optional(),
+  parentId: z.number().optional(),
+  inheritSettings: z.boolean().optional(),
 });
 
 const updateTenantSchema = z.object({
@@ -28,6 +30,8 @@ const updateTenantSchema = z.object({
   metadata: z.record(z.any()).optional(),
   branding: z.record(z.any()).optional(),
   usageQuota: z.number().optional(),
+  parentId: z.number().optional(),
+  inheritSettings: z.boolean().optional(),
 });
 
 // OpenAPI schemas
@@ -41,6 +45,8 @@ const tenantSchema = z.object({
   branding: z.record(z.any()),
   usageQuota: z.number().nullable(),
   usageCount: z.number(),
+  parentId: z.number().nullable(),
+  inheritSettings: z.boolean(),
   lastActivityAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -100,6 +106,245 @@ export async function getTenantById(c: Context) {
   } catch (error) {
     logger.error('Error getting tenant by ID', { error, tenantId: c.req.param('tenantId') });
     return c.json({ success: false, message: 'Failed to get tenant' }, 500);
+  }
+}
+
+/**
+ * Create a new tenant
+ */
+export async function createTenant(c: Context) {
+  try {
+    const data = await c.req.json();
+    
+    // Validate data
+    const validatedData = createTenantSchema.parse(data);
+    
+    // Check if parent tenant exists if parentId is provided
+    if (validatedData.parentId) {
+      const parentTenant = await tenantService.getTenantById(validatedData.parentId);
+      if (!parentTenant) {
+        return c.json({ success: false, message: 'Parent tenant not found' }, 404);
+      }
+    }
+    
+    // Create tenant
+    const tenant = await tenantService.createTenant(validatedData);
+    
+    return c.json({
+      success: true,
+      data: tenant
+    }, 201);
+  } catch (error) {
+    logger.error('Error creating tenant', { error });
+    
+    if (error instanceof z.ZodError) {
+      return c.json({ success: false, message: 'Validation error', errors: error.errors }, 400);
+    }
+    
+    return c.json({ success: false, message: 'Failed to create tenant' }, 500);
+  }
+}
+
+/**
+ * Update a tenant
+ */
+export async function updateTenant(c: Context) {
+  try {
+    const tenantId = parseInt(c.req.param('tenantId'));
+    if (isNaN(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    }
+    
+    const data = await c.req.json();
+    
+    // Validate data
+    const validatedData = updateTenantSchema.parse(data);
+    
+    // Check if tenant exists
+    const existingTenant = await tenantService.getTenantById(tenantId);
+    if (!existingTenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    // Check if parent tenant exists if parentId is provided
+    if (validatedData.parentId) {
+      // Prevent circular references
+      if (validatedData.parentId === tenantId) {
+        return c.json({ success: false, message: 'Tenant cannot be its own parent' }, 400);
+      }
+      
+      const parentTenant = await tenantService.getTenantById(validatedData.parentId);
+      if (!parentTenant) {
+        return c.json({ success: false, message: 'Parent tenant not found' }, 404);
+      }
+      
+      // Check if the new parent is not a descendant of this tenant (to prevent circular references)
+      const descendants = await tenantService.getTenantDescendants(tenantId);
+      if (descendants.some(descendant => descendant.id === validatedData.parentId)) {
+        return c.json({ success: false, message: 'Cannot set a descendant as parent (circular reference)' }, 400);
+      }
+    }
+    
+    // Update tenant
+    const updatedTenant = await tenantService.updateTenant(tenantId, validatedData);
+    
+    return c.json({
+      success: true,
+      data: updatedTenant
+    });
+  } catch (error) {
+    logger.error('Error updating tenant', { error, tenantId: c.req.param('tenantId') });
+    
+    if (error instanceof z.ZodError) {
+      return c.json({ success: false, message: 'Validation error', errors: error.errors }, 400);
+    }
+    
+    return c.json({ success: false, message: 'Failed to update tenant' }, 500);
+  }
+}
+
+/**
+ * Delete a tenant
+ */
+export async function deleteTenant(c: Context) {
+  try {
+    const tenantId = parseInt(c.req.param('tenantId'));
+    if (isNaN(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    }
+    
+    // Check if tenant exists
+    const existingTenant = await tenantService.getTenantById(tenantId);
+    if (!existingTenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    // Delete tenant
+    await tenantService.deleteTenant(tenantId);
+    
+    return c.json({
+      success: true,
+      message: 'Tenant deleted successfully'
+    });
+  } catch (error) {
+    logger.error('Error deleting tenant', { error, tenantId: c.req.param('tenantId') });
+    
+    if (error instanceof Error && error.message.includes('child tenants')) {
+      return c.json({ success: false, message: error.message }, 400);
+    }
+    
+    return c.json({ success: false, message: 'Failed to delete tenant' }, 500);
+  }
+}
+
+/**
+ * Get tenant hierarchy (children)
+ */
+export async function getTenantChildren(c: Context) {
+  try {
+    const tenantId = parseInt(c.req.param('tenantId'));
+    if (isNaN(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    }
+    
+    // Check if tenant exists
+    const existingTenant = await tenantService.getTenantById(tenantId);
+    if (!existingTenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    // Get child tenants
+    const children = await tenantService.getChildTenants(tenantId);
+    
+    return c.json({
+      success: true,
+      data: children
+    });
+  } catch (error) {
+    logger.error('Error getting tenant children', { error, tenantId: c.req.param('tenantId') });
+    return c.json({ success: false, message: 'Failed to get tenant children' }, 500);
+  }
+}
+
+/**
+ * Get tenant hierarchy (ancestors)
+ */
+export async function getTenantAncestors(c: Context) {
+  try {
+    const tenantId = parseInt(c.req.param('tenantId'));
+    if (isNaN(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    }
+    
+    // Check if tenant exists
+    const existingTenant = await tenantService.getTenantById(tenantId);
+    if (!existingTenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    // Get tenant ancestors
+    const ancestors = await tenantService.getTenantAncestors(tenantId);
+    
+    return c.json({
+      success: true,
+      data: ancestors
+    });
+  } catch (error) {
+    logger.error('Error getting tenant ancestors', { error, tenantId: c.req.param('tenantId') });
+    return c.json({ success: false, message: 'Failed to get tenant ancestors' }, 500);
+  }
+}
+
+/**
+ * Get tenant hierarchy (full tree)
+ */
+export async function getTenantTree(c: Context) {
+  try {
+    const tenantId = parseInt(c.req.param('tenantId'));
+    if (isNaN(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    }
+    
+    // Check if tenant exists
+    const existingTenant = await tenantService.getTenantById(tenantId);
+    if (!existingTenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    // Get tenant ancestors
+    const ancestors = await tenantService.getTenantAncestors(tenantId);
+    
+    // Get tenant descendants
+    const descendants = await tenantService.getTenantDescendants(tenantId);
+    
+    return c.json({
+      success: true,
+      data: {
+        tenant: existingTenant,
+        ancestors,
+        descendants
+      }
+    });
+  } catch (error) {
+    logger.error('Error getting tenant tree', { error, tenantId: c.req.param('tenantId') });
+    return c.json({ success: false, message: 'Failed to get tenant tree' }, 500);
+  }
+}
+
+/**
+ * Get root tenants (tenants without parents)
+ */
+export async function getRootTenants(c: Context) {
+  try {
+    const rootTenants = await tenantService.getRootTenants();
+    
+    return c.json({
+      success: true,
+      data: rootTenants
+    });
+  } catch (error) {
+    logger.error('Error getting root tenants', { error });
+    return c.json({ success: false, message: 'Failed to get root tenants' }, 500);
   }
 }
 

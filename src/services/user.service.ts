@@ -613,12 +613,80 @@ export class UserService {
   }
 
   /**
-   * Add a user to a tenant
+   * Get user tenants with attributes
    */
-  async addUserToTenant(userId: number, tenantId: number, isPrimary: boolean = false): Promise<boolean> {
+  async getUserTenants(userId: number): Promise<any[]> {
     try {
-      // Check if user already belongs to tenant
-      const existingRelation = await db
+      // Get user's tenants
+      const userTenantsList = await db
+        .select({
+          tenant: tenants,
+          userTenant: userTenants
+        })
+        .from(userTenants)
+        .innerJoin(tenants, eq(userTenants.tenantId, tenants.id))
+        .where(eq(userTenants.userId, userId));
+      
+      return userTenantsList.map(ut => ({
+        id: ut.tenant.id,
+        name: ut.tenant.name,
+        domain: ut.tenant.domain,
+        status: ut.tenant.status,
+        isPrimary: ut.userTenant.isPrimary,
+        displayName: ut.userTenant.displayName,
+        description: ut.userTenant.description,
+        color: ut.userTenant.color,
+        icon: ut.userTenant.icon,
+        order: ut.userTenant.order,
+        attributes: ut.userTenant.attributes || {},
+        userStatus: ut.userTenant.status,
+        createdAt: ut.userTenant.createdAt,
+        updatedAt: ut.userTenant.updatedAt
+      }));
+    } catch (error) {
+      logger.error('Error getting user tenants', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
+      return [];
+    }
+  }
+
+  /**
+   * Add user to tenant with attributes
+   */
+  async addUserToTenant(userId: number, tenantId: number, options: {
+    isPrimary?: boolean;
+    displayName?: string;
+    description?: string;
+    color?: string;
+    icon?: string;
+    order?: number;
+    attributes?: Record<string, any>;
+    status?: string;
+  } = {}): Promise<boolean> {
+    try {
+      // Check if user exists
+      const user = await this.getUserById(userId);
+      if (!user) {
+        return false;
+      }
+      
+      // Check if tenant exists
+      const tenant = await db
+        .select()
+        .from(tenants)
+        .where(eq(tenants.id, tenantId))
+        .limit(1)
+        .then(rows => rows[0]);
+      
+      if (!tenant) {
+        return false;
+      }
+      
+      // Check if user is already in tenant
+      const existingUserTenant = await db
         .select()
         .from(userTenants)
         .where(
@@ -629,46 +697,67 @@ export class UserService {
         )
         .limit(1);
       
-      if (existingRelation.length > 0) {
-        // If relation exists and we need to update isPrimary
-        if (isPrimary && !existingRelation[0].isPrimary) {
-          // First, set all existing relations to non-primary
-          if (isPrimary) {
-            await db
-              .update(userTenants)
-              .set({ isPrimary: false })
-              .where(eq(userTenants.userId, userId));
-          }
-          
-          // Then update this relation
-          await db
-            .update(userTenants)
-            .set({ isPrimary })
-            .where(
-              and(
-                eq(userTenants.userId, userId),
-                eq(userTenants.tenantId, tenantId)
-              )
-            );
-        }
+      if (existingUserTenant.length > 0) {
+        // Update existing user-tenant relationship
+        await db
+          .update(userTenants)
+          .set({
+            isPrimary: options.isPrimary !== undefined ? options.isPrimary : existingUserTenant[0].isPrimary,
+            displayName: options.displayName || existingUserTenant[0].displayName,
+            description: options.description || existingUserTenant[0].description,
+            color: options.color || existingUserTenant[0].color,
+            icon: options.icon || existingUserTenant[0].icon,
+            order: options.order !== undefined ? options.order : existingUserTenant[0].order,
+            attributes: options.attributes || existingUserTenant[0].attributes,
+            status: options.status || existingUserTenant[0].status,
+            updatedAt: new Date()
+          })
+          .where(
+            and(
+              eq(userTenants.userId, userId),
+              eq(userTenants.tenantId, tenantId)
+            )
+          );
         
         return true;
       }
       
-      // If this is going to be the primary tenant, first set all existing to non-primary
+      // If this is the user's first tenant, make it primary by default
+      const userTenantsCount = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(userTenants)
+        .where(eq(userTenants.userId, userId));
+      
+      const isPrimary = options.isPrimary !== undefined ? options.isPrimary : userTenantsCount[0].count === 0;
+      
+      // Add user to tenant
+      await db
+        .insert(userTenants)
+        .values({
+          userId,
+          tenantId,
+          isPrimary,
+          displayName: options.displayName,
+          description: options.description,
+          color: options.color,
+          icon: options.icon,
+          order: options.order,
+          attributes: options.attributes || {},
+          status: options.status || 'active'
+        });
+      
+      // If this tenant is set as primary, update other tenants
       if (isPrimary) {
         await db
           .update(userTenants)
           .set({ isPrimary: false })
-          .where(eq(userTenants.userId, userId));
+          .where(
+            and(
+              eq(userTenants.userId, userId),
+              ne(userTenants.tenantId, tenantId)
+            )
+          );
       }
-      
-      // Create new relation
-      await db.insert(userTenants).values({
-        userId,
-        tenantId,
-        isPrimary
-      });
       
       return true;
     } catch (error) {
@@ -683,12 +772,12 @@ export class UserService {
   }
 
   /**
-   * Remove a user from a tenant
+   * Update user tenant attributes
    */
-  async removeUserFromTenant(userId: number, tenantId: number): Promise<boolean> {
+  async updateUserTenantAttributes(userId: number, tenantId: number, attributes: Record<string, any>): Promise<boolean> {
     try {
-      // Check if this is the user's primary tenant
-      const relation = await db
+      // Check if user-tenant relationship exists
+      const existingUserTenant = await db
         .select()
         .from(userTenants)
         .where(
@@ -699,15 +788,26 @@ export class UserService {
         )
         .limit(1);
       
-      if (relation.length === 0) {
-        return true; // User is not part of this tenant, nothing to do
+      if (existingUserTenant.length === 0) {
+        return false;
       }
       
-      const isPrimary = relation[0].isPrimary;
+      // Get current attributes
+      const currentAttributes = existingUserTenant[0].attributes || {};
       
-      // Delete the relation
+      // Merge attributes
+      const updatedAttributes = {
+        ...currentAttributes,
+        ...attributes
+      };
+      
+      // Update user-tenant relationship
       await db
-        .delete(userTenants)
+        .update(userTenants)
+        .set({
+          attributes: updatedAttributes,
+          updatedAt: new Date()
+        })
         .where(
           and(
             eq(userTenants.userId, userId),
@@ -715,30 +815,9 @@ export class UserService {
           )
         );
       
-      // If this was the primary tenant, set another tenant as primary if available
-      if (isPrimary) {
-        const remainingTenants = await db
-          .select()
-          .from(userTenants)
-          .where(eq(userTenants.userId, userId))
-          .limit(1);
-        
-        if (remainingTenants.length > 0) {
-          await db
-            .update(userTenants)
-            .set({ isPrimary: true })
-            .where(
-              and(
-                eq(userTenants.userId, userId),
-                eq(userTenants.tenantId, remainingTenants[0].tenantId)
-              )
-            );
-        }
-      }
-      
       return true;
     } catch (error) {
-      logger.error('Error removing user from tenant', {
+      logger.error('Error updating user tenant attributes', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,
@@ -749,12 +828,46 @@ export class UserService {
   }
 
   /**
-   * Set user's primary tenant
+   * Get user tenant attributes
    */
-  async setUserPrimaryTenant(userId: number, tenantId: number): Promise<boolean> {
+  async getUserTenantAttributes(userId: number, tenantId: number): Promise<Record<string, any> | null> {
     try {
-      // Check if user belongs to the tenant
-      const belongsToTenant = await db
+      // Get user-tenant relationship
+      const userTenant = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1)
+        .then(rows => rows[0] || null);
+      
+      if (!userTenant) {
+        return null;
+      }
+      
+      return userTenant.attributes || {};
+    } catch (error) {
+      logger.error('Error getting user tenant attributes', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Update user tenant status
+   */
+  async updateUserTenantStatus(userId: number, tenantId: number, status: string): Promise<boolean> {
+    try {
+      // Check if user-tenant relationship exists
+      const existingUserTenant = await db
         .select()
         .from(userTenants)
         .where(
@@ -765,20 +878,17 @@ export class UserService {
         )
         .limit(1);
       
-      if (belongsToTenant.length === 0) {
-        return false; // User doesn't belong to this tenant
+      if (existingUserTenant.length === 0) {
+        return false;
       }
       
-      // Set all tenants to non-primary
+      // Update user-tenant relationship
       await db
         .update(userTenants)
-        .set({ isPrimary: false })
-        .where(eq(userTenants.userId, userId));
-      
-      // Set the specified tenant as primary
-      await db
-        .update(userTenants)
-        .set({ isPrimary: true })
+        .set({
+          status,
+          updatedAt: new Date()
+        })
         .where(
           and(
             eq(userTenants.userId, userId),
@@ -788,7 +898,7 @@ export class UserService {
       
       return true;
     } catch (error) {
-      logger.error('Error setting user primary tenant', {
+      logger.error('Error updating user tenant status', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,

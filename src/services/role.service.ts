@@ -1,9 +1,12 @@
 import { db } from '../db';
-import { roles, permissions, rolePermissions, userRoles, roleInheritance } from '../db/schema';
-import { eq, and, inArray, sql } from 'drizzle-orm';
+import { roles, permissions, rolePermissions, userRoles, roleInheritance, tenants } from '../db/schema';
+import { eq, and, inArray, sql, isNull } from 'drizzle-orm';
 import * as permissionCache from '../utils/permissionCache';
 import type { Role, NewRole, Permission } from '../db/schema';
 import { logger } from '../utils/observability';
+import { TenantService } from './tenant.service';
+
+const tenantService = new TenantService();
 
 // Role template interface
 export interface RoleTemplate {
@@ -48,6 +51,65 @@ export async function getAllRoles(): Promise<any[]> {
       stack: error instanceof Error ? error.stack : undefined
     });
     throw error;
+  }
+}
+
+/**
+ * Get all roles for a specific tenant
+ */
+export async function getTenantRoles(tenantId: number, includeInherited = true): Promise<any[]> {
+  try {
+    // Get direct tenant roles
+    const rolesList = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.tenantId, tenantId));
+    
+    // Get permissions for each role
+    const rolesWithPermissions = await Promise.all(
+      rolesList.map(async (role) => {
+        const allPermissions = await getAllRolePermissions(role.id);
+        const permissionNames = allPermissions.map(p => p.name);
+        
+        return {
+          ...role,
+          permissions: permissionNames,
+        };
+      })
+    );
+    
+    // If includeInherited is true, get inherited roles from parent tenants
+    if (includeInherited) {
+      const tenant = await tenantService.getTenantById(tenantId);
+      
+      if (tenant && tenant.parentId && tenant.inheritSettings) {
+        // Get parent tenant's roles
+        const parentRoles = await getTenantRoles(tenant.parentId, true);
+        
+        // Add parent roles with a marker
+        for (const parentRole of parentRoles) {
+          // Check if this tenant already has a role with the same name
+          const existingRole = rolesWithPermissions.find(r => r.name === parentRole.name);
+          
+          if (!existingRole) {
+            rolesWithPermissions.push({
+              ...parentRole,
+              inherited: true,
+              inheritedFromTenantId: tenant.parentId,
+            });
+          }
+        }
+      }
+    }
+    
+    return rolesWithPermissions;
+  } catch (error) {
+    logger.error('Error getting tenant roles:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId
+    });
+    return [];
   }
 }
 
@@ -100,17 +162,32 @@ export async function getRoleById(roleId: number): Promise<any | null> {
 /**
  * Get role by name with permissions
  */
-export async function getRoleByName(roleName: string): Promise<any | null> {
+export async function getRoleByName(roleName: string, tenantId?: number): Promise<any | null> {
   try {
     // Get role
-    const role = await db
+    let query = db
       .select()
       .from(roles)
-      .where(eq(roles.name, roleName))
-      .limit(1)
-      .then(rows => rows[0] || null);
+      .where(eq(roles.name, roleName));
+    
+    // Add tenant filter if provided
+    if (tenantId !== undefined) {
+      query = query.where(eq(roles.tenantId, tenantId));
+    }
+    
+    const role = await query.limit(1).then(rows => rows[0] || null);
     
     if (!role) {
+      // If not found and tenantId is provided, try to find in parent tenants
+      if (tenantId !== undefined) {
+        const tenant = await tenantService.getTenantById(tenantId);
+        
+        if (tenant && tenant.parentId && tenant.inheritSettings) {
+          // Try to find role in parent tenant
+          return await getRoleByName(roleName, tenant.parentId);
+        }
+      }
+      
       return null;
     }
     
@@ -137,7 +214,8 @@ export async function getRoleByName(roleName: string): Promise<any | null> {
     logger.error('Error getting role by name:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      roleName
+      roleName,
+      tenantId
     });
     throw error;
   }
@@ -151,17 +229,23 @@ export async function createRole(roleData: {
   description?: string;
   permissions?: string[];
   inheritsFrom?: string[];
+  tenantId?: number;
 }): Promise<Role | null> {
   try {
-    // Check if role name is already taken
+    // Check if role name is already taken in the same tenant
     const existingRole = await db
       .select()
       .from(roles)
-      .where(eq(roles.name, roleData.name))
+      .where(
+        and(
+          eq(roles.name, roleData.name),
+          roleData.tenantId ? eq(roles.tenantId, roleData.tenantId) : isNull(roles.tenantId)
+        )
+      )
       .limit(1);
     
     if (existingRole.length > 0) {
-      throw new Error('Role name already in use');
+      throw new Error('Role name already in use for this tenant');
     }
     
     // Create role
@@ -170,6 +254,7 @@ export async function createRole(roleData: {
       .values({
         name: roleData.name,
         description: roleData.description || null,
+        tenantId: roleData.tenantId || null,
       })
       .returning()
       .then(rows => rows[0]);
@@ -184,7 +269,21 @@ export async function createRole(roleData: {
     // Handle role inheritance
     if (roleData.inheritsFrom && roleData.inheritsFrom.length > 0) {
       for (const parentRoleName of roleData.inheritsFrom) {
-        const parentRole = await getRoleByName(parentRoleName);
+        // If tenantId is provided, try to get the role from the same tenant first
+        let parentRole = roleData.tenantId 
+          ? await getRoleByName(parentRoleName, roleData.tenantId)
+          : await getRoleByName(parentRoleName);
+        
+        // If not found and tenantId is provided, try to find in parent tenants
+        if (!parentRole && roleData.tenantId) {
+          const tenant = await tenantService.getTenantById(roleData.tenantId);
+          
+          if (tenant && tenant.parentId && tenant.inheritSettings) {
+            // Try to find role in parent tenant
+            parentRole = await getRoleByName(parentRoleName, tenant.parentId);
+          }
+        }
+        
         if (parentRole) {
           // Add parent role ID to metadata
           await setRoleInheritance(newRole.id, parentRole.id);
@@ -202,7 +301,7 @@ export async function createRole(roleData: {
     
     // Assign permissions
     if (uniquePermissions.length > 0) {
-      await syncRolePermissions(newRole.id, uniquePermissions);
+      await syncRolePermissions(newRole.id, uniquePermissions, roleData.tenantId);
     }
     
     return newRole;
@@ -239,23 +338,33 @@ export async function updateRole(
     const updateData: Partial<NewRole> = {};
     
     if (roleData.name) {
-      // Check if name is already taken by another role
+      // Check if name is already taken by another role in the same tenant
       const nameExists = await db
         .select()
         .from(roles)
-        .where(and(eq(roles.name, roleData.name), eq(roles.id, roleId)))
+        .where(
+          and(
+            eq(roles.name, roleData.name),
+            eq(roles.id, roleId)
+          )
+        )
         .limit(1);
       
       if (nameExists.length === 0) {
-        // Name doesn't belong to this role, check if it's used elsewhere
+        // Name doesn't belong to this role, check if it's used elsewhere in the same tenant
         const nameUsed = await db
           .select()
           .from(roles)
-          .where(eq(roles.name, roleData.name))
+          .where(
+            and(
+              eq(roles.name, roleData.name),
+              existingRole.tenantId ? eq(roles.tenantId, existingRole.tenantId) : isNull(roles.tenantId)
+            )
+          )
           .limit(1);
         
         if (nameUsed.length > 0) {
-          throw new Error('Role name already in use');
+          throw new Error('Role name already in use in this tenant');
         }
       }
       
@@ -281,16 +390,36 @@ export async function updateRole(
     // Collect all permissions including inherited ones
     let allPermissions: string[] = roleData.permissions || [];
     
-    // Handle role inheritance updates if provided
+    // Handle role inheritance if provided
     if (roleData.inheritsFrom !== undefined) {
       // Clear existing inheritance
       await clearRoleInheritance(roleId);
       
-      // Set new inheritance
-      if (roleData.inheritsFrom && roleData.inheritsFrom.length > 0) {
+      // Add new inheritance
+      if (roleData.inheritsFrom.length > 0) {
         for (const parentRoleName of roleData.inheritsFrom) {
-          const parentRole = await getRoleByName(parentRoleName);
+          // If role has tenantId, try to get the parent role from the same tenant first
+          let parentRole = existingRole.tenantId 
+            ? await getRoleByName(parentRoleName, existingRole.tenantId)
+            : await getRoleByName(parentRoleName);
+          
+          // If not found and tenantId is provided, try to find in parent tenants
+          if (!parentRole && existingRole.tenantId) {
+            const tenant = await tenantService.getTenantById(existingRole.tenantId);
+            
+            if (tenant && tenant.parentId && tenant.inheritSettings) {
+              // Try to find role in parent tenant
+              parentRole = await getRoleByName(parentRoleName, tenant.parentId);
+            }
+          }
+          
           if (parentRole) {
+            // Check for circular inheritance
+            const childRoles = await getRolesInheritingFrom(roleId);
+            if (childRoles.some(r => r.id === parentRole.id)) {
+              throw new Error(`Circular inheritance detected: ${parentRole.name} already inherits from this role`);
+            }
+            
             // Add parent role ID to metadata
             await setRoleInheritance(roleId, parentRole.id);
             
@@ -303,20 +432,21 @@ export async function updateRole(
       }
     }
     
-    // Remove duplicates
-    const uniquePermissions = [...new Set(allPermissions)];
-    
     // Update permissions if provided
     if (roleData.permissions !== undefined) {
-      await syncRolePermissions(roleId, uniquePermissions);
+      // Remove duplicates
+      const uniquePermissions = [...new Set(allPermissions)];
       
-      // Clear cache for all users with this role
-      await clearCacheForRoleUsers(roleId);
+      // Sync permissions
+      await syncRolePermissions(roleId, uniquePermissions, existingRole.tenantId);
+      
+      // Clear permission cache
+      permissionCache.clearPermissionCache();
     }
     
     return updatedRole;
   } catch (error) {
-    logger.error('Update role error:', {
+    logger.error('Error updating role:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       roleId
@@ -373,192 +503,12 @@ export async function deleteRole(roleId: number): Promise<boolean> {
 }
 
 /**
- * Sync role permissions
- */
-export async function syncRolePermissions(roleId: number, permissionNames: string[]): Promise<boolean> {
-  try {
-    // Get permission IDs
-    const permissionEntries = await db
-      .select()
-      .from(permissions)
-      .where(inArray(permissions.name, permissionNames));
-    
-    const permissionIds = permissionEntries.map(p => p.id);
-    
-    // Delete existing role permissions
-    await db
-      .delete(rolePermissions)
-      .where(eq(rolePermissions.roleId, roleId));
-    
-    // Insert new role permissions
-    if (permissionIds.length > 0) {
-      await db
-        .insert(rolePermissions)
-        .values(
-          permissionIds.map(permissionId => ({
-            roleId,
-            permissionId,
-          }))
-        );
-    }
-    
-    return true;
-  } catch (error) {
-    logger.error('Sync role permissions error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      roleId,
-      permissionCount: permissionNames.length
-    });
-    throw error;
-  }
-}
-
-/**
- * Add permission to role
- */
-export async function addPermissionToRole(roleId: number, permissionName: string): Promise<boolean> {
-  try {
-    // Check if role exists
-    const role = await db
-      .select()
-      .from(roles)
-      .where(eq(roles.id, roleId))
-      .limit(1)
-      .then(rows => rows[0]);
-    
-    if (!role) {
-      throw new Error('Role not found');
-    }
-    
-    // Check if permission exists
-    const permission = await db
-      .select()
-      .from(permissions)
-      .where(eq(permissions.name, permissionName))
-      .limit(1)
-      .then(rows => rows[0]);
-    
-    if (!permission) {
-      throw new Error('Permission not found');
-    }
-    
-    // Check if role already has this permission
-    const existingPermission = await db
-      .select()
-      .from(rolePermissions)
-      .where(
-        and(
-          eq(rolePermissions.roleId, roleId),
-          eq(rolePermissions.permissionId, permission.id)
-        )
-      )
-      .limit(1);
-    
-    if (existingPermission.length > 0) {
-      return true; // Role already has this permission
-    }
-    
-    // Add permission to role
-    await db
-      .insert(rolePermissions)
-      .values({
-        roleId,
-        permissionId: permission.id,
-      });
-    
-    // Clear cache for all users with this role
-    await clearCacheForRoleUsers(roleId);
-    
-    return true;
-  } catch (error) {
-    logger.error('Add permission to role error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      roleId,
-      permissionName
-    });
-    throw error;
-  }
-}
-
-/**
- * Remove permission from role
- */
-export async function removePermissionFromRole(roleId: number, permissionName: string): Promise<boolean> {
-  try {
-    // Check if permission exists
-    const permission = await db
-      .select()
-      .from(permissions)
-      .where(eq(permissions.name, permissionName))
-      .limit(1)
-      .then(rows => rows[0]);
-    
-    if (!permission) {
-      throw new Error('Permission not found');
-    }
-    
-    // Delete role permission
-    await db
-      .delete(rolePermissions)
-      .where(
-        and(
-          eq(rolePermissions.roleId, roleId),
-          eq(rolePermissions.permissionId, permission.id)
-        )
-      );
-    
-    // Clear cache for all users with this role
-    await clearCacheForRoleUsers(roleId);
-    
-    return true;
-  } catch (error) {
-    logger.error('Remove permission from role error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      roleId,
-      permissionName
-    });
-    throw error;
-  }
-}
-
-/**
- * Clear cache for all users with a specific role
- */
-async function clearCacheForRoleUsers(roleId: number): Promise<void> {
-  try {
-    // Get all users with this role
-    const userRoleEntries = await db
-      .select({
-        userId: userRoles.userId,
-      })
-      .from(userRoles)
-      .where(eq(userRoles.roleId, roleId));
-    
-    // Clear cache for each user
-    for (const { userId } of userRoleEntries) {
-      await permissionCache.clearUserPermissionsCache(userId);
-    }
-  } catch (error) {
-    logger.error('Clear cache for role users error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      roleId
-    });
-  }
-}
-
-/**
  * Count users with a specific role
  */
 export async function countUsersWithRole(roleId: number): Promise<number> {
   try {
     const result = await db
-      .select({
-        count: sql<number>`count(*)`,
-      })
+      .select({ count: sql<number>`count(*)` })
       .from(userRoles)
       .where(eq(userRoles.roleId, roleId));
     
@@ -574,66 +524,20 @@ export async function countUsersWithRole(roleId: number): Promise<number> {
 }
 
 /**
- * Create role from template
- */
-export async function createRoleFromTemplate(template: RoleTemplate, tenantId?: number): Promise<Role | null> {
-  try {
-    const roleName = tenantId ? `${template.name}-tenant-${tenantId}` : template.name;
-    
-    return await createRole({
-      name: roleName,
-      description: template.description,
-      permissions: template.permissions,
-      inheritsFrom: template.inheritsFrom
-    });
-  } catch (error) {
-    logger.error('Create role from template error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      templateName: template.name,
-      tenantId
-    });
-    throw error;
-  }
-}
-
-/**
- * Set role inheritance relationship
+ * Set role inheritance
  */
 export async function setRoleInheritance(childRoleId: number, parentRoleId: number): Promise<boolean> {
   try {
     // Check for circular inheritance
-    const isCircular = await wouldCreateCircularInheritance(childRoleId, parentRoleId);
-    if (isCircular) {
-      throw new Error('Circular role inheritance detected');
+    const parentInherits = await getInheritedRoles(parentRoleId);
+    if (parentInherits.some(role => role.id === childRoleId)) {
+      throw new Error('Circular inheritance detected');
     }
     
-    // Store inheritance relationship in the roleInheritance table
-    try {
-      await db
-        .insert(roleInheritance)
-        .values({
-          childRoleId,
-          parentRoleId,
-        });
-    } catch (insertError) {
-      // If the relationship already exists, we can ignore the error
-      // This is likely a unique constraint violation
-      const exists = await db
-        .select()
-        .from(roleInheritance)
-        .where(
-          and(
-            eq(roleInheritance.childRoleId, childRoleId),
-            eq(roleInheritance.parentRoleId, parentRoleId)
-          )
-        )
-        .limit(1);
-      
-      if (exists.length === 0) {
-        throw insertError;
-      }
-    }
+    await db.insert(roleInheritance).values({
+      childRoleId,
+      parentRoleId,
+    });
     
     return true;
   } catch (error) {
@@ -643,7 +547,7 @@ export async function setRoleInheritance(childRoleId: number, parentRoleId: numb
       childRoleId,
       parentRoleId
     });
-    throw error;
+    return false;
   }
 }
 
@@ -652,7 +556,7 @@ export async function setRoleInheritance(childRoleId: number, parentRoleId: numb
  */
 export async function clearRoleInheritance(roleId: number): Promise<boolean> {
   try {
-    // Delete all inheritance relationships where this role is the child
+    // Delete where this role is a child
     await db
       .delete(roleInheritance)
       .where(eq(roleInheritance.childRoleId, roleId));
@@ -664,7 +568,7 @@ export async function clearRoleInheritance(roleId: number): Promise<boolean> {
       stack: error instanceof Error ? error.stack : undefined,
       roleId
     });
-    throw error;
+    return false;
   }
 }
 
@@ -673,7 +577,7 @@ export async function clearRoleInheritance(roleId: number): Promise<boolean> {
  */
 export async function getInheritedRoles(roleId: number): Promise<Role[]> {
   try {
-    // Get parent roles from the roleInheritance table
+    // Get parent role IDs from the roleInheritance table
     const parentRoleIds = await db
       .select({ parentRoleId: roleInheritance.parentRoleId })
       .from(roleInheritance)
@@ -689,7 +593,16 @@ export async function getInheritedRoles(roleId: number): Promise<Role[]> {
       .from(roles)
       .where(inArray(roles.id, parentRoleIds.map(r => r.parentRoleId)));
     
-    return parentRoles;
+    // Recursively get inherited roles from parent roles
+    const inheritedRoles = [];
+    for (const parentRole of parentRoles) {
+      inheritedRoles.push(parentRole);
+      
+      const grandparentRoles = await getInheritedRoles(parentRole.id);
+      inheritedRoles.push(...grandparentRoles);
+    }
+    
+    return inheritedRoles;
   } catch (error) {
     logger.error('Get inherited roles error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -697,6 +610,153 @@ export async function getInheritedRoles(roleId: number): Promise<Role[]> {
       roleId
     });
     return [];
+  }
+}
+
+/**
+ * Sync role permissions
+ */
+export async function syncRolePermissions(roleId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+  try {
+    // Delete existing permissions for the role
+    await db
+      .delete(rolePermissions)
+      .where(eq(rolePermissions.roleId, roleId));
+    
+    if (permissionNames.length === 0) {
+      return true;
+    }
+    
+    // Get permission IDs
+    const permissionsList = await db
+      .select()
+      .from(permissions)
+      .where(
+        and(
+          inArray(permissions.name, permissionNames),
+          tenantId ? eq(permissions.tenantId, tenantId) : isNull(permissions.tenantId)
+        )
+      );
+    
+    // Create new permissions if needed
+    const missingPermissions = permissionNames.filter(
+      name => !permissionsList.some(p => p.name === name)
+    );
+    
+    for (const missingPermission of missingPermissions) {
+      const [newPermission] = await db
+        .insert(permissions)
+        .values({
+          name: missingPermission,
+          description: `Auto-created for role ${roleId}`,
+          tenantId: tenantId || null,
+        })
+        .returning();
+      
+      if (newPermission) {
+        permissionsList.push(newPermission);
+      }
+    }
+    
+    // Insert new permissions for the role
+    for (const permission of permissionsList) {
+      await db
+        .insert(rolePermissions)
+        .values({
+          roleId,
+          permissionId: permission.id,
+        });
+    }
+    
+    // Clear permission cache
+    permissionCache.clearPermissionCache();
+    
+    return true;
+  } catch (error) {
+    logger.error('Sync role permissions error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      roleId,
+      permissionNames
+    });
+    return false;
+  }
+}
+
+/**
+ * Get all permissions for a role (including inherited)
+ */
+export async function getAllRolePermissions(roleId: number): Promise<Permission[]> {
+  try {
+    // Get direct permissions
+    const directPermissions = await db
+      .select({ permission: permissions })
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(eq(rolePermissions.roleId, roleId))
+      .then(rows => rows.map(row => row.permission));
+    
+    // Get inherited roles
+    const inheritedRoles = await getInheritedRoles(roleId);
+    
+    if (inheritedRoles.length === 0) {
+      return directPermissions;
+    }
+    
+    // Get permissions from inherited roles
+    const inheritedPermissions = [];
+    for (const inheritedRole of inheritedRoles) {
+      const rolePermissions = await db
+        .select({ permission: permissions })
+        .from(rolePermissions)
+        .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+        .where(eq(rolePermissions.roleId, inheritedRole.id))
+        .then(rows => rows.map(row => row.permission));
+      
+      inheritedPermissions.push(...rolePermissions);
+    }
+    
+    // Combine direct and inherited permissions, removing duplicates
+    const allPermissions = [...directPermissions];
+    for (const permission of inheritedPermissions) {
+      if (!allPermissions.some(p => p.id === permission.id)) {
+        allPermissions.push(permission);
+      }
+    }
+    
+    return allPermissions;
+  } catch (error) {
+    logger.error('Get all role permissions error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      roleId
+    });
+    return [];
+  }
+}
+
+/**
+ * Create role from template
+ */
+export async function createRoleFromTemplate(template: RoleTemplate, tenantId?: number): Promise<Role | null> {
+  try {
+    const roleName = tenantId ? `${template.name}-tenant-${tenantId}` : template.name;
+    
+    return await createRole({
+      name: roleName,
+      description: template.description,
+      permissions: template.permissions,
+      inheritsFrom: template.inheritsFrom,
+      tenantId
+    });
+  } catch (error) {
+    logger.error('Create role from template error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      templateName: template.name,
+      tenantId
+    });
+    throw error;
   }
 }
 
@@ -733,85 +793,99 @@ export async function getRolesInheritingFrom(parentRoleId: number): Promise<Role
 }
 
 /**
- * Check if adding an inheritance relationship would create a circular dependency
+ * Copy roles from one tenant to another
  */
-async function wouldCreateCircularInheritance(childRoleId: number, parentRoleId: number): Promise<boolean> {
-  // If they're the same, it's circular
-  if (childRoleId === parentRoleId) {
+export async function copyTenantRoles(sourceTenantId: number, targetTenantId: number): Promise<boolean> {
+  try {
+    // Get source tenant's roles
+    const sourceRoles = await getTenantRoles(sourceTenantId, false);
+    
+    // Create roles in target tenant
+    for (const sourceRole of sourceRoles) {
+      // Check if role already exists in target tenant
+      const existingRole = await db
+        .select()
+        .from(roles)
+        .where(
+          and(
+            eq(roles.name, sourceRole.name),
+            eq(roles.tenantId, targetTenantId)
+          )
+        )
+        .limit(1)
+        .then(rows => rows[0] || null);
+      
+      if (!existingRole) {
+        // Create new role
+        await createRole({
+          name: sourceRole.name,
+          description: sourceRole.description,
+          permissions: sourceRole.permissions,
+          tenantId: targetTenantId
+        });
+      }
+    }
+    
     return true;
+  } catch (error) {
+    logger.error('Copy tenant roles error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      sourceTenantId,
+      targetTenantId
+    });
+    return false;
   }
-  
-  // Check if parent inherits from child (directly or indirectly)
-  const visited = new Set<number>();
-  const toVisit = [parentRoleId];
-  
-  while (toVisit.length > 0) {
-    const currentRoleId = toVisit.pop()!;
-    
-    if (visited.has(currentRoleId)) {
-      continue;
-    }
-    
-    visited.add(currentRoleId);
-    
-    // Get all roles that the current role inherits from
-    const inheritedRoleIds = await db
-      .select({ parentRoleId: roleInheritance.parentRoleId })
-      .from(roleInheritance)
-      .where(eq(roleInheritance.childRoleId, currentRoleId));
-    
-    // If any parent inherits from child, it would create a cycle
-    if (inheritedRoleIds.some(r => r.parentRoleId === childRoleId)) {
-      return true;
-    }
-    
-    // Add parents to visit
-    toVisit.push(...inheritedRoleIds.map(r => r.parentRoleId));
-  }
-  
-  return false;
 }
 
 /**
- * Get all permissions for a role, including inherited permissions
+ * Inherit roles from parent tenant
  */
-export async function getAllRolePermissions(roleId: number): Promise<Permission[]> {
+export async function inheritRolesFromParentTenant(tenantId: number): Promise<boolean> {
   try {
-    // Get direct permissions
-    const directPermissions = await db
-      .select({
-        permission: permissions,
-      })
-      .from(rolePermissions)
-      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-      .where(eq(rolePermissions.roleId, roleId));
+    // Get tenant
+    const tenant = await tenantService.getTenantById(tenantId);
     
-    const result = directPermissions.map(r => r.permission);
-    
-    // Get inherited permissions
-    const inheritedRoleIds = await db
-      .select({ parentRoleId: roleInheritance.parentRoleId })
-      .from(roleInheritance)
-      .where(eq(roleInheritance.childRoleId, roleId));
-    
-    // For each inherited role, get its permissions
-    for (const { parentRoleId } of inheritedRoleIds) {
-      const parentPermissions = await getAllRolePermissions(parentRoleId);
-      result.push(...parentPermissions);
+    if (!tenant || !tenant.parentId || !tenant.inheritSettings) {
+      return false;
     }
     
-    // Remove duplicates by ID
-    const uniquePermissions = result.filter((permission, index, self) =>
-      index === self.findIndex(p => p.id === permission.id)
-    );
+    // Get parent tenant's roles
+    const parentRoles = await getTenantRoles(tenant.parentId, false);
     
-    return uniquePermissions;
+    // Create or update roles in child tenant
+    for (const parentRole of parentRoles) {
+      // Check if role already exists in child tenant
+      const existingRole = await db
+        .select()
+        .from(roles)
+        .where(
+          and(
+            eq(roles.name, parentRole.name),
+            eq(roles.tenantId, tenantId)
+          )
+        )
+        .limit(1)
+        .then(rows => rows[0] || null);
+      
+      if (!existingRole) {
+        // Create new role that inherits from parent role
+        await createRole({
+          name: parentRole.name,
+          description: `Inherited from parent tenant: ${parentRole.description || parentRole.name}`,
+          permissions: parentRole.permissions,
+          tenantId: tenantId
+        });
+      }
+    }
+    
+    return true;
   } catch (error) {
-    logger.error('Get all role permissions error:', {
+    logger.error('Inherit roles from parent tenant error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      roleId
+      tenantId
     });
-    return [];
+    return false;
   }
 } 

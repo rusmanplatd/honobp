@@ -32,6 +32,17 @@ Hono BP is a boilerplate for building APIs with [Hono](https://hono.dev/) and [B
 - **Docker**: Docker and Docker Compose support
 - **CI/CD**: GitHub Actions workflows
 
+## Tenant, User, and Role Features
+
+HonoBP includes advanced tenant, user, and role management features:
+
+- **Hierarchical Tenants**: Support for parent-child tenant relationships with settings inheritance
+- **Tenant-Specific User Attributes**: Store custom attributes for users per tenant
+- **Cross-Tenant Role Inheritance**: Inherit roles and permissions across tenant hierarchy
+- **Feature Flag Inheritance**: Centralized feature management with inheritance from parent tenants
+
+For more details, see [Tenant, User, and Role Improvements](docs/tenant-user-role-improvements.md).
+
 ## Getting Started
 
 ### Prerequisites

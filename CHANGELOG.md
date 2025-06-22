@@ -77,6 +77,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added service worker for handling push notifications in the background
   - Created a demo page for testing web push notifications
   - Added script to generate VAPID keys for secure authentication
+- Tenant hierarchy support with parent-child relationships
+- Settings inheritance between parent and child tenants
+- Tenant-specific user attributes and status
+- Cross-tenant role inheritance
+- Feature flag inheritance from parent tenants
+- API endpoints for tenant tree traversal
+- Documentation for tenant, user, and role improvements
 
 ### Changed
 - Enhanced OAuth utility functions with additional flow support

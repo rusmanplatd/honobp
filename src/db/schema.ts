@@ -11,6 +11,8 @@ export const tenants = pgTable('tenants', {
   branding: jsonb('branding').default('{}'),
   usageQuota: integer('usage_quota'),
   usageCount: integer('usage_count').default(0),
+  parentId: integer('parent_id').references(() => tenants.id, { onDelete: 'set null' }),
+  inheritSettings: boolean('inherit_settings').default(true),
   lastActivityAt: timestamp('last_activity_at').defaultNow(),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
@@ -66,7 +68,10 @@ export const userTenants = pgTable('user_tenants', {
   color: varchar('color', { length: 20 }),
   icon: varchar('icon', { length: 100 }),
   order: integer('order').default(0),
+  attributes: jsonb('attributes').$type<Record<string, any>>().default({}),
+  status: varchar('status', { length: 50 }).default('active').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.tenantId),
