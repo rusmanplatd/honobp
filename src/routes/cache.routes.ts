@@ -8,7 +8,11 @@ import {
   cacheKeysResponseSchema,
   cacheStatsResponseSchema,
   cacheTagResponseSchema,
-  cacheSetRequestSchema
+  cacheSetRequestSchema,
+  listKeysQuerySchema,
+  namespaceQuerySchema,
+  tagParamsSchema,
+  keyParamsSchema
 } from '../controllers/cache.controller';
 
 // Create router
@@ -33,10 +37,7 @@ router.openapi(
     summary: 'List cache keys',
     description: 'Returns all cache keys matching a pattern',
     request: {
-      query: z.object({
-        pattern: z.string().min(1).max(255),
-        namespace: z.string().optional()
-      })
+      query: listKeysQuerySchema
     },
     responses: {
       200: {
@@ -104,12 +105,8 @@ router.openapi(
     summary: 'Invalidate cache by tag',
     description: 'Invalidates all cache items with the specified tag',
     request: {
-      params: z.object({
-        tag: z.string().min(1).max(255)
-      }),
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      params: tagParamsSchema,
+      query: namespaceQuerySchema
     },
     responses: {
       200: {
@@ -142,12 +139,8 @@ router.openapi(
     summary: 'Get cache item',
     description: 'Retrieves a cache item by key',
     request: {
-      params: z.object({
-        key: z.string().min(1).max(255)
-      }),
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      params: keyParamsSchema,
+      query: namespaceQuerySchema
     },
     responses: {
       200: {
@@ -195,9 +188,7 @@ router.openapi(
           }
         }
       },
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      query: namespaceQuerySchema
     },
     responses: {
       200: {
@@ -230,12 +221,8 @@ router.openapi(
     summary: 'Delete cache items by tag',
     description: 'Deletes all cache items with the specified tag',
     request: {
-      params: z.object({
-        tag: z.string().min(1).max(255)
-      }),
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      params: tagParamsSchema,
+      query: namespaceQuerySchema
     },
     responses: {
       200: {
@@ -268,12 +255,8 @@ router.openapi(
     summary: 'Delete cache item',
     description: 'Deletes a cache item by key',
     request: {
-      params: z.object({
-        key: z.string().min(1).max(255)
-      }),
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      params: keyParamsSchema,
+      query: namespaceQuerySchema
     },
     responses: {
       200: {
@@ -306,9 +289,7 @@ router.openapi(
     summary: 'Flush cache',
     description: 'Deletes all cache items',
     request: {
-      query: z.object({
-        namespace: z.string().optional()
-      })
+      query: namespaceQuerySchema
     },
     responses: {
       200: {

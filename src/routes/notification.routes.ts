@@ -8,7 +8,8 @@ import {
   notificationListResponseSchema,
   unreadCountResponseSchema,
   successResponseSchema,
-  createNotificationSchema
+  createNotificationSchema,
+  getUserNotificationsQuerySchema
 } from '../controllers/notification.controller';
 
 // Create router
@@ -29,11 +30,7 @@ router.openapi(
     summary: 'Get user notifications',
     description: 'Retrieves notifications for the authenticated user',
     request: {
-      query: z.object({
-        limit: z.string().regex(/^\d+$/).optional(),
-        offset: z.string().regex(/^\d+$/).optional(),
-        includeRead: z.string().regex(/^(true|false)$/).optional(),
-      }),
+      query: getUserNotificationsQuerySchema,
     },
     responses: {
       200: {

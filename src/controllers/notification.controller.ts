@@ -166,6 +166,13 @@ export const paginationSchema = z.object({
   includeRead: z.coerce.boolean().default(true),
 });
 
+// Query parameter schema for getUserNotifications
+export const getUserNotificationsQuerySchema = z.object({
+  limit: z.string().regex(/^\d+$/).optional(),
+  offset: z.string().regex(/^\d+$/).optional(),
+  includeRead: z.string().regex(/^(true|false)$/).optional(),
+});
+
 // Get current user ID from the context
 function getCurrentUserId(c: Context): number | null {
   const user = c.get('user');

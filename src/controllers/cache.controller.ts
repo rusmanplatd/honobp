@@ -33,6 +33,28 @@ export const cacheTagSchema = z.object({
   tag: z.string().min(1).max(255),
 });
 
+// Query and params schemas for routes
+export const listKeysQuerySchema = z.object({
+  pattern: z.string().min(1).max(255),
+  namespace: z.string().optional()
+});
+
+export const namespaceQuerySchema = z.object({
+  namespace: z.string().optional()
+});
+
+export const tagParamsSchema = z.object({
+  tag: z.string().min(1).max(255)
+});
+
+export const keyParamsSchema = z.object({
+  key: z.string().min(1).max(255)
+});
+
+export const tagParamsWithNamespaceSchema = z.object({
+  tag: z.string().min(1).max(255)
+});
+
 // Response schemas
 export const cacheItemResponseSchema = z.object({
   success: z.boolean(),

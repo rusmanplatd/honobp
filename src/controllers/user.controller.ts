@@ -37,6 +37,11 @@ export const errorResponseSchema = z.object({
   message: z.string()
 });
 
+// Schema for user ID parameter
+export const userIdParamSchema = z.object({
+  id: z.string().transform(val => parseInt(val, 10))
+});
+
 // Get all users with pagination, filtering and sorting
 export async function getAllUsers(c: Context) {
   try {

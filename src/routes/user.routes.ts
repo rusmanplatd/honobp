@@ -19,7 +19,8 @@ import {
   userSchema,
   userResponseSchema,
   usersResponseSchema,
-  errorResponseSchema
+  errorResponseSchema,
+  userIdParamSchema
 } from '../controllers/user.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
 
@@ -66,9 +67,7 @@ router.openapi(
     summary: 'Get user by ID',
     description: 'Returns a user by ID',
     request: {
-      params: z.object({
-        id: z.string().transform(val => parseInt(val, 10))
-      })
+      params: userIdParamSchema
     },
     responses: {
       200: {

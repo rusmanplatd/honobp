@@ -20,6 +20,10 @@ export const responseSchema = z.object({
   message: z.string(),
 });
 
+export const verificationStatusSchema = z.object({
+  verified: z.boolean(),
+});
+
 /**
  * Verify email with token
  */
