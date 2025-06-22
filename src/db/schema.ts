@@ -416,6 +416,7 @@ export type NewNotificationDelivery = typeof notificationDeliveries.$inferInsert
 export const notificationPreferences = pgTable('notification_preferences', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
   category: varchar('category', { length: 100 }).notNull(), // 'security', 'marketing', 'updates', etc.
   channels: jsonb('channels').default('[]'), // Array of enabled channels for this category
   enabled: boolean('enabled').default(true),
@@ -448,6 +449,7 @@ export type NewNotificationWebsocketDevice = typeof notificationWebsocketDevices
 export const userPreferences = pgTable('user_preferences', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }),
   theme: varchar('theme', { length: 50 }).default('light'),
   language: varchar('language', { length: 10 }).default('en'),
   timezone: varchar('timezone', { length: 50 }).default('UTC'),

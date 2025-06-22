@@ -125,7 +125,7 @@ export class NotificationService {
       const channels = options.channels || [NotificationChannel.IN_APP];
       
       // Get user's notification preferences
-      const preferences = await this.getUserNotificationPreferences(options.userId);
+      const preferences = await this.getUserNotificationPreferences(options.userId, options.tenantId);
       
       // Send through each channel
       const deliveryPromises = channels.map(async (channel) => {
@@ -214,9 +214,26 @@ export class NotificationService {
   /**
    * Get user's notification preferences
    */
-  async getUserNotificationPreferences(userId: number): Promise<NotificationPreference[]> {
-    return db.select().from(notificationPreferences)
-      .where(eq(notificationPreferences.userId, userId));
+  async getUserNotificationPreferences(userId: number, tenantId?: number): Promise<NotificationPreference[]> {
+    try {
+      let query = db.select().from(notificationPreferences)
+        .where(eq(notificationPreferences.userId, userId));
+      
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notificationPreferences.tenantId, tenantId));
+      }
+      
+      return await query;
+    } catch (error) {
+      logger.error('Error getting user notification preferences', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return [];
+    }
   }
 
   /**
@@ -402,41 +419,60 @@ export class NotificationService {
     userId: number, 
     page = 1, 
     limit = 10, 
-    status?: NotificationStatus
+    status?: NotificationStatus,
+    tenantId?: number
   ): Promise<{ notifications: Notification[], total: number }> {
     try {
+      // Calculate offset
       const offset = (page - 1) * limit;
       
-      // Build query conditions
-      const conditions = [eq(notifications.userId, userId)];
-      
-      if (status) {
-        conditions.push(eq(notifications.status, status));
-      }
-      
-      // Get notifications
-      const notificationsList = await db.select()
-        .from(notifications)
-        .where(and(...conditions))
+      // Build query
+      let query = db.select().from(notifications)
+        .where(eq(notifications.userId, userId))
         .orderBy(desc(notifications.createdAt))
         .limit(limit)
         .offset(offset);
       
+      // Add status filter if provided
+      if (status) {
+        query = query.where(eq(notifications.status, status));
+      }
+      
+      // Add tenant filter if provided
+      if (tenantId) {
+        query = query.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      // Execute query
+      const results = await query;
+      
       // Get total count
-      const [{ count }] = await db.select({
-        count: sql<number>`count(*)`,
-      })
-      .from(notifications)
-      .where(and(...conditions));
+      let countQuery = db.select({ count: sql<number>`count(*)` })
+        .from(notifications)
+        .where(eq(notifications.userId, userId));
+      
+      // Add status filter to count query if provided
+      if (status) {
+        countQuery = countQuery.where(eq(notifications.status, status));
+      }
+      
+      // Add tenant filter to count query if provided
+      if (tenantId) {
+        countQuery = countQuery.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      const countResult = await countQuery;
+      const total = countResult[0]?.count || 0;
       
       return {
-        notifications: notificationsList,
-        total: count,
+        notifications: results,
+        total,
       };
     } catch (error) {
       logger.error('Failed to get user notifications', {
         error: error instanceof Error ? error.message : 'Unknown error',
         userId,
+        tenantId,
       });
       
       return {
@@ -449,12 +485,12 @@ export class NotificationService {
   /**
    * Mark notification as read
    */
-  async markNotificationAsRead(id: number, userId: number): Promise<boolean> {
+  async markNotificationAsRead(id: number, userId: number, tenantId?: number): Promise<boolean> {
     try {
-      const result = await db.update(notifications)
-        .set({ 
+      let query = db.update(notifications)
+        .set({
           status: NotificationStatus.READ,
-          readAt: new Date()
+          readAt: new Date(),
         })
         .where(
           and(
@@ -463,12 +499,19 @@ export class NotificationService {
           )
         );
       
-      return true;
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      const result = await query.returning();
+      return result.length > 0;
     } catch (error) {
       logger.error('Failed to mark notification as read', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        notificationId: id,
+        id,
         userId,
+        tenantId,
       });
       
       return false;
@@ -478,12 +521,12 @@ export class NotificationService {
   /**
    * Mark all notifications as read
    */
-  async markAllNotificationsAsRead(userId: number): Promise<boolean> {
+  async markAllNotificationsAsRead(userId: number, tenantId?: number): Promise<boolean> {
     try {
-      await db.update(notifications)
-        .set({ 
+      let query = db.update(notifications)
+        .set({
           status: NotificationStatus.READ,
-          readAt: new Date()
+          readAt: new Date(),
         })
         .where(
           and(
@@ -492,11 +535,18 @@ export class NotificationService {
           )
         );
       
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      await query;
       return true;
     } catch (error) {
       logger.error('Failed to mark all notifications as read', {
         error: error instanceof Error ? error.message : 'Unknown error',
         userId,
+        tenantId,
       });
       
       return false;
@@ -506,9 +556,9 @@ export class NotificationService {
   /**
    * Delete notification
    */
-  async deleteNotification(id: number, userId: number): Promise<boolean> {
+  async deleteNotification(id: number, userId: number, tenantId?: number): Promise<boolean> {
     try {
-      await db.delete(notifications)
+      let query = db.delete(notifications)
         .where(
           and(
             eq(notifications.id, id),
@@ -516,12 +566,19 @@ export class NotificationService {
           )
         );
       
-      return true;
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      const result = await query.returning();
+      return result.length > 0;
     } catch (error) {
       logger.error('Failed to delete notification', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        notificationId: id,
+        id,
         userId,
+        tenantId,
       });
       
       return false;
@@ -537,39 +594,43 @@ export class NotificationService {
     limit = 10
   ): Promise<{ templates: NotificationTemplate[], total: number }> {
     try {
+      // Calculate offset
       const offset = (page - 1) * limit;
       
-      // Build query conditions
-      const conditions = [];
-      
-      if (tenantId) {
-        conditions.push(
-          eq(notificationTemplates.tenantId, tenantId)
-        );
-      } else {
-        conditions.push(
-          isNull(notificationTemplates.tenantId)
-        );
-      }
-      
-      // Get templates
-      const templates = await db.select()
-        .from(notificationTemplates)
-        .where(and(...conditions))
+      // Build query
+      let query = db.select().from(notificationTemplates)
         .orderBy(desc(notificationTemplates.createdAt))
         .limit(limit)
         .offset(offset);
       
+      // Add tenant filter
+      if (tenantId !== undefined) {
+        // Get templates that are either system-wide (null tenantId) or specific to this tenant
+        query = query.where(
+          sql`${notificationTemplates.tenantId} IS NULL OR ${notificationTemplates.tenantId} = ${tenantId}`
+        );
+      }
+      
+      // Execute query
+      const results = await query;
+      
       // Get total count
-      const [{ count }] = await db.select({
-        count: sql<number>`count(*)`,
-      })
-      .from(notificationTemplates)
-      .where(and(...conditions));
+      let countQuery = db.select({ count: sql<number>`count(*)` })
+        .from(notificationTemplates);
+      
+      // Add tenant filter to count query
+      if (tenantId !== undefined) {
+        countQuery = countQuery.where(
+          sql`${notificationTemplates.tenantId} IS NULL OR ${notificationTemplates.tenantId} = ${tenantId}`
+        );
+      }
+      
+      const countResult = await countQuery;
+      const total = countResult[0]?.count || 0;
       
       return {
-        templates,
-        total: count,
+        templates: results,
+        total,
       };
     } catch (error) {
       logger.error('Failed to get notification templates', {
@@ -669,63 +730,66 @@ export class NotificationService {
   }
 
   /**
-   * Update user notification preferences
+   * Update notification preferences
    */
   async updateNotificationPreferences(
     userId: number,
     category: string,
     channels: string[],
-    enabled: boolean
+    enabled: boolean,
+    tenantId?: number
   ): Promise<NotificationPreference | null> {
     try {
-      // Check if preference exists
-      const existingPreference = await db.select()
-        .from(notificationPreferences)
+      // Check if preference already exists
+      let query = db.select().from(notificationPreferences)
         .where(
           and(
             eq(notificationPreferences.userId, userId),
             eq(notificationPreferences.category, category)
           )
-        )
-        .limit(1);
+        );
       
-      if (existingPreference.length > 0) {
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notificationPreferences.tenantId, tenantId));
+      }
+      
+      const existingPrefs = await query;
+      
+      if (existingPrefs.length > 0) {
         // Update existing preference
-        const [updatedPreference] = await db.update(notificationPreferences)
+        const [updatedPref] = await db.update(notificationPreferences)
           .set({
-            channels: JSON.stringify(channels),
+            channels: channels as any,
             enabled,
             updatedAt: new Date()
           })
-          .where(
-            and(
-              eq(notificationPreferences.userId, userId),
-              eq(notificationPreferences.category, category)
-            )
-          )
+          .where(eq(notificationPreferences.id, existingPrefs[0].id))
           .returning();
         
-        return updatedPreference || null;
+        return updatedPref || null;
       } else {
         // Create new preference
-        const [newPreference] = await db.insert(notificationPreferences)
+        const [newPref] = await db.insert(notificationPreferences)
           .values({
             userId,
+            tenantId,
             category,
-            channels: JSON.stringify(channels),
-            enabled
+            channels: channels as any,
+            enabled,
           })
           .returning();
         
-        return newPreference || null;
+        return newPref || null;
       }
     } catch (error) {
       logger.error('Failed to update notification preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
         userId,
         category,
+        tenantId
       });
-      
       return null;
     }
   }
@@ -733,24 +797,29 @@ export class NotificationService {
   /**
    * Get unread notification count
    */
-  async getUnreadNotificationCount(userId: number): Promise<number> {
+  async getUnreadNotificationCount(userId: number, tenantId?: number): Promise<number> {
     try {
-      const [{ count }] = await db.select({
-        count: sql<number>`count(*)`,
-      })
-      .from(notifications)
-      .where(
-        and(
-          eq(notifications.userId, userId),
-          eq(notifications.status, NotificationStatus.UNREAD)
-        )
-      );
+      let query = db.select({ count: sql<number>`count(*)` })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.status, NotificationStatus.UNREAD)
+          )
+        );
       
-      return count;
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(notifications.tenantId, tenantId));
+      }
+      
+      const result = await query;
+      return result[0]?.count || 0;
     } catch (error) {
       logger.error('Failed to get unread notification count', {
         error: error instanceof Error ? error.message : 'Unknown error',
         userId,
+        tenantId,
       });
       
       return 0;

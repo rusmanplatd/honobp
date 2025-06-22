@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { getTenantId } from './tenantUtils';
+import { eq, and, isNull, or } from 'drizzle-orm';
 
 /**
  * Apply tenant isolation to a database query
@@ -83,4 +84,49 @@ export function isResourceOwnedByTenant(resourceTenantId: number | null | undefi
 export function isResourceOwnedByContextTenant(c: Context, resourceTenantId: number | null | undefined): boolean {
   const tenantId = getTenantId(c);
   return isResourceOwnedByTenant(resourceTenantId, tenantId);
+}
+
+/**
+ * Apply tenant isolation to a query, including system-wide resources (null tenantId)
+ * @param query The database query object
+ * @param tenantId The tenant ID
+ * @param table The table object
+ * @param tenantColumn The column name for tenant ID (default: 'tenantId')
+ * @returns The query with tenant isolation applied
+ */
+export function withTenantQuery<T extends { where: Function }>(
+  query: T, 
+  tenantId: number | undefined | null, 
+  table: any, 
+  tenantColumn = 'tenantId'
+): T {
+  if (!query || !tenantId) return query;
+  
+  // Apply tenant filter: either matches tenantId or is null (system-wide)
+  return query.where(
+    or(
+      eq(table[tenantColumn], tenantId),
+      isNull(table[tenantColumn])
+    )
+  ) as T;
+}
+
+/**
+ * Apply tenant isolation to a query from context, including system-wide resources
+ * @param c The Hono context
+ * @param query The database query object
+ * @param table The table object
+ * @param tenantColumn The column name for tenant ID (default: 'tenantId')
+ * @returns The query with tenant isolation applied
+ */
+export function withTenantQueryFromContext<T extends { where: Function }>(
+  c: Context, 
+  query: T, 
+  table: any, 
+  tenantColumn = 'tenantId'
+): T {
+  const tenantId = getTenantId(c);
+  if (!tenantId) return query;
+  
+  return withTenantQuery(query, tenantId, table, tenantColumn);
 } 

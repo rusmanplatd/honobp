@@ -2,8 +2,12 @@ import { Hono } from 'hono';
 import * as notificationController from '../controllers/notification.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
+import { tenantMiddleware, requireTenantMiddleware } from '../middlewares/tenant';
 
 const app = new Hono();
+
+// Apply tenant middleware to all routes
+app.use('/*', tenantMiddleware);
 
 // User notification routes
 app.use('/*', authMiddleware);
@@ -27,8 +31,9 @@ app.delete('/:id', notificationController.deleteNotification);
 app.get('/preferences', notificationController.getNotificationPreferences);
 app.put('/preferences', notificationController.updateNotificationPreferences);
 
-// Admin routes - require special permissions
+// Admin routes - require special permissions and tenant
 app.use('/admin/*', permissionMiddleware('notifications:manage'));
+app.use('/admin/*', requireTenantMiddleware);
 
 // Send notification to user (admin only)
 app.post('/admin/send/:userId', notificationController.sendNotification);
@@ -36,7 +41,5 @@ app.post('/admin/send/:userId', notificationController.sendNotification);
 // Notification templates (admin only)
 app.get('/admin/templates', notificationController.getNotificationTemplates);
 app.post('/admin/templates', notificationController.createNotificationTemplate);
-app.put('/admin/templates/:id', notificationController.updateNotificationTemplate);
-app.delete('/admin/templates/:id', notificationController.deleteNotificationTemplate);
 
 export default app; 

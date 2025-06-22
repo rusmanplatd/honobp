@@ -6,6 +6,7 @@ import { logger } from '../utils/observability/logger';
 export interface UserPreference {
   id: number;
   userId: number;
+  tenantId: number | null;
   theme: string;
   language: string;
   timezone: string;
@@ -23,17 +24,23 @@ export class UserPreferencesService {
   /**
    * Get user preferences
    */
-  async getUserPreferences(userId: number): Promise<UserPreference | null> {
+  async getUserPreferences(userId: number, tenantId?: number): Promise<UserPreference | null> {
     try {
-      const preferences = await db
+      let query = db
         .select()
         .from(userPreferences)
-        .where(eq(userPreferences.userId, userId))
-        .limit(1);
+        .where(eq(userPreferences.userId, userId));
+      
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(userPreferences.tenantId, tenantId));
+      }
+      
+      const preferences = await query.limit(1);
       
       if (preferences.length === 0) {
         // Create default preferences if none exist
-        return this.createDefaultPreferences(userId);
+        return this.createDefaultPreferences(userId, tenantId || null);
       }
       
       return preferences[0];
@@ -41,7 +48,8 @@ export class UserPreferencesService {
       logger.error('Error getting user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId
+        userId,
+        tenantId
       });
       return null;
     }
@@ -50,12 +58,13 @@ export class UserPreferencesService {
   /**
    * Create default preferences for a user
    */
-  async createDefaultPreferences(userId: number): Promise<UserPreference | null> {
+  async createDefaultPreferences(userId: number, tenantId: number | null = null): Promise<UserPreference | null> {
     try {
       const [preferences] = await db
         .insert(userPreferences)
         .values({
           userId,
+          tenantId,
           theme: 'light',
           language: 'en',
           timezone: 'UTC',
@@ -72,7 +81,8 @@ export class UserPreferencesService {
       logger.error('Error creating default user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId
+        userId,
+        tenantId
       });
       return null;
     }
@@ -83,15 +93,22 @@ export class UserPreferencesService {
    */
   async updateUserPreferences(
     userId: number, 
-    data: Partial<Omit<UserPreference, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
+    data: Partial<Omit<UserPreference, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>,
+    tenantId?: number
   ): Promise<UserPreference | null> {
     try {
       // Check if preferences exist
-      const existingPreferences = await db
+      let query = db
         .select()
         .from(userPreferences)
-        .where(eq(userPreferences.userId, userId))
-        .limit(1);
+        .where(eq(userPreferences.userId, userId));
+      
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        query = query.where(eq(userPreferences.tenantId, tenantId));
+      }
+      
+      const existingPreferences = await query.limit(1);
       
       if (existingPreferences.length === 0) {
         // Create preferences with provided data
@@ -110,6 +127,7 @@ export class UserPreferencesService {
           .insert(userPreferences)
           .values({
             userId,
+            tenantId: tenantId || null,
             ...defaultData,
             ...data,
             updatedAt: new Date()
@@ -120,21 +138,28 @@ export class UserPreferencesService {
       }
       
       // Update existing preferences
-      const [updatedPreferences] = await db
+      let updateQuery = db
         .update(userPreferences)
         .set({
           ...data,
           updatedAt: new Date()
         })
-        .where(eq(userPreferences.userId, userId))
-        .returning();
+        .where(eq(userPreferences.userId, userId));
+      
+      // Add tenant filter if provided
+      if (tenantId !== undefined) {
+        updateQuery = updateQuery.where(eq(userPreferences.tenantId, tenantId));
+      }
+      
+      const [updatedPreferences] = await updateQuery.returning();
       
       return updatedPreferences || null;
     } catch (error) {
       logger.error('Error updating user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId
+        userId,
+        tenantId
       });
       return null;
     }
@@ -143,30 +168,50 @@ export class UserPreferencesService {
   /**
    * Set default tenant for user
    */
-  async setDefaultTenant(userId: number, tenantId: number | null): Promise<boolean> {
+  async setDefaultTenant(userId: number, defaultTenantId: number | null, currentTenantId?: number): Promise<boolean> {
     try {
       // Check if preferences exist
-      const existingPreferences = await db
+      let query = db
         .select()
         .from(userPreferences)
-        .where(eq(userPreferences.userId, userId))
-        .limit(1);
+        .where(eq(userPreferences.userId, userId));
+      
+      // Add tenant filter if provided
+      if (currentTenantId !== undefined) {
+        query = query.where(eq(userPreferences.tenantId, currentTenantId));
+      }
+      
+      const existingPreferences = await query.limit(1);
       
       if (existingPreferences.length === 0) {
         // Create preferences with default tenant
-        await this.createDefaultPreferences(userId);
+        await this.createDefaultPreferences(userId, currentTenantId || null);
         
         // Update default tenant
-        await db
+        let updateQuery = db
           .update(userPreferences)
-          .set({ defaultTenantId: tenantId })
+          .set({ defaultTenantId })
           .where(eq(userPreferences.userId, userId));
+        
+        // Add tenant filter if provided
+        if (currentTenantId !== undefined) {
+          updateQuery = updateQuery.where(eq(userPreferences.tenantId, currentTenantId));
+        }
+        
+        await updateQuery;
       } else {
         // Update default tenant
-        await db
+        let updateQuery = db
           .update(userPreferences)
-          .set({ defaultTenantId: tenantId })
+          .set({ defaultTenantId })
           .where(eq(userPreferences.userId, userId));
+        
+        // Add tenant filter if provided
+        if (currentTenantId !== undefined) {
+          updateQuery = updateQuery.where(eq(userPreferences.tenantId, currentTenantId));
+        }
+        
+        await updateQuery;
       }
       
       return true;
@@ -175,7 +220,8 @@ export class UserPreferencesService {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,
-        tenantId
+        defaultTenantId,
+        currentTenantId
       });
       return false;
     }
@@ -184,16 +230,17 @@ export class UserPreferencesService {
   /**
    * Update theme preference
    */
-  async updateTheme(userId: number, theme: string): Promise<boolean> {
+  async updateTheme(userId: number, theme: string, tenantId?: number): Promise<boolean> {
     try {
-      await this.updateUserPreferences(userId, { theme });
+      await this.updateUserPreferences(userId, { theme }, tenantId);
       return true;
     } catch (error) {
       logger.error('Error updating theme preference', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,
-        theme
+        theme,
+        tenantId
       });
       return false;
     }
@@ -202,16 +249,17 @@ export class UserPreferencesService {
   /**
    * Update language preference
    */
-  async updateLanguage(userId: number, language: string): Promise<boolean> {
+  async updateLanguage(userId: number, language: string, tenantId?: number): Promise<boolean> {
     try {
-      await this.updateUserPreferences(userId, { language });
+      await this.updateUserPreferences(userId, { language }, tenantId);
       return true;
     } catch (error) {
       logger.error('Error updating language preference', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,
-        language
+        language,
+        tenantId
       });
       return false;
     }
@@ -220,16 +268,17 @@ export class UserPreferencesService {
   /**
    * Update timezone preference
    */
-  async updateTimezone(userId: number, timezone: string): Promise<boolean> {
+  async updateTimezone(userId: number, timezone: string, tenantId?: number): Promise<boolean> {
     try {
-      await this.updateUserPreferences(userId, { timezone });
+      await this.updateUserPreferences(userId, { timezone }, tenantId);
       return true;
     } catch (error) {
       logger.error('Error updating timezone preference', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId,
-        timezone
+        timezone,
+        tenantId
       });
       return false;
     }
@@ -241,10 +290,11 @@ export class UserPreferencesService {
   async updateDateTimeFormats(
     userId: number, 
     dateFormat: string, 
-    timeFormat: string
+    timeFormat: string,
+    tenantId?: number
   ): Promise<boolean> {
     try {
-      await this.updateUserPreferences(userId, { dateFormat, timeFormat });
+      await this.updateUserPreferences(userId, { dateFormat, timeFormat }, tenantId);
       return true;
     } catch (error) {
       logger.error('Error updating date/time format preferences', {
@@ -252,36 +302,30 @@ export class UserPreferencesService {
         stack: error instanceof Error ? error.stack : undefined,
         userId,
         dateFormat,
-        timeFormat
+        timeFormat,
+        tenantId
       });
       return false;
     }
   }
   
   /**
-   * Update accessibility preferences
+   * Update accessibility settings
    */
   async updateAccessibilitySettings(
     userId: number, 
-    accessibilitySettings: Record<string, any>
+    accessibilitySettings: Record<string, any>,
+    tenantId?: number
   ): Promise<boolean> {
     try {
-      const currentPrefs = await this.getUserPreferences(userId);
-      
-      if (!currentPrefs) {
-        return false;
-      }
-      
-      const currentSettings = currentPrefs.accessibility || {};
-      const updatedSettings = { ...currentSettings, ...accessibilitySettings };
-      
-      await this.updateUserPreferences(userId, { accessibility: updatedSettings });
+      await this.updateUserPreferences(userId, { accessibility: accessibilitySettings }, tenantId);
       return true;
     } catch (error) {
-      logger.error('Error updating accessibility preferences', {
+      logger.error('Error updating accessibility settings', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId
+        userId,
+        tenantId
       });
       return false;
     }
@@ -292,25 +336,18 @@ export class UserPreferencesService {
    */
   async updateCustomSettings(
     userId: number, 
-    customSettings: Record<string, any>
+    customSettings: Record<string, any>,
+    tenantId?: number
   ): Promise<boolean> {
     try {
-      const currentPrefs = await this.getUserPreferences(userId);
-      
-      if (!currentPrefs) {
-        return false;
-      }
-      
-      const currentSettings = currentPrefs.customSettings || {};
-      const updatedSettings = { ...currentSettings, ...customSettings };
-      
-      await this.updateUserPreferences(userId, { customSettings: updatedSettings });
+      await this.updateUserPreferences(userId, { customSettings }, tenantId);
       return true;
     } catch (error) {
       logger.error('Error updating custom settings', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId
+        userId,
+        tenantId
       });
       return false;
     }

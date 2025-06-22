@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
 import { UserPreferencesService } from '../services/user-preferences.service';
 import { logger } from '../utils/observability/logger';
+import { getTenantId } from '../utils/tenantUtils';
 
 const userPreferencesService = new UserPreferencesService();
 
@@ -107,8 +108,9 @@ export const userPreferencesRoutes = new OpenAPIHono()
       try {
         const user = c.get('user');
         const userId = user.id;
+        const tenantId = getTenantId(c);
         
-        const preferences = await userPreferencesService.getUserPreferences(userId);
+        const preferences = await userPreferencesService.getUserPreferences(userId, tenantId);
         
         if (!preferences) {
           return c.json({
@@ -125,6 +127,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
         logger.error('Error getting user preferences', {
           error: error instanceof Error ? error.message : 'Unknown error',
           stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
         });
         
         throw new HTTPException(500, { message: 'Failed to get preferences' });
@@ -181,6 +184,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
       try {
         const user = c.get('user');
         const userId = user.id;
+        const tenantId = getTenantId(c);
         const data = await c.req.json();
         
         // Validate request data
@@ -198,7 +202,8 @@ export const userPreferencesRoutes = new OpenAPIHono()
         // Update preferences
         const updatedPreferences = await userPreferencesService.updateUserPreferences(
           userId,
-          validData
+          validData,
+          tenantId
         );
         
         if (!updatedPreferences) {
@@ -216,6 +221,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
         logger.error('Error updating user preferences', {
           error: error instanceof Error ? error.message : 'Unknown error',
           stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
         });
         
         throw new HTTPException(500, { message: 'Failed to update preferences' });
@@ -275,6 +281,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
       try {
         const user = c.get('user');
         const userId = user.id;
+        const tenantId = getTenantId(c);
         const data = await c.req.json();
         
         // Validate request data
@@ -290,7 +297,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
         const { theme } = validationResult.data;
         
         // Update theme
-        const success = await userPreferencesService.updateTheme(userId, theme);
+        const success = await userPreferencesService.updateTheme(userId, theme, tenantId);
         
         if (!success) {
           return c.json({
@@ -301,15 +308,300 @@ export const userPreferencesRoutes = new OpenAPIHono()
         
         return c.json({
           success: true,
-          message: 'Theme updated successfully',
+          message: 'Theme updated',
         });
       } catch (error) {
         logger.error('Error updating theme', {
           error: error instanceof Error ? error.message : 'Unknown error',
           stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
         });
         
         throw new HTTPException(500, { message: 'Failed to update theme' });
+      }
+    }
+  )
+  
+  // Update language
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/language',
+      tags: ['User Preferences'],
+      summary: 'Update language',
+      description: 'Updates the language preference of the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: updateLanguageSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Language updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const tenantId = getTenantId(c);
+        const data = await c.req.json();
+        
+        // Validate request data
+        const validationResult = updateLanguageSchema.safeParse(data);
+        if (!validationResult.success) {
+          return c.json({
+            success: false,
+            message: 'Invalid input',
+            errors: validationResult.error.errors,
+          }, 400);
+        }
+        
+        const { language } = validationResult.data;
+        
+        // Update language
+        const success = await userPreferencesService.updateLanguage(userId, language, tenantId);
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update language',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Language updated',
+        });
+      } catch (error) {
+        logger.error('Error updating language', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
+        });
+        
+        throw new HTTPException(500, { message: 'Failed to update language' });
+      }
+    }
+  )
+  
+  // Update timezone
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/timezone',
+      tags: ['User Preferences'],
+      summary: 'Update timezone',
+      description: 'Updates the timezone preference of the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: updateTimezoneSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Timezone updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const tenantId = getTenantId(c);
+        const data = await c.req.json();
+        
+        // Validate request data
+        const validationResult = updateTimezoneSchema.safeParse(data);
+        if (!validationResult.success) {
+          return c.json({
+            success: false,
+            message: 'Invalid input',
+            errors: validationResult.error.errors,
+          }, 400);
+        }
+        
+        const { timezone } = validationResult.data;
+        
+        // Update timezone
+        const success = await userPreferencesService.updateTimezone(userId, timezone, tenantId);
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update timezone',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Timezone updated',
+        });
+      } catch (error) {
+        logger.error('Error updating timezone', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
+        });
+        
+        throw new HTTPException(500, { message: 'Failed to update timezone' });
+      }
+    }
+  )
+  
+  // Update date/time formats
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/datetime-formats',
+      tags: ['User Preferences'],
+      summary: 'Update date/time formats',
+      description: 'Updates the date/time formats of the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: updateDateTimeFormatsSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Date/time formats updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const tenantId = getTenantId(c);
+        const data = await c.req.json();
+        
+        // Validate request data
+        const validationResult = updateDateTimeFormatsSchema.safeParse(data);
+        if (!validationResult.success) {
+          return c.json({
+            success: false,
+            message: 'Invalid input',
+            errors: validationResult.error.errors,
+          }, 400);
+        }
+        
+        const { dateFormat, timeFormat } = validationResult.data;
+        
+        // Update date/time formats
+        const success = await userPreferencesService.updateDateTimeFormats(
+          userId, 
+          dateFormat, 
+          timeFormat,
+          tenantId
+        );
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update date/time formats',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Date/time formats updated',
+        });
+      } catch (error) {
+        logger.error('Error updating date/time formats', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
+        });
+        
+        throw new HTTPException(500, { message: 'Failed to update date/time formats' });
       }
     }
   )
@@ -366,6 +658,7 @@ export const userPreferencesRoutes = new OpenAPIHono()
       try {
         const user = c.get('user');
         const userId = user.id;
+        const currentTenantId = getTenantId(c);
         const data = await c.req.json();
         
         // Validate request data
@@ -380,16 +673,8 @@ export const userPreferencesRoutes = new OpenAPIHono()
         
         const { tenantId } = validationResult.data;
         
-        // If tenantId is not null, verify user belongs to this tenant
-        if (tenantId !== null && !user.tenantIds.includes(tenantId)) {
-          return c.json({
-            success: false,
-            message: 'You do not have access to this tenant',
-          }, 403);
-        }
-        
         // Set default tenant
-        const success = await userPreferencesService.setDefaultTenant(userId, tenantId);
+        const success = await userPreferencesService.setDefaultTenant(userId, tenantId, currentTenantId);
         
         if (!success) {
           return c.json({
@@ -400,15 +685,210 @@ export const userPreferencesRoutes = new OpenAPIHono()
         
         return c.json({
           success: true,
-          message: 'Default tenant updated successfully',
+          message: 'Default tenant updated',
         });
       } catch (error) {
         logger.error('Error setting default tenant', {
           error: error instanceof Error ? error.message : 'Unknown error',
           stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
         });
         
         throw new HTTPException(500, { message: 'Failed to set default tenant' });
+      }
+    }
+  )
+  
+  // Update accessibility settings
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/accessibility',
+      tags: ['User Preferences'],
+      summary: 'Update accessibility settings',
+      description: 'Updates the accessibility settings of the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: updateAccessibilitySchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Accessibility settings updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const tenantId = getTenantId(c);
+        const data = await c.req.json();
+        
+        // Validate request data
+        const validationResult = updateAccessibilitySchema.safeParse(data);
+        if (!validationResult.success) {
+          return c.json({
+            success: false,
+            message: 'Invalid input',
+            errors: validationResult.error.errors,
+          }, 400);
+        }
+        
+        const { accessibility } = validationResult.data;
+        
+        // Update accessibility settings
+        const success = await userPreferencesService.updateAccessibilitySettings(
+          userId, 
+          accessibility,
+          tenantId
+        );
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update accessibility settings',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Accessibility settings updated',
+        });
+      } catch (error) {
+        logger.error('Error updating accessibility settings', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
+        });
+        
+        throw new HTTPException(500, { message: 'Failed to update accessibility settings' });
+      }
+    }
+  )
+  
+  // Update custom settings
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/custom-settings',
+      tags: ['User Preferences'],
+      summary: 'Update custom settings',
+      description: 'Updates the custom settings of the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: updateCustomSettingsSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Custom settings updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+          content: {
+            'application/json': {
+              schema: errorResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const tenantId = getTenantId(c);
+        const data = await c.req.json();
+        
+        // Validate request data
+        const validationResult = updateCustomSettingsSchema.safeParse(data);
+        if (!validationResult.success) {
+          return c.json({
+            success: false,
+            message: 'Invalid input',
+            errors: validationResult.error.errors,
+          }, 400);
+        }
+        
+        const { customSettings } = validationResult.data;
+        
+        // Update custom settings
+        const success = await userPreferencesService.updateCustomSettings(
+          userId, 
+          customSettings,
+          tenantId
+        );
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update custom settings',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Custom settings updated',
+        });
+      } catch (error) {
+        logger.error('Error updating custom settings', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          tenantId: getTenantId(c)
+        });
+        
+        throw new HTTPException(500, { message: 'Failed to update custom settings' });
       }
     }
   ); 
