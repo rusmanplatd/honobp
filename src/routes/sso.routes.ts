@@ -55,232 +55,229 @@ router.openapi(
     },
   }),
   getProviders
-)
+);
 
-  // Create SSO provider
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/providers',
-      tags: ['SSO'],
-      summary: 'Create SSO provider',
-      description: 'Create a new SSO provider for the current tenant',
-      security: [{ bearerAuth: [] }],
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: ssoProviderSchema,
-            },
+// Create SSO provider
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/providers',
+    tags: ['SSO'],
+    summary: 'Create SSO provider',
+    description: 'Create a new SSO provider for the current tenant',
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: ssoProviderSchema,
           },
         },
       },
-      responses: {
-        201: {
-          description: 'SSO provider created successfully',
-          content: {
-            'application/json': {
-              schema: ssoProviderResponseSchema,
-            },
-          },
-        },
-        400: {
-          description: 'Invalid input',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+    },
+    responses: {
+      201: {
+        description: 'SSO provider created successfully',
+        content: {
+          'application/json': {
+            schema: ssoProviderResponseSchema,
           },
         },
       },
-    }),
-    createProvider
-  )
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  createProvider
+);
 
-  // Get SSO provider by ID
-  .openapi(
-    createRoute({
-      method: 'get',
-      path: '/providers/:providerId',
-      tags: ['SSO'],
-      summary: 'Get SSO provider',
-      description: 'Get SSO provider by ID',
-      security: [{ bearerAuth: [] }],
-      responses: {
-        200: {
-          description: 'SSO provider retrieved successfully',
-          content: {
-            'application/json': {
-              schema: ssoProviderResponseSchema,
-            },
-          },
-        },
-        404: {
-          description: 'SSO provider not found',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+// Get SSO provider by ID
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/providers/:providerId',
+    tags: ['SSO'],
+    summary: 'Get SSO provider',
+    description: 'Get SSO provider by ID',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'SSO provider retrieved successfully',
+        content: {
+          'application/json': {
+            schema: ssoProviderResponseSchema,
           },
         },
       },
-    }),
-    getProviderById
-  )
+      404: {
+        description: 'SSO provider not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  getProviderById
+);
 
-  // Update SSO provider
-  .openapi(
-    createRoute({
-      method: 'put',
-      path: '/providers/:providerId',
-      tags: ['SSO'],
-      summary: 'Update SSO provider',
-      description: 'Update SSO provider by ID',
-      security: [{ bearerAuth: [] }],
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: ssoProviderSchema,
-            },
+// Update SSO provider
+router.openapi(
+  createRoute({
+    method: 'put',
+    path: '/providers/:providerId',
+    tags: ['SSO'],
+    summary: 'Update SSO provider',
+    description: 'Update SSO provider by ID',
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: ssoProviderSchema,
           },
         },
       },
-      responses: {
-        200: {
-          description: 'SSO provider updated successfully',
-          content: {
-            'application/json': {
-              schema: ssoProviderResponseSchema,
-            },
-          },
-        },
-        404: {
-          description: 'SSO provider not found',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+    },
+    responses: {
+      200: {
+        description: 'SSO provider updated successfully',
+        content: {
+          'application/json': {
+            schema: ssoProviderResponseSchema,
           },
         },
       },
-    }),
-    updateProvider
-  )
+      404: {
+        description: 'SSO provider not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  updateProvider
+);
 
-  // Delete SSO provider
-  .openapi(
-    createRoute({
-      method: 'delete',
-      path: '/providers/:providerId',
-      tags: ['SSO'],
-      summary: 'Delete SSO provider',
-      description: 'Delete SSO provider by ID',
-      security: [{ bearerAuth: [] }],
-      responses: {
-        200: {
-          description: 'SSO provider deleted successfully',
-          content: {
-            'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
-            },
-          },
-        },
-        404: {
-          description: 'SSO provider not found',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+// Delete SSO provider
+router.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/providers/:providerId',
+    tags: ['SSO'],
+    summary: 'Delete SSO provider',
+    description: 'Delete SSO provider by ID',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'SSO provider deleted successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+            }),
           },
         },
       },
-    }),
-    deleteProvider
-  )
+      404: {
+        description: 'SSO provider not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  deleteProvider
+);
 
-  // Initialize OAuth flow
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/oauth/init',
-      tags: ['SSO'],
-      summary: 'Initialize OAuth flow',
-      description: 'Initialize OAuth authorization flow',
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: oauthInitSchema,
-            },
+// Initialize OAuth flow
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/oauth/init',
+    tags: ['SSO'],
+    summary: 'Initialize OAuth flow',
+    description: 'Initialize OAuth authorization flow',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: oauthInitSchema,
           },
         },
       },
-      responses: {
-        200: {
-          description: 'OAuth flow initialized successfully',
-          content: {
-            'application/json': {
-              schema: oauthInitResponseSchema,
-            },
-          },
-        },
-        404: {
-          description: 'SSO provider not found',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+    },
+    responses: {
+      200: {
+        description: 'OAuth flow initialized successfully',
+        content: {
+          'application/json': {
+            schema: oauthInitResponseSchema,
           },
         },
       },
-    }),
-    initializeOAuthFlow
-  )
+      404: {
+        description: 'SSO provider not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  initializeOAuthFlow
+);
 
-  // OAuth callback
-  .openapi(
-    createRoute({
-      method: 'post',
-      path: '/oauth/callback',
-      tags: ['SSO'],
-      summary: 'OAuth callback',
-      description: 'Handle OAuth callback',
-      request: {
-        body: {
-          content: {
-            'application/json': {
-              schema: oauthCallbackSchema,
-            },
+// OAuth callback
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/oauth/callback',
+    tags: ['SSO'],
+    summary: 'OAuth callback',
+    description: 'Handle OAuth callback',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: oauthCallbackSchema,
           },
         },
       },
-      responses: {
-        200: {
-          description: 'OAuth callback processed successfully',
-          content: {
-            'application/json': {
-              schema: oauthCallbackResponseSchema,
-            },
-          },
-        },
-        400: {
-          description: 'Invalid callback parameters',
-          content: {
-            'application/json': {
-              schema: errorResponseSchema,
-            },
+    },
+    responses: {
+      200: {
+        description: 'OAuth callback processed successfully',
+        content: {
+          'application/json': {
+            schema: oauthCallbackResponseSchema,
           },
         },
       },
-    }),
-    handleOAuthCallback
-  );
-
-// Mount SSO routes
-router.route('/', router);
+      400: {
+        description: 'Invalid callback parameters',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  handleOAuthCallback
+);
 
 export default router; 
