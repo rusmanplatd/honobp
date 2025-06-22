@@ -2,6 +2,7 @@
  * Metrics Utility
  * 
  * Provides functionality for collecting and exposing application metrics
+ * Enhanced with Mimir support for the LGTM stack
  */
 
 import { Counter, Gauge, Histogram, register } from 'prom-client';
@@ -97,6 +98,40 @@ export const ssoTotal = new Counter({
 });
 
 /**
+ * Push metrics to Mimir
+ */
+async function pushToMimir(): Promise<void> {
+  if (env.METRICS_EXPORTER !== 'mimir' || !env.METRICS_ENDPOINT) {
+    return;
+  }
+
+  try {
+    const metrics = await Registry.metrics();
+    
+    await fetch(env.METRICS_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+      },
+      body: metrics,
+    });
+    
+    logger.debug('Metrics pushed to Mimir');
+  } catch (error) {
+    logger.error('Failed to push metrics to Mimir', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+}
+
+// Set up periodic pushing of metrics if using Mimir
+if (env.METRICS_ENABLED && env.METRICS_EXPORTER === 'mimir' && env.METRICS_ENDPOINT) {
+  const pushInterval = 15000; // 15 seconds
+  setInterval(pushToMimir, pushInterval);
+  logger.info('Metrics push to Mimir enabled', { endpoint: env.METRICS_ENDPOINT, interval: pushInterval });
+}
+
+/**
  * Get metrics in Prometheus format
  */
 export async function getMetrics(): Promise<string> {
@@ -148,7 +183,8 @@ const metrics = {
   getMetrics,
   resetMetrics,
   registerMetric,
-  measureExecutionTime
+  measureExecutionTime,
+  pushToMimir
 };
 
 export default metrics; 

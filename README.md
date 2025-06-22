@@ -173,13 +173,18 @@ WebSocket-based real-time notification system:
 - `MFA_ENABLED`: Enable/disable MFA globally
 - `MFA_ISSUER`: Issuer name for TOTP
 - `METRICS_ENABLED`: Enable/disable metrics collection (default: true)
-- `METRICS_PORT`: Port for metrics server (default: 9090)
+- `METRICS_PORT`: Port for metrics server (default: 9091)
+- `METRICS_EXPORTER`: Metrics exporter type (prometheus, mimir)
+- `METRICS_ENDPOINT`: Endpoint for metrics exporter (for Mimir)
 - `TRACING_ENABLED`: Enable/disable distributed tracing (default: true)
 - `TRACING_EXPORTER`: Tracing exporter type (console, jaeger, zipkin, otlp)
 - `TRACING_ENDPOINT`: Endpoint for tracing exporter
+- `TRACING_SERVICE_NAME`: Service name for tracing (default: honobp)
+- `TRACING_SERVICE_VERSION`: Service version for tracing (default: 1.0.0)
 - `HEALTH_CHECK_ENABLED`: Enable/disable health checks (default: true)
 - `LOG_LEVEL`: Logging level (DEBUG, INFO, WARN, ERROR, FATAL)
 - `LOG_COLORS`: Enable/disable colored logs
+- `LOKI_URL`: Loki endpoint for log aggregation
 - `AUTO_RUN_MIGRATIONS`: Automatically run migrations on startup
 - `API_RATE_LIMIT_WINDOW_MS`: Rate limit window in milliseconds
 - `API_RATE_LIMIT_MAX`: Maximum requests per window
@@ -209,6 +214,17 @@ The API includes multiple security features to protect against common threats:
 
 The API includes comprehensive observability features to monitor and troubleshoot the application:
 
+### LGTM Stack
+
+The application integrates with the LGTM (Loki, Grafana, Tempo, Mimir) observability stack:
+
+- **Loki**: Centralized log aggregation with label-based indexing
+- **Grafana**: Unified visualization for metrics, logs, and traces
+- **Tempo**: Distributed tracing with OpenTelemetry integration
+- **Mimir**: Long-term storage for Prometheus metrics
+
+See the [LGTM Stack Documentation](./observability/README.md) for details on setup and configuration.
+
 ### Metrics
 
 Prometheus-compatible metrics are exposed at `/metrics` endpoint. Key metrics include:
@@ -220,6 +236,8 @@ Prometheus-compatible metrics are exposed at `/metrics` endpoint. Key metrics in
 - Error counts
 - Redis operation durations
 - WebSocket connections
+
+Metrics can be stored in Mimir for long-term storage and querying.
 
 A separate metrics server can be started on a different port:
 
@@ -234,14 +252,25 @@ Distributed tracing is implemented using OpenTelemetry. The system supports mult
 - Console (default)
 - Jaeger
 - Zipkin
-- OTLP
+- OTLP (for Tempo integration)
 
 Configure tracing via environment variables:
 
 ```
 TRACING_ENABLED=true
-TRACING_EXPORTER=jaeger
-TRACING_ENDPOINT=http://jaeger:14268/api/traces
+TRACING_EXPORTER=otlp
+TRACING_ENDPOINT=http://tempo:4318/v1/traces
+```
+
+### Logging
+
+Structured logging with support for different log levels and formats. Logs can be sent to Loki for centralized storage and querying.
+
+Configure logging via environment variables:
+
+```
+LOG_LEVEL=info
+LOKI_URL=http://loki:3100/loki/api/v1/push
 ```
 
 ### Health Checks

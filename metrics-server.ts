@@ -21,7 +21,24 @@ app.get('/metrics', getPrometheusMetrics);
 
 // Add a simple health check
 app.get('/health', (c) => {
-  return c.json({ status: 'UP', timestamp: new Date().toISOString() });
+  return c.json({ 
+    status: 'UP', 
+    timestamp: new Date().toISOString(),
+    observability: {
+      metrics: {
+        enabled: env.METRICS_ENABLED,
+        exporter: env.METRICS_EXPORTER,
+      },
+      tracing: {
+        enabled: env.TRACING_ENABLED,
+        exporter: env.TRACING_EXPORTER,
+      },
+      logging: {
+        level: env.LOG_LEVEL,
+        loki: !!env.LOKI_URL,
+      }
+    }
+  });
 });
 
 // Start metrics server on a different port
@@ -34,4 +51,10 @@ Bun.serve({
   development: env.NODE_ENV === 'development',
 });
 
-logger.info(`Metrics server started on port ${port}`); 
+logger.info(`Metrics server started on port ${port}`, {
+  metricsEnabled: env.METRICS_ENABLED,
+  metricsExporter: env.METRICS_EXPORTER,
+  tracingEnabled: env.TRACING_ENABLED,
+  tracingExporter: env.TRACING_EXPORTER,
+  lokiEnabled: !!env.LOKI_URL,
+}); 

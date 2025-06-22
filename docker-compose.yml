@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
+      - "9091:9091"
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -13,9 +14,20 @@ services:
       - JWT_EXPIRES_IN=1d
       - REDIS_URL=redis://redis:6379
       - DEFAULT_TENANT_DOMAIN=localhost
+      # Observability configuration
+      - LOG_LEVEL=info
+      - METRICS_ENABLED=true
+      - METRICS_PORT=9091
+      - TRACING_ENABLED=true
+      - TRACING_EXPORTER=otlp
+      - TRACING_ENDPOINT=http://tempo:4318/v1/traces
+      - LOKI_URL=http://loki:3100/loki/api/v1/push
     depends_on:
       - db
       - redis
+      - loki
+      - tempo
+      - mimir
     networks:
       - app-network
     restart: unless-stopped
@@ -57,9 +69,73 @@ services:
     networks:
       - app-network
 
+  # LGTM Stack
+  loki:
+    image: grafana/loki:3.5
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki_data:/loki
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.8
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml
+      - tempo_data:/tmp/tempo
+    ports:
+      - "3200:3200"   # tempo
+      - "4318:4318"   # otlp http
+      - "9411:9411"   # zipkin
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mimir:
+    image: grafana/mimir:2.16
+    command: ["-config.file=/etc/mimir.yaml"]
+    volumes:
+      - ./observability/mimir.yaml:/etc/mimir.yaml
+      - mimir_data:/tmp/mimir
+    ports:
+      - "9009:9009"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_FEATURE_TOGGLES_ENABLE=traceqlEditor
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - loki
+      - tempo
+      - mimir
+
 volumes:
   postgres_data:
   redis_data:
+  loki_data:
+  tempo_data:
+  mimir_data:
+  grafana_data:
 
 networks:
   app-network:

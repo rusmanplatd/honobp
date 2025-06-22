@@ -3,6 +3,8 @@
  * 
  * Provides structured logging functionality with support for different log levels,
  * colorized output, and metadata enrichment.
+ * 
+ * Enhanced with Loki support for the LGTM stack.
  */
 
 import { env } from '../../config/env';
@@ -79,6 +81,65 @@ const currentLogLevel = (() => {
 // Should we use colors?
 const useColors = env.NODE_ENV !== 'production' && env.LOG_COLORS !== 'false';
 
+// Check if we should send logs to Loki
+const useLoki = !!env.LOKI_URL;
+
+/**
+ * Send logs to Loki
+ */
+async function sendToLoki(level: LogLevel, message: string, meta?: Record<string, unknown>): Promise<void> {
+  if (!useLoki || !env.LOKI_URL) return;
+
+  try {
+    const timestamp = Date.now() * 1000000; // Nanoseconds
+    const levelName = LOG_LEVEL_NAMES[level];
+    
+    // Prepare labels
+    const labels = {
+      level: levelName,
+      app: env.APP_NAME,
+      env: env.NODE_ENV,
+      job: 'honobp',
+      ...(meta?.traceID ? { traceID: String(meta.traceID) } : {}),
+    };
+    
+    // Convert labels to Loki format
+    const labelString = Object.entries(labels)
+      .map(([key, value]) => `${key}="${String(value).replace(/"/g, '\\"')}"`)
+      .join(',');
+    
+    // Prepare the log entry
+    const entry = {
+      streams: [
+        {
+          stream: labels,
+          values: [
+            [
+              `${timestamp}`,
+              JSON.stringify({
+                message,
+                ...(meta || {}),
+              }),
+            ],
+          ],
+        },
+      ],
+    };
+    
+    // Send to Loki
+    await fetch(`${env.LOKI_URL}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(entry),
+    });
+  } catch (error) {
+    // Don't use the logger here to avoid infinite recursion
+    console.error('Failed to send log to Loki', error);
+  }
+}
+
 /**
  * Format a log message
  */
@@ -135,6 +196,11 @@ function log(level: LogLevel, message: string, meta?: Record<string, unknown>): 
       break;
     default:
       console.log(formattedMessage);
+  }
+  
+  // Send to Loki if configured
+  if (useLoki) {
+    sendToLoki(level, message, meta).catch(() => {});
   }
 }
 

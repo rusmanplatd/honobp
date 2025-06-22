@@ -49,11 +49,17 @@ export const getObservabilityStatus = async (c: Context) => {
           enabled: env.METRICS_ENABLED,
           port: env.METRICS_PORT,
           endpoint: `/metrics`,
+          exporter: env.METRICS_EXPORTER,
+          mimir: env.METRICS_EXPORTER === 'mimir',
+          mimirEndpoint: env.METRICS_ENDPOINT || null,
         },
         tracing: {
           enabled: env.TRACING_ENABLED,
           exporter: env.TRACING_EXPORTER,
           endpoint: env.TRACING_ENDPOINT || null,
+          serviceName: env.TRACING_SERVICE_NAME || 'honobp',
+          serviceVersion: env.TRACING_SERVICE_VERSION || '1.0.0',
+          tempo: env.TRACING_EXPORTER === 'otlp',
         },
         health: {
           enabled: true,
@@ -66,7 +72,18 @@ export const getObservabilityStatus = async (c: Context) => {
         logging: {
           level: env.LOG_LEVEL,
           colors: env.LOG_COLORS,
+          loki: !!env.LOKI_URL,
+          lokiEndpoint: env.LOKI_URL || null,
         },
+        lgtmStack: {
+          enabled: !!(env.LOKI_URL && 
+                      env.TRACING_EXPORTER === 'otlp' && 
+                      env.METRICS_EXPORTER === 'mimir'),
+          loki: !!env.LOKI_URL,
+          grafana: true,
+          tempo: env.TRACING_EXPORTER === 'otlp',
+          mimir: env.METRICS_EXPORTER === 'mimir',
+        }
       },
     });
   } catch (error) {

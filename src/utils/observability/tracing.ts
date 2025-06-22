@@ -2,6 +2,7 @@
  * Tracing Utility
  * 
  * Provides functionality for distributed tracing using OpenTelemetry
+ * Enhanced with Tempo support for the LGTM stack
  */
 
 import { env } from '../../config/env';
@@ -35,25 +36,28 @@ if (env.TRACING_ENABLED) {
     // Import OpenTelemetry modules
     const opentelemetry = require('@opentelemetry/api');
     const { NodeTracerProvider } = require('@opentelemetry/sdk-trace-node');
-    const { SimpleSpanProcessor, ConsoleSpanExporter } = require('@opentelemetry/sdk-trace-base');
+    const { SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter } = require('@opentelemetry/sdk-trace-base');
     const { Resource } = require('@opentelemetry/resources');
     const { SemanticResourceAttributes } = require('@opentelemetry/semantic-conventions');
     const { registerInstrumentations } = require('@opentelemetry/instrumentation');
     const { HttpInstrumentation } = require('@opentelemetry/instrumentation-http');
     const { PgInstrumentation } = require('@opentelemetry/instrumentation-pg');
     const { RedisInstrumentation } = require('@opentelemetry/instrumentation-redis');
+    const { FetchInstrumentation } = require('@opentelemetry/instrumentation-fetch');
     
     // Set up tracer provider
     const provider = new NodeTracerProvider({
       resource: new Resource({
-        [SemanticResourceAttributes.SERVICE_NAME]: 'honobp',
-        [SemanticResourceAttributes.SERVICE_VERSION]: '1.0.0',
+        [SemanticResourceAttributes.SERVICE_NAME]: env.TRACING_SERVICE_NAME || 'honobp',
+        [SemanticResourceAttributes.SERVICE_VERSION]: env.TRACING_SERVICE_VERSION || '1.0.0',
         [SemanticResourceAttributes.DEPLOYMENT_ENVIRONMENT]: env.NODE_ENV,
       }),
     });
     
     // Configure exporter based on environment
     let exporter;
+    let useSimpleProcessor = false;
+    
     switch (env.TRACING_EXPORTER) {
       case 'jaeger':
         const { JaegerExporter } = require('@opentelemetry/exporter-jaeger');
@@ -76,11 +80,20 @@ if (env.TRACING_ENABLED) {
       case 'console':
       default:
         exporter = new ConsoleSpanExporter();
+        useSimpleProcessor = true;
         break;
     }
     
-    // Add span processor
-    provider.addSpanProcessor(new SimpleSpanProcessor(exporter));
+    // Add span processor - use BatchSpanProcessor for production and SimpleSpanProcessor for console
+    if (useSimpleProcessor) {
+      provider.addSpanProcessor(new SimpleSpanProcessor(exporter));
+    } else {
+      provider.addSpanProcessor(new BatchSpanProcessor(exporter, {
+        // Configure batch options for better performance
+        maxExportBatchSize: 100,
+        scheduledDelayMillis: 500,
+      }));
+    }
     
     // Register instrumentations
     registerInstrumentations({
@@ -88,6 +101,15 @@ if (env.TRACING_ENABLED) {
         new HttpInstrumentation(),
         new PgInstrumentation(),
         new RedisInstrumentation(),
+        new FetchInstrumentation({
+          // This will trace all fetch requests including those to Loki and Mimir
+          ignoreUrls: [
+            // Avoid tracing our own telemetry requests to prevent infinite loops
+            /\/v1\/traces$/,
+            /\/loki\/api\/v1\/push$/,
+            /\/api\/v1\/push$/,
+          ],
+        }),
       ],
     });
     
@@ -100,7 +122,11 @@ if (env.TRACING_ENABLED) {
     context = opentelemetry.context;
     SpanStatusCode = opentelemetry.SpanStatusCode;
     
-    logger.info('Tracing initialized successfully');
+    logger.info('Tracing initialized successfully', {
+      exporter: env.TRACING_EXPORTER,
+      endpoint: env.TRACING_ENDPOINT || 'default',
+      serviceName: env.TRACING_SERVICE_NAME || 'honobp',
+    });
   } catch (error) {
     logger.error('Failed to initialize tracing', { 
       error: error instanceof Error ? error.message : 'Unknown error' 
@@ -192,6 +218,17 @@ export function getTraceContext(): Record<string, string> | null {
   return carrier;
 }
 
+/**
+ * Get the current trace ID for logging
+ */
+export function getTraceId(): string | null {
+  const span = getActiveSpan();
+  if (!span || !trace) return null;
+  
+  const spanContext = trace.getSpanContext(context.active());
+  return spanContext?.traceId || null;
+}
+
 const tracing = {
   createSpan,
   withSpan,
@@ -199,6 +236,7 @@ const tracing = {
   addSpanAttributes,
   setSpanError,
   getTraceContext,
+  getTraceId,
 };
 
 export default tracing; 

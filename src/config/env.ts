@@ -38,14 +38,22 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   LOG_COLORS: z.string().default('true').transform(val => val === 'true'),
   
+  // LGTM Stack - Observability
+  // Loki (Logging)
+  LOKI_URL: z.string().optional(),
+  
   // Metrics
   METRICS_PORT: z.string().default('9091'),
   METRICS_ENABLED: z.string().default('false').transform(val => val === 'true'),
+  METRICS_EXPORTER: z.enum(['prometheus', 'mimir']).default('prometheus'),
+  METRICS_ENDPOINT: z.string().optional(),
   
   // Tracing
   TRACING_ENABLED: z.string().default('false').transform(val => val === 'true'),
   TRACING_EXPORTER: z.enum(['console', 'jaeger', 'zipkin', 'otlp']).default('console'),
   TRACING_ENDPOINT: z.string().optional(),
+  TRACING_SERVICE_NAME: z.string().default('honobp'),
+  TRACING_SERVICE_VERSION: z.string().default('1.0.0'),
   
   // Health check
   HEALTH_CHECK_ENABLED: z.string().default('true').transform(val => val === 'true'),
