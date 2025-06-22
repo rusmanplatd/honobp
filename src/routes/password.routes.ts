@@ -7,6 +7,8 @@ import {
   resetPasswordSchema,
   verifyTokenSchema,
   changePasswordSchema,
+  responseSchema,
+  errorResponseSchema,
   // Import controller functions
   requestReset,
   verifyToken,
@@ -19,18 +21,6 @@ const router = new OpenAPIHono();
 
 // Apply authentication middleware to protected routes
 router.use('/change', authMiddleware);
-
-// Define response schemas
-const responseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  errors: z.array(z.string()).optional(),
-});
 
 // Request password reset route
 router.openapi(

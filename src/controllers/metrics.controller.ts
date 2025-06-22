@@ -4,6 +4,27 @@ import { z } from 'zod';
 import { register } from 'prom-client';
 import { cacheMonitor } from '../utils/cache-monitor';
 
+// Schema definitions
+export const cacheMetricsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    hits: z.number(),
+    misses: z.number(),
+    sets: z.number(),
+    deletes: z.number(),
+    flushes: z.number(),
+    errors: z.number(),
+    total: z.number(),
+    hitRatio: z.number(),
+  }).optional(),
+  message: z.string().optional()
+});
+
+export const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
+
 /**
  * Get metrics in Prometheus format
  */

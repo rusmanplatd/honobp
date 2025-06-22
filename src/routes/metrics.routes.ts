@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { getPrometheusMetrics, getMetrics, getCacheMetrics } from '../controllers/metrics.controller';
+import { getPrometheusMetrics, getMetrics, getCacheMetrics, cacheMetricsResponseSchema, errorResponseSchema } from '../controllers/metrics.controller';
 import { z } from 'zod';
 
 // Create OpenAPI app
@@ -21,20 +21,7 @@ router.openapi(
         description: 'Cache metrics retrieved successfully',
         content: {
           'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              data: z.object({
-                hits: z.number(),
-                misses: z.number(),
-                sets: z.number(),
-                deletes: z.number(),
-                flushes: z.number(),
-                errors: z.number(),
-                total: z.number(),
-                hitRatio: z.number(),
-              }).optional(),
-              message: z.string().optional()
-            })
+            schema: cacheMetricsResponseSchema
           }
         }
       },
@@ -42,10 +29,7 @@ router.openapi(
         description: 'Server error',
         content: {
           'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string()
-            })
+            schema: errorResponseSchema
           }
         }
       }

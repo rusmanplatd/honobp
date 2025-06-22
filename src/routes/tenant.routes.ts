@@ -11,7 +11,8 @@ import {
   tenantTreeResponseSchema,
   errorResponseSchema,
   createTenantSchema,
-  updateTenantSchema
+  updateTenantSchema,
+  successResponseSchema
 } from '../controllers/tenant.controller';
 
 // Define schemas for OpenAPI documentation
@@ -132,17 +133,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: z.object({
-              name: z.string().min(3).max(255),
-              domain: z.string().min(3).max(255),
-              settings: z.string().optional(),
-              status: z.enum(['active', 'inactive']).optional(),
-              metadata: z.record(z.any()).optional(),
-              branding: z.record(z.any()).optional(),
-              usageQuota: z.number().optional(),
-              parentId: z.number().optional(),
-              inheritSettings: z.boolean().optional(),
-            }),
+            schema: createTenantSchema,
           },
         },
       },
@@ -201,17 +192,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: z.object({
-              name: z.string().min(3).max(255).optional(),
-              domain: z.string().min(3).max(255).optional(),
-              settings: z.string().optional(),
-              status: z.enum(['active', 'inactive']).optional(),
-              metadata: z.record(z.any()).optional(),
-              branding: z.record(z.any()).optional(),
-              usageQuota: z.number().optional(),
-              parentId: z.number().optional(),
-              inheritSettings: z.boolean().optional(),
-            }),
+            schema: updateTenantSchema,
           },
         },
       },
@@ -279,10 +260,15 @@ router.openapi(
         description: 'Tenant deleted successfully',
         content: {
           'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid tenant ID',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
           },
         },
       },

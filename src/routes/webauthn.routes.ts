@@ -15,7 +15,8 @@ import {
   authenticationOptionsResponseSchema,
   verifyAuthenticationResponseSchema,
   credentialsResponseSchema,
-  successResponseSchema
+  successResponseSchema,
+  updateCredentialNameSchema
 } from '../controllers/webauthn.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
@@ -63,10 +64,7 @@ router.openapi(
         description: 'Unauthorized',
         content: {
           'application/json': {
-            schema: z.object({
-              success: z.boolean(),
-              message: z.string(),
-            }),
+            schema: successResponseSchema,
           },
         },
       },
@@ -106,10 +104,7 @@ router.openapi(
           description: 'Invalid registration response',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: successResponseSchema,
             },
           },
         },
@@ -171,10 +166,7 @@ router.openapi(
           description: 'Authentication failed',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: successResponseSchema,
             },
           },
         },
@@ -228,10 +220,7 @@ router.openapi(
           description: 'Credential not found',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: successResponseSchema,
             },
           },
         },
@@ -253,16 +242,14 @@ router.openapi(
         body: {
           content: {
             'application/json': {
-              schema: z.object({
-                name: z.string().min(1),
-              }),
+              schema: updateCredentialNameSchema,
             },
           },
         },
       },
       responses: {
         200: {
-          description: 'Credential updated',
+          description: 'Credential name updated',
           content: {
             'application/json': {
               schema: successResponseSchema,
@@ -273,10 +260,7 @@ router.openapi(
           description: 'Credential not found',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: successResponseSchema,
             },
           },
         },
