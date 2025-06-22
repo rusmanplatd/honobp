@@ -31,6 +31,7 @@ import emailVerificationRoutes from './email-verification.routes';
 import notificationRoutes from './notification.routes';
 import userPreferencesRoutes from './user-preferences.routes';
 import tenantFeatureRoutes from './tenant-feature.routes';
+import cacheRoutes from './cache.routes';
 
 // Create the app
 const app = new Hono();
@@ -93,6 +94,7 @@ app.route('/api/email-verification', emailVerificationRoutes);
 app.route('/api/notifications', notificationRoutes);
 app.route('/api/preferences', userPreferencesRoutes);
 app.route('/api/tenant-features', tenantFeatureRoutes);
+app.route('/api/cache', cacheRoutes);
 
 // Error handler
 app.onError(errorHandler);

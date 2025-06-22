@@ -5,6 +5,73 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Comprehensive caching system:
+  - Redis-based distributed caching with in-memory fallback
+  - Cache middleware for easy route caching
+  - Cache management API endpoints
+  - Configurable TTL and namespaces
+  - Cache bypass and clear capabilities
+  - Detailed documentation and examples
+- Enhanced observability with correlated logs, metrics, and traces:
+  - Unified context for request observability
+  - Trace ID propagation across logs, metrics, and traces
+  - Business metrics for user activity, feature usage, and API performance
+  - Enhanced Grafana dashboard with business metrics visualization
+  - Tenant-aware metrics collection
+  - Improved middleware for metrics and tracing
+- Enhanced authentication system with refresh tokens
+- Token rotation security pattern for refresh tokens
+- Remember me functionality for extended sessions
+- Token blacklisting for revoked tokens
+- Automatic cleanup of expired tokens
+- HTTP-only cookies for secure refresh token storage
+- Token expiration notification via response headers
+- Logout functionality with options to revoke from all devices
+- Token family concept to detect token theft attempts
+- Password security policy enforcement
+- Account lockout after failed login attempts
+- Password expiration and forced reset
+- Email verification requirement option
+- Password strength validation
+- Secure password reset flow
+- Protection against user enumeration attacks
+- Tracking of login attempts and IP addresses
+- Complete email verification system
+  - Verification tokens with expiration
+  - Automatic email sending on registration
+  - Resend verification capability
+  - Verification status checking
+  - Configurable verification requirement
+- Password breach detection using "Have I Been Pwned" API
+- Password entropy calculation for better password strength assessment
+- Configuration options for breach detection and minimum entropy requirements
+- Risk-based MFA that triggers additional verification based on login patterns
+- Remember device functionality for MFA
+- Login attempt tracking for security analysis
+- Suspicious login detection (new IP, device, location, unusual time)
+- OAuth 2.0 Device Flow support for authentication on devices with limited input capabilities
+- OAuth 2.0 Implicit Flow support for browser-based applications
+- Token revocation endpoint for revoking access and refresh tokens
+- Token refresh endpoint for obtaining new access tokens
+- Flow management API for configuring supported OAuth flows per provider
+- New example: `device-flow-client.js` demonstrating the Device Flow
+- Enhanced notification system:
+  - Batch notification support for sending to multiple users at once
+  - Targeted notifications based on user activity filters
+  - Connection quality monitoring for WebSockets
+  - Improved WebSocket reconnection with exponential backoff
+  - WebSocket connection analytics and metrics
+
+### Changed
+- Enhanced OAuth utility functions with additional flow support
+- Updated database schema to support device flow and token management
+- Expanded documentation with comprehensive OAuth flow examples
+- Improved WebSocket manager with better connection handling and monitoring
+- Enhanced notification service with more delivery options and targeting capabilities
+
 ## [1.4.0] - 2025-06-22
 
 ### Added
@@ -95,66 +162,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Email verification
 - Password security features
 - MFA support
-- Observability and metrics
-
-## [Unreleased]
-
-### Added
-- Enhanced observability with correlated logs, metrics, and traces:
-  - Unified context for request observability
-  - Trace ID propagation across logs, metrics, and traces
-  - Business metrics for user activity, feature usage, and API performance
-  - Enhanced Grafana dashboard with business metrics visualization
-  - Tenant-aware metrics collection
-  - Improved middleware for metrics and tracing
-- Enhanced authentication system with refresh tokens
-- Token rotation security pattern for refresh tokens
-- Remember me functionality for extended sessions
-- Token blacklisting for revoked tokens
-- Automatic cleanup of expired tokens
-- HTTP-only cookies for secure refresh token storage
-- Token expiration notification via response headers
-- Logout functionality with options to revoke from all devices
-- Token family concept to detect token theft attempts
-- Password security policy enforcement
-- Account lockout after failed login attempts
-- Password expiration and forced reset
-- Email verification requirement option
-- Password strength validation
-- Secure password reset flow
-- Protection against user enumeration attacks
-- Tracking of login attempts and IP addresses
-- Complete email verification system
-  - Verification tokens with expiration
-  - Automatic email sending on registration
-  - Resend verification capability
-  - Verification status checking
-  - Configurable verification requirement
-- Password breach detection using "Have I Been Pwned" API
-- Password entropy calculation for better password strength assessment
-- Configuration options for breach detection and minimum entropy requirements
-- Risk-based MFA that triggers additional verification based on login patterns
-- Remember device functionality for MFA
-- Login attempt tracking for security analysis
-- Suspicious login detection (new IP, device, location, unusual time)
-- OAuth 2.0 Device Flow support for authentication on devices with limited input capabilities
-- OAuth 2.0 Implicit Flow support for browser-based applications
-- Token revocation endpoint for revoking access and refresh tokens
-- Token refresh endpoint for obtaining new access tokens
-- Flow management API for configuring supported OAuth flows per provider
-- New example: `device-flow-client.js` demonstrating the Device Flow
-- Enhanced notification system:
-  - Batch notification support for sending to multiple users at once
-  - Targeted notifications based on user activity filters
-  - Connection quality monitoring for WebSockets
-  - Improved WebSocket reconnection with exponential backoff
-  - WebSocket connection analytics and metrics
-
-### Changed
-- Enhanced OAuth utility functions with additional flow support
-- Updated database schema to support device flow and token management
-- Expanded documentation with comprehensive OAuth flow examples
-- Improved WebSocket manager with better connection handling and monitoring
-- Enhanced notification service with more delivery options and targeting capabilities
-
-// ... rest of existing content ... 
+- Observability and metrics 

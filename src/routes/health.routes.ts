@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { getHealth, getLiveness, getReadiness } from '../controllers/health.controller';
 import { z } from 'zod';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { cacheMiddleware } from '../middlewares/cache';
+import { env } from '../config/env';
 
 // Create router
 const router = new OpenAPIHono();
@@ -28,6 +30,12 @@ const simpleHealthResponseSchema = z.object({
   timestamp: z.string(),
   reason: z.string().optional(),
 });
+
+// Cache middleware configuration for health routes
+const healthCacheOptions = {
+  ttl: parseInt(env.CACHE_TTL), // Use the TTL from environment config
+  prefix: 'health:',
+};
 
 // Health check route
 router.openapi(
@@ -56,6 +64,7 @@ router.openapi(
       },
     },
   }),
+  env.CACHE_ENABLED ? cacheMiddleware(healthCacheOptions) : (c, next) => next(),
   getHealth
 );
 

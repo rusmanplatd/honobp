@@ -26,6 +26,11 @@ const envSchema = z.object({
   // Redis
   REDIS_URL: z.string().default('redis://localhost:6379'),
   
+  // Cache
+  CACHE_ENABLED: z.string().default('true').transform(val => val === 'true'),
+  CACHE_TTL: z.string().default('300'), // 5 minutes default TTL
+  CACHE_PREFIX: z.string().default('honobp:'),
+  
   // CORS
   CORS_ORIGIN: z.string().default('*'),
   
