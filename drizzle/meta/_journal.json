@@ -2,5 +2,12 @@
   "version": "0",
   "dialect": "pg",
   "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1750580724539,
+      "tag": "0000_yielding_shape",
+      "breakpoints": true
+    }
   ]
 }

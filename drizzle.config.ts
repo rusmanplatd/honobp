@@ -4,9 +4,9 @@ import { env } from "./src/config/env";
 export default {
   schema: "./src/db/schema.ts",
   out: "./drizzle",
-  driver: "pg",
+  dialect: "postgresql",
   dbCredentials: {
-    connectionString: env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/auth',
+    url: env.DATABASE_URL || 'postgresql://postgres:Your_Strong_P455word@localhost:5432/auth',
   },
   verbose: true,
   strict: true,
