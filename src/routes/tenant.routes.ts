@@ -3,52 +3,19 @@ import { authenticate as authMiddleware, hasPermission as permissionMiddleware }
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
 import * as tenantController from '../controllers/tenant.controller';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  tenantSchema,
+  tenantResponseSchema,
+  tenantsResponseSchema,
+  tenantTreeResponseSchema,
+  errorResponseSchema,
+  createTenantSchema,
+  updateTenantSchema
+} from '../controllers/tenant.controller';
 
 // Define schemas for OpenAPI documentation
-const tenantSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  slug: z.string(),
-  plan: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'suspended']),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  settings: z.record(z.any()).optional(),
-  metadata: z.record(z.any()).optional(),
-  parentId: z.number().nullable().optional(),
-  inheritSettings: z.boolean().optional(),
-  branding: z.object({
-    logo: z.string().url().optional(),
-    colors: z.object({
-      primary: z.string().optional(),
-      secondary: z.string().optional(),
-    }).optional(),
-  }).optional(),
-});
-
-const tenantResponseSchema = z.object({
-  success: z.boolean(),
-  data: tenantSchema
-});
-
-const tenantsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(tenantSchema)
-});
-
-const tenantTreeResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    tenant: tenantSchema,
-    ancestors: z.array(tenantSchema),
-    descendants: z.array(tenantSchema)
-  })
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
+// All schemas moved to controller
 
 const router = new OpenAPIHono();
 

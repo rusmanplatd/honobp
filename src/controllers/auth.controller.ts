@@ -46,7 +46,10 @@ export const authResponseSchema = z.object({
   data: z.object({
     user: userSchema,
     token: z.string(),
-  }),
+  }).optional(),
+  accessToken: z.string().optional(),
+  user: userSchema.optional(),
+  message: z.string().optional(),
 });
 
 export const errorResponseSchema = z.object({

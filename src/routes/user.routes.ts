@@ -15,38 +15,13 @@ import {
   getUsersByRole,
   createUserSchema,
   updateUserSchema,
-  bulkCreateUsersSchema
+  bulkCreateUsersSchema,
+  userSchema,
+  userResponseSchema,
+  usersResponseSchema,
+  errorResponseSchema
 } from '../controllers/user.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
-
-// Define common schemas for OpenAPI documentation
-const userSchema = z.object({
-  id: z.number(),
-  email: z.string().email(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
-  roles: z.array(z.object({
-    id: z.number(),
-    name: z.string()
-  })).optional()
-});
-
-const userResponseSchema = z.object({
-  success: z.boolean(),
-  data: userSchema
-});
-
-const usersResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(userSchema)
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
 
 const router = new OpenAPIHono();
 

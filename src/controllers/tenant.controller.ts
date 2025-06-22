@@ -37,18 +37,22 @@ export const updateTenantSchema = z.object({
 export const tenantSchema = z.object({
   id: z.number(),
   name: z.string(),
-  domain: z.string(),
-  settings: z.string(),
-  status: z.string(),
-  metadata: z.record(z.any()),
-  branding: z.record(z.any()),
-  usageQuota: z.number().nullable(),
-  usageCount: z.number(),
-  parentId: z.number().nullable(),
-  inheritSettings: z.boolean(),
-  lastActivityAt: z.string().datetime(),
+  slug: z.string(),
+  plan: z.string().optional(),
+  status: z.enum(['active', 'inactive', 'suspended']),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  settings: z.record(z.any()).optional(),
+  metadata: z.record(z.any()).optional(),
+  parentId: z.number().nullable().optional(),
+  inheritSettings: z.boolean().optional(),
+  branding: z.object({
+    logo: z.string().url().optional(),
+    colors: z.object({
+      primary: z.string().optional(),
+      secondary: z.string().optional(),
+    }).optional(),
+  }).optional(),
 });
 
 export const tenantResponseSchema = z.object({
@@ -59,6 +63,20 @@ export const tenantResponseSchema = z.object({
 export const tenantsResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(tenantSchema),
+});
+
+export const tenantTreeResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    tenant: tenantSchema,
+    ancestors: z.array(tenantSchema),
+    descendants: z.array(tenantSchema)
+  })
+});
+
+export const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
 });
 
 export const successResponseSchema = z.object({

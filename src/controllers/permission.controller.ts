@@ -50,6 +50,10 @@ export const successResponseSchema = z.object({
   message: z.string(),
 });
 
+export const errorResponseSchema = z.object({
+  message: z.string()
+});
+
 // Routes
 export async function getAllPermissions(c: Context) {
   try {

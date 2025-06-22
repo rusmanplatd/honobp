@@ -1,40 +1,33 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { getAllRoles, getRoleById, createRole, updateRole, deleteRole, getAllPermissions, createRoleFromTemplate, getInheritedRoles, getRolesInheritingFrom, addPermissionToRole, removePermissionFromRole, getRoleHierarchy, getRoleHierarchyDiagram, getRolesWithInheritance, bulkAddPermissionsToRole, bulkCreateRoles } from '../controllers/role.controller';
+import { 
+  getAllRoles, 
+  getRoleById, 
+  createRole,
+  updateRole, 
+  deleteRole, 
+  getAllPermissions, 
+  createRoleFromTemplate, 
+  getInheritedRoles, 
+  getRolesInheritingFrom, 
+  addPermissionToRole, 
+  removePermissionFromRole, 
+  getRoleHierarchy, 
+  getRoleHierarchyDiagram, 
+  getRolesWithInheritance, 
+  bulkAddPermissionsToRole, 
+  bulkCreateRoles,
+  // Import schemas from controller
+  roleSchema,
+  roleResponseSchema,
+  rolesResponseSchema,
+  createRoleSchema,
+  errorResponseSchema
+} from '../controllers/role.controller';
 import { authenticate } from '../middlewares/auth';
 import { z } from 'zod';
 
 // Define common schemas for OpenAPI documentation
-const roleSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-});
-
-const roleResponseSchema = z.object({
-  success: z.boolean(),
-  data: roleSchema
-});
-
-const rolesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(roleSchema)
-});
-
-const createRoleSchema = z.object({
-  name: z.string(),
-  description: z.string().optional(),
-  inheritsFrom: z.array(z.number()).optional(),
-  permissions: z.array(z.number()).optional(),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
+// All schemas moved to controller
 
 const router = new OpenAPIHono();
 

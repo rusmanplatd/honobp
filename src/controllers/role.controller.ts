@@ -20,6 +20,16 @@ export const roleSchema = z.object({
   inheritsFrom: z.array(z.string()).optional(),
 });
 
+export const roleResponseSchema = z.object({
+  success: z.boolean(),
+  data: roleSchema
+});
+
+export const rolesResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(roleSchema)
+});
+
 export const permissionSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -32,8 +42,8 @@ export const permissionSchema = z.object({
 export const createRoleSchema = z.object({
   name: z.string().min(2).max(50),
   description: z.string().optional(),
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
+  inheritsFrom: z.array(z.number()).optional(),
+  permissions: z.array(z.number()).optional(),
 });
 
 // Update role validation schema
@@ -45,6 +55,7 @@ export const updateRoleSchema = z.object({
 });
 
 export const errorResponseSchema = z.object({
+  success: z.boolean(),
   message: z.string()
 });
 

@@ -1,5 +1,16 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { getAllPermissions, getPermissionById, createPermission, updatePermission, deletePermission } from '../controllers/permission.controller';
+import { 
+  getAllPermissions, 
+  getPermissionById, 
+  createPermission, 
+  updatePermission, 
+  deletePermission,
+  // Import schemas from controller
+  permissionSchema,
+  createPermissionSchema,
+  updatePermissionSchema,
+  errorResponseSchema
+} from '../controllers/permission.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
 import { z } from 'zod';
 
@@ -9,27 +20,7 @@ const router = new OpenAPIHono();
 router.use('/*', authenticate);
 
 // Define schemas
-const permissionSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
-});
-
-const createPermissionSchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().optional(),
-});
-
-const updatePermissionSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  description: z.string().optional().nullable(),
-});
-
-const errorResponseSchema = z.object({
-  message: z.string()
-});
+// All schemas moved to controller
 
 // Get all permissions
 router.openapi(

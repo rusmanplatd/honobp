@@ -8,6 +8,35 @@ import { logger } from '../utils/observability';
 
 const userServiceInstance = new userServiceModule.UserService();
 
+// Define common schemas for OpenAPI documentation
+export const userSchema = z.object({
+  id: z.number(),
+  email: z.string().email(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+  roles: z.array(z.object({
+    id: z.number(),
+    name: z.string()
+  })).optional()
+});
+
+export const userResponseSchema = z.object({
+  success: z.boolean(),
+  data: userSchema
+});
+
+export const usersResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(userSchema)
+});
+
+export const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
+
 // Get all users with pagination, filtering and sorting
 export async function getAllUsers(c: Context) {
   try {

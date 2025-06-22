@@ -8,70 +8,21 @@ import {
   logout,
   verifyMFA,
   oauthLogin,
-  oauthCallback
+  oauthCallback,
+  // Import schemas from controller
+  registerSchema,
+  loginSchema,
+  userSchema,
+  authResponseSchema,
+  errorResponseSchema,
+  loginResponseSchema,
+  refreshTokenSchema,
+  refreshTokenResponseSchema,
+  mfaVerificationSchema
 } from '../controllers/auth.controller';
 
 // Define common schemas for OpenAPI documentation
-const userSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  email: z.string().email(),
-});
-
-const authResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    user: userSchema,
-    token: z.string(),
-  }).optional(),
-  accessToken: z.string().optional(),
-  user: userSchema.optional(),
-  message: z.string().optional(),
-});
-
-const loginResponseSchema = z.object({
-  success: z.boolean(),
-  accessToken: z.string().optional(),
-  user: userSchema.optional(),
-  message: z.string().optional(),
-});
-
-const refreshTokenResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    token: z.string(),
-    refreshToken: z.string(),
-    expiresAt: z.string(),
-  }).optional(),
-  message: z.string().optional(),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-const loginRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  rememberDevice: z.boolean().optional(),
-});
-
-const registerRequestSchema = z.object({
-  name: z.string().min(3).max(255),
-  email: z.string().email(),
-  password: z.string().min(6),
-});
-
-const refreshTokenRequestSchema = z.object({
-  refreshToken: z.string(),
-});
-
-const mfaVerificationSchema = z.object({
-  type: z.string(),
-  code: z.string(),
-  sessionToken: z.string(),
-});
+// All schemas moved to controller
 
 const router = new OpenAPIHono();
 
@@ -90,7 +41,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: registerRequestSchema
+            schema: registerSchema
           }
         }
       }
@@ -137,7 +88,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: loginRequestSchema
+            schema: loginSchema
           }
         }
       }
@@ -184,7 +135,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: refreshTokenRequestSchema
+            schema: refreshTokenSchema
           }
         }
       }
