@@ -3,6 +3,8 @@ import { db } from '../db';
 import { sql } from 'drizzle-orm';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { z } from 'zod';
 
 // Health check component status types
 type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
@@ -223,4 +225,105 @@ export async function getReadiness(c: Context) {
     status: 'ok',
     timestamp: new Date().toISOString()
   });
-} 
+}
+
+// Define health response schema for OpenAPI
+const healthResponseSchema = z.object({
+  status: z.enum(['healthy', 'degraded', 'unhealthy']),
+  timestamp: z.string(),
+  version: z.string(),
+  uptime: z.number(),
+  environment: z.string(),
+  components: z.record(
+    z.object({
+      status: z.enum(['healthy', 'degraded', 'unhealthy']),
+      details: z.record(z.any()).optional(),
+      error: z.string().optional(),
+    })
+  ),
+});
+
+const simpleHealthResponseSchema = z.object({
+  status: z.string(),
+  timestamp: z.string(),
+  reason: z.string().optional(),
+});
+
+// Create OpenAPIHono instance for health routes
+export const healthRoutes = new OpenAPIHono()
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/',
+      tags: ['Health'],
+      summary: 'Get detailed health status',
+      description: 'Returns detailed health status of all system components',
+      responses: {
+        200: {
+          description: 'System is healthy or degraded',
+          content: {
+            'application/json': {
+              schema: healthResponseSchema,
+            },
+          },
+        },
+        503: {
+          description: 'System is unhealthy',
+          content: {
+            'application/json': {
+              schema: healthResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    getHealth
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/livez',
+      tags: ['Health'],
+      summary: 'Kubernetes liveness probe',
+      description: 'Checks if the application is running',
+      responses: {
+        200: {
+          description: 'Application is running',
+          content: {
+            'application/json': {
+              schema: simpleHealthResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    getLiveness
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/readyz',
+      tags: ['Health'],
+      summary: 'Kubernetes readiness probe',
+      description: 'Checks if the application is ready to receive traffic',
+      responses: {
+        200: {
+          description: 'Application is ready',
+          content: {
+            'application/json': {
+              schema: simpleHealthResponseSchema,
+            },
+          },
+        },
+        503: {
+          description: 'Application is not ready',
+          content: {
+            'application/json': {
+              schema: simpleHealthResponseSchema,
+            },
+          },
+        },
+      },
+    }),
+    getReadiness
+  ); 

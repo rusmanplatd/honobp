@@ -421,152 +421,6 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
       swaggerDoc.paths = {};
     }
     
-    // Add health routes manually (these are well-defined and important)
-    swaggerDoc.paths['/api/health'] = {
-      get: {
-        summary: 'Get detailed health status',
-        description: 'Returns detailed health status of the application and its dependencies',
-        tags: ['health'],
-        responses: {
-          '200': {
-            description: 'Health check successful',
-            content: {
-              'application/json': {
-                schema: {
-                  $ref: '#/components/schemas/HealthResponse',
-                },
-              },
-            },
-          },
-          '503': {
-            description: 'Service unavailable',
-            content: {
-              'application/json': {
-                schema: {
-                  $ref: '#/components/schemas/HealthResponse',
-                },
-              },
-            },
-          },
-        },
-      },
-    };
-    
-    swaggerDoc.paths['/api/health/livez'] = {
-      get: {
-        summary: 'Liveness probe',
-        description: 'Kubernetes-compatible liveness probe endpoint',
-        tags: ['health'],
-        responses: {
-          '200': {
-            description: 'Application is alive',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    status: {
-                      type: 'string',
-                      example: 'UP',
-                    },
-                    timestamp: {
-                      type: 'string',
-                      format: 'date-time',
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    };
-    
-    swaggerDoc.paths['/api/health/readyz'] = {
-      get: {
-        summary: 'Readiness probe',
-        description: 'Kubernetes-compatible readiness probe endpoint',
-        tags: ['health'],
-        responses: {
-          '200': {
-            description: 'Application is ready to receive traffic',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    status: {
-                      type: 'string',
-                      example: 'UP',
-                    },
-                    timestamp: {
-                      type: 'string',
-                      format: 'date-time',
-                    },
-                  },
-                },
-              },
-            },
-          },
-          '503': {
-            description: 'Application is not ready to receive traffic',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    status: {
-                      type: 'string',
-                      example: 'DOWN',
-                    },
-                    timestamp: {
-                      type: 'string',
-                      format: 'date-time',
-                    },
-                    error: {
-                      type: 'string',
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    };
-    
-    // Add metrics route
-    swaggerDoc.paths['/api/metrics'] = {
-      get: {
-        summary: 'Get Prometheus metrics',
-        description: 'Returns application metrics in Prometheus format',
-        tags: ['metrics', 'observability'],
-        responses: {
-          '200': {
-            description: 'Metrics in Prometheus format',
-            content: {
-              'text/plain': {
-                schema: {
-                  $ref: '#/components/schemas/MetricsResponse',
-                },
-              },
-            },
-          },
-          '404': {
-            description: 'Metrics are disabled',
-            content: {
-              'text/plain': {
-                schema: {
-                  type: 'string',
-                  example: 'Metrics disabled',
-                },
-              },
-            },
-          },
-        },
-      },
-    };
-    
     // Dynamically import and collect routes from all controller files
     for (const routeFile of routeFiles) {
       try {
@@ -577,8 +431,23 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
         const controllerPath = `../controllers/${routeName}.controller`;
         const controllerModule = await import(controllerPath);
         
-        // Get the OpenAPIHono instance
-        const routeInstance = controllerModule[`${routeName}Routes`] as OpenAPIHono<any, any>;
+        // Get the OpenAPIHono instance - try different naming patterns
+        let routeInstance = controllerModule[`${routeName}Routes`] as OpenAPIHono<any, any>;
+        
+        // If not found with the standard pattern, try alternative patterns
+        if (!routeInstance) {
+          // For hyphenated names like 'email-verification', try both patterns
+          if (routeName.includes('-')) {
+            // Try camelCase version (emailVerificationRoutes)
+            const camelCaseName = routeName.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+            routeInstance = controllerModule[`${camelCaseName}Routes`] as OpenAPIHono<any, any>;
+            
+            // If still not found, try the exported default
+            if (!routeInstance && controllerModule.default) {
+              routeInstance = controllerModule.default as OpenAPIHono<any, any>;
+            }
+          }
+        }
         
         if (routeInstance && typeof routeInstance.getOpenAPIDocument === 'function') {
           // Get OpenAPI document from the route instance

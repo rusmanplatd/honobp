@@ -556,4 +556,220 @@ app.openapi(blockIpSchema, blockIpHandler);
 app.openapi(unblockIpSchema, unblockIpHandler);
 app.openapi(resetRateLimitSchema, resetRateLimitHandler);
 
+// Create OpenAPIHono instance for observability routes
+export const observabilityRoutes = new OpenAPIHono()
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/status',
+      tags: ['Observability'],
+      summary: 'Get observability status',
+      description: 'Returns the status of all observability features',
+      responses: {
+        200: {
+          description: 'Observability status retrieved successfully',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                data: z.object({
+                  metrics: z.object({
+                    enabled: z.boolean(),
+                    port: z.number().optional(),
+                    endpoint: z.string(),
+                    exporter: z.string().optional(),
+                    mimir: z.boolean().optional(),
+                    mimirEndpoint: z.string().nullable(),
+                  }),
+                  tracing: z.object({
+                    enabled: z.boolean(),
+                    exporter: z.string().optional(),
+                    endpoint: z.string().nullable(),
+                    serviceName: z.string(),
+                    serviceVersion: z.string(),
+                    tempo: z.boolean(),
+                  }),
+                  health: z.object({
+                    enabled: z.boolean(),
+                    endpoints: z.object({
+                      health: z.string(),
+                      liveness: z.string(),
+                      readiness: z.string(),
+                    }),
+                  }),
+                  logging: z.object({
+                    level: z.string(),
+                    colors: z.boolean().optional(),
+                    loki: z.boolean(),
+                    lokiEndpoint: z.string().nullable(),
+                  }),
+                  lgtmStack: z.object({
+                    enabled: z.boolean(),
+                    loki: z.boolean(),
+                    grafana: z.boolean(),
+                    tempo: z.boolean(),
+                    mimir: z.boolean(),
+                  }),
+                }),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getObservabilityStatus
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/tracing/config',
+      tags: ['Observability'],
+      summary: 'Get tracing configuration',
+      description: 'Returns the current tracing configuration',
+      responses: {
+        200: {
+          description: 'Tracing configuration retrieved successfully',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                data: z.object({
+                  enabled: z.boolean(),
+                  exporter: z.string(),
+                  endpoint: z.string().nullable(),
+                }),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                error: z.object({
+                  type: z.string(),
+                  message: z.string(),
+                  details: z.any().optional(),
+                }),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getTracingConfig
+  )
+  .openapi(getRateLimitStatusSchema, getRateLimitStatusHandler)
+  .openapi(blockIpSchema, blockIpHandler)
+  .openapi(unblockIpSchema, unblockIpHandler)
+  .openapi(resetRateLimitSchema, resetRateLimitHandler)
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/websocket/status',
+      tags: ['Observability'],
+      summary: 'Get WebSocket status',
+      description: 'Returns the current WebSocket status',
+      responses: {
+        200: {
+          description: 'WebSocket status retrieved successfully',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                data: z.object({
+                  enabled: z.boolean(),
+                  connections: z.number(),
+                  devices: z.number(),
+                }),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getWebSocketStatus
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/jobs/run',
+      tags: ['Observability'],
+      summary: 'Run a scheduled job',
+      description: 'Manually trigger a scheduled job',
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: z.object({
+                jobName: z.string().describe('Name of the job to run'),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Job triggered successfully',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+                jobName: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid job name',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    runJob
+  );
+
 export { app }; 

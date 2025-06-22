@@ -6,6 +6,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 
 // Get all permission groups
 export async function getAllPermissionGroups(c: Context) {
@@ -380,3 +381,323 @@ async function getPermissionGroupWithPermissions(groupId: number) {
     permissions: groupPermissions.map(p => p.permission),
   };
 }
+
+// Create OpenAPIHono instance for permission group routes
+export const permissionGroupRoutes = new OpenAPIHono()
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/',
+      tags: ['Permission Groups'],
+      summary: 'Get all permission groups',
+      description: 'Returns a list of all permission groups',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: {
+          description: 'List of permission groups',
+          content: {
+            'application/json': {
+              schema: z.array(
+                z.object({
+                  id: z.number(),
+                  name: z.string(),
+                  description: z.string().nullable(),
+                  tenantId: z.number().nullable(),
+                  createdAt: z.string().datetime(),
+                  updatedAt: z.string().datetime().nullable(),
+                })
+              ),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getAllPermissionGroups
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/{id}',
+      tags: ['Permission Groups'],
+      summary: 'Get permission group by ID',
+      description: 'Returns a single permission group by ID',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          id: z.string().transform((val) => parseInt(val, 10)),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Permission group details',
+          content: {
+            'application/json': {
+              schema: z.object({
+                id: z.number(),
+                name: z.string(),
+                description: z.string().nullable(),
+                tenantId: z.number().nullable(),
+                createdAt: z.string().datetime(),
+                updatedAt: z.string().datetime().nullable(),
+                permissions: z.array(
+                  z.object({
+                    id: z.number(),
+                    name: z.string(),
+                    description: z.string().nullable(),
+                    createdAt: z.string().datetime(),
+                    updatedAt: z.string().datetime().nullable(),
+                  })
+                ),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        404: {
+          description: 'Permission group not found',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getPermissionGroupById
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/',
+      tags: ['Permission Groups'],
+      summary: 'Create permission group',
+      description: 'Creates a new permission group',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: createPermissionGroupSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        201: {
+          description: 'Permission group created',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+                group: z.object({
+                  id: z.number(),
+                  name: z.string(),
+                  description: z.string().nullable(),
+                  tenantId: z.number().nullable(),
+                  createdAt: z.string().datetime(),
+                  updatedAt: z.string().datetime().nullable(),
+                  permissions: z.array(
+                    z.object({
+                      id: z.number(),
+                      name: z.string(),
+                      description: z.string().nullable(),
+                    })
+                  ),
+                }),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    createPermissionGroup
+  )
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/{id}',
+      tags: ['Permission Groups'],
+      summary: 'Update permission group',
+      description: 'Updates an existing permission group',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          id: z.string().transform((val) => parseInt(val, 10)),
+        }),
+        body: {
+          content: {
+            'application/json': {
+              schema: updatePermissionGroupSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Permission group updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+                group: z.object({
+                  id: z.number(),
+                  name: z.string(),
+                  description: z.string().nullable(),
+                  tenantId: z.number().nullable(),
+                  createdAt: z.string().datetime(),
+                  updatedAt: z.string().datetime().nullable(),
+                  permissions: z.array(
+                    z.object({
+                      id: z.number(),
+                      name: z.string(),
+                      description: z.string().nullable(),
+                    })
+                  ),
+                }),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        404: {
+          description: 'Permission group not found',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    updatePermissionGroup
+  )
+  .openapi(
+    createRoute({
+      method: 'delete',
+      path: '/{id}',
+      tags: ['Permission Groups'],
+      summary: 'Delete permission group',
+      description: 'Deletes an existing permission group',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          id: z.string().transform((val) => parseInt(val, 10)),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Permission group deleted',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        404: {
+          description: 'Permission group not found',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    deletePermissionGroup
+  );

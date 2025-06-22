@@ -5,6 +5,7 @@ import * as userServiceModule from '../services/user.service';
 import * as permissionService from '../services/permission.service';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 
 const userServiceInstance = new userServiceModule.UserService();
 
@@ -427,3 +428,197 @@ export async function getUsersByRole(c: Context) {
     throw new HTTPException(500, { message: 'Failed to get users by role' });
   }
 }
+
+// Create OpenAPIHono instance for user routes
+export const userRoutes = new OpenAPIHono()
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/',
+      tags: ['Users'],
+      summary: 'Get all users',
+      description: 'Returns a paginated list of users with optional filtering and sorting',
+      security: [{ bearerAuth: [] }],
+      request: {
+        query: z.object({
+          q: z.string().optional(),
+          page: z.string().optional(),
+          limit: z.string().optional(),
+          sortBy: z.string().optional(),
+          sortOrder: z.string().optional(),
+          roles: z.string().optional(),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'List of users',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.array(
+                  z.object({
+                    id: z.number(),
+                    name: z.string(),
+                    email: z.string().email(),
+                    createdAt: z.string().datetime(),
+                    updatedAt: z.string().datetime().nullable(),
+                    roles: z.array(z.string()).optional(),
+                    tenantId: z.number().nullable(),
+                  })
+                ),
+                pagination: z.object({
+                  total: z.number(),
+                  page: z.number(),
+                  limit: z.number(),
+                  totalPages: z.number(),
+                }),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getAllUsers
+  )
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/{id}',
+      tags: ['Users'],
+      summary: 'Get user by ID',
+      description: 'Returns a single user by ID',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          id: z.string().transform((val) => parseInt(val, 10)),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'User details',
+          content: {
+            'application/json': {
+              schema: z.object({
+                id: z.number(),
+                name: z.string(),
+                email: z.string().email(),
+                createdAt: z.string().datetime(),
+                updatedAt: z.string().datetime().nullable(),
+                roles: z.array(z.string()).optional(),
+                tenantId: z.number().nullable(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        404: {
+          description: 'User not found',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    getUserById
+  )
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/',
+      tags: ['Users'],
+      summary: 'Create user',
+      description: 'Creates a new user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: createUserSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        201: {
+          description: 'User created',
+          content: {
+            'application/json': {
+              schema: z.object({
+                id: z.number(),
+                name: z.string(),
+                email: z.string().email(),
+                createdAt: z.string().datetime(),
+                updatedAt: z.string().datetime().nullable(),
+                roles: z.array(z.string()).optional(),
+                tenantId: z.number().nullable(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+          content: {
+            'application/json': {
+              schema: z.object({
+                error: z.any(),
+              }),
+            },
+          },
+        },
+        409: {
+          description: 'Email already in use',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        500: {
+          description: 'Server error',
+          content: {
+            'application/json': {
+              schema: z.object({
+                message: z.string(),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    createUser
+  );

@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { roleTemplateRoutes } from '../controllers/tenant-role-template.controller';
+import { tenantRoleTemplateRoutes } from '../controllers/tenant-role-template.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 
@@ -12,6 +12,6 @@ app.use('/*', authMiddleware);
 app.use('/', permissionMiddleware('manage-tenant-templates'));
 
 // Mount role template routes
-app.route('/', roleTemplateRoutes);
+app.route('/', tenantRoleTemplateRoutes);
 
 export default app; 
