@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { getCache } from '../utils/cache';
+import { getCache, cacheEvents, CacheEventType } from '../utils/cache';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
@@ -14,6 +14,7 @@ const cacheSetSchema = z.object({
   key: z.string().min(1).max(255),
   value: z.any(),
   ttl: z.number().int().positive().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 // Schema for cache pattern validation
@@ -24,6 +25,11 @@ const cachePatternSchema = z.object({
 // Schema for cache namespace validation
 const cacheNamespaceSchema = z.object({
   namespace: z.string().min(1).max(255).optional(),
+});
+
+// Schema for cache tag validation
+const cacheTagSchema = z.object({
+  tag: z.string().min(1).max(255),
 });
 
 /**
@@ -52,12 +58,12 @@ export const getCacheItem = async (c: Context) => {
  * Set a cache value
  */
 export const setCacheItem = async (c: Context) => {
-  const { key, value, ttl } = c.req.valid('json');
+  const { key, value, ttl, tags } = c.req.valid('json');
   const namespace = c.req.query('namespace');
   
   try {
     const cache = getCache(namespace);
-    await cache.set(key, value, ttl);
+    await cache.set(key, value, ttl, tags);
     
     return c.json({ success: true, message: 'Cache item set successfully' });
   } catch (error) {
@@ -119,6 +125,45 @@ export const flushCache = async (c: Context) => {
   }
 };
 
+/**
+ * Invalidate cache by tag
+ */
+export const invalidateCacheByTag = async (c: Context) => {
+  const { tag } = c.req.valid('param');
+  const namespace = c.req.query('namespace');
+  
+  try {
+    const cache = getCache(namespace);
+    const count = await cache.invalidateByTag(tag);
+    
+    return c.json({ 
+      success: true, 
+      message: `Cache invalidated successfully`, 
+      data: { tag, count } 
+    });
+  } catch (error) {
+    logger.error('Error invalidating cache by tag', { tag, error });
+    return c.json({ success: false, message: 'Failed to invalidate cache' }, 500);
+  }
+};
+
+/**
+ * Get cache statistics
+ */
+export const getCacheStats = async (c: Context) => {
+  const namespace = c.req.query('namespace');
+  
+  try {
+    const cache = getCache(namespace);
+    const stats = cache.getStats();
+    
+    return c.json({ success: true, data: stats });
+  } catch (error) {
+    logger.error('Error getting cache stats', { error });
+    return c.json({ success: false, message: 'Failed to get cache statistics' }, 500);
+  }
+};
+
 // Export validators
 export const validators = {
   getCacheItem: zValidator('param', cacheKeySchema),
@@ -126,4 +171,5 @@ export const validators = {
   deleteCacheItem: zValidator('param', cacheKeySchema),
   listCacheKeys: zValidator('query', cachePatternSchema),
   namespace: zValidator('query', cacheNamespaceSchema),
+  invalidateCacheByTag: zValidator('param', cacheTagSchema),
 }; 

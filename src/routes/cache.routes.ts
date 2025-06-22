@@ -10,8 +10,11 @@ router.use('*', permissionMiddleware('cache:admin'));
 
 // Define routes
 router.get('/keys', cacheController.validators.listCacheKeys, cacheController.listCacheKeys);
+router.get('/stats', cacheController.getCacheStats);
+router.get('/tag/:tag', cacheController.validators.invalidateCacheByTag, cacheController.invalidateCacheByTag);
 router.get('/:key', cacheController.validators.getCacheItem, cacheController.getCacheItem);
 router.post('/', cacheController.validators.setCacheItem, cacheController.setCacheItem);
+router.delete('/tag/:tag', cacheController.validators.invalidateCacheByTag, cacheController.invalidateCacheByTag);
 router.delete('/:key', cacheController.validators.deleteCacheItem, cacheController.deleteCacheItem);
 router.delete('/', cacheController.flushCache);
 

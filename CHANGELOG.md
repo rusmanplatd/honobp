@@ -8,12 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Comprehensive caching system:
+- Advanced caching system:
   - Redis-based distributed caching with in-memory fallback
-  - Cache middleware for easy route caching
+  - Tag-based cache invalidation
+  - Cache statistics and monitoring
+  - Event-driven cache architecture
+  - Stale-while-revalidate support
+  - Conditional caching based on request attributes
+  - Cache middleware with extensive configuration options
+  - Cache service for higher-level operations
+  - Centralized cache configuration
+  - Cache monitoring with Prometheus metrics
   - Cache management API endpoints
-  - Configurable TTL and namespaces
-  - Cache bypass and clear capabilities
   - Detailed documentation and examples
 - Enhanced observability with correlated logs, metrics, and traces:
   - Unified context for request observability

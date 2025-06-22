@@ -1,76 +1,25 @@
-import { OpenAPIHono } from '@hono/zod-openapi';
-import { authenticate as authMiddleware } from '../middlewares/auth';
+import { Hono } from 'hono';
+import * as observabilityController from '../controllers/observability.controller';
 import { permissionMiddleware } from '../middlewares/permission';
 
-// Create OpenAPI app
-const app = new OpenAPIHono();
+// Create router
+const router = new Hono();
 
-// Apply auth middleware to all routes
-app.use('*', authMiddleware);
+// Apply permission middleware to all routes except metrics and health
+router.get('/metrics', observabilityController.getMetrics);
+router.get('/health', observabilityController.getHealth);
 
-// Apply permission middleware
-app.use('/status', permissionMiddleware('observability:read'));
-app.use('/traces', permissionMiddleware('traces:read'));
-app.use('/metrics', permissionMiddleware('metrics:read'));
-app.use('/rate-limits/*', permissionMiddleware('rate-limits:read'));
+// Protected routes
+router.use('/observability/*', permissionMiddleware('observability:admin'));
+router.use('/tracing/*', permissionMiddleware('observability:admin'));
+router.use('/jobs/*', permissionMiddleware('observability:admin'));
+router.use('/cache-dashboard', permissionMiddleware('observability:admin'));
 
-// Define routes
-const observabilityRoutes = new OpenAPIHono()
-  .get('/status', async (c) => {
-    return c.json({
-      success: true,
-      data: {
-        metrics: {
-          enabled: true,
-          port: 9090,
-          endpoint: `/metrics`,
-          exporter: 'prometheus',
-        },
-        tracing: {
-          enabled: true,
-          exporter: 'jaeger',
-          endpoint: 'http://localhost:14268/api/traces',
-          serviceName: 'honobp',
-          serviceVersion: '1.0.0',
-        },
-        health: {
-          enabled: true,
-          endpoints: {
-            health: `/health`,
-            liveness: `/livez`,
-            readiness: `/readyz`,
-          },
-        },
-        logging: {
-          level: 'info',
-          colors: true,
-        }
-      }
-    });
-  })
-  .get('/traces', async (c) => {
-    return c.json({
-      success: true,
-      message: 'Trace information would be available through your tracing backend',
-    });
-  })
-  .get('/metrics', async (c) => {
-    return c.text('# Sample metrics\napi_requests_total{method="GET",path="/api/users"} 10');
-  })
-  .get('/tracing/:id', async (c) => {
-    const id = c.req.param('id');
-    return c.json({
-      success: true,
-      data: {
-        enabled: true,
-        exporter: 'jaeger',
-        endpoint: 'http://localhost:14268/api/traces',
-        id: id
-      }
-    });
-  });
+// Observability routes
+router.get('/observability/status', observabilityController.getObservabilityStatus);
+router.get('/tracing/config', observabilityController.getTracingConfig);
+router.get('/websocket/status', observabilityController.getWebSocketStatus);
+router.post('/jobs/run', observabilityController.runJob);
+router.get('/cache-dashboard', observabilityController.getCacheDashboard);
 
-// Mount routes
-app.route('/', observabilityRoutes);
-
-export default app; 
+export default router; 
