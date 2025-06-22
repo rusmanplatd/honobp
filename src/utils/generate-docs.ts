@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { swaggerDoc, collectOpenAPIRoutes } from './swagger';
+import { collectOpenAPIRoutes } from './swagger';
 import { logger } from './observability';
 
 // Output directory
