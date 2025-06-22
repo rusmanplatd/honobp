@@ -1,84 +1,85 @@
-import type { Context, MiddlewareHandler } from 'hono';
-import { trace, context, SpanStatusCode, SpanKind } from '@opentelemetry/api';
-import { env } from '../config/env';
-import { logger } from '../utils/observability';
-import { getTenant } from '../utils/tenantUtils';
+/**
+ * Tracing Middleware
+ * 
+ * Adds distributed tracing to requests using OpenTelemetry
+ * Enhanced with correlation between logs, metrics, and traces
+ */
 
-const tracer = trace.getTracer('honobp-api');
+import type { Context, Next } from 'hono';
+import { createCorrelatedContext, tracing } from '../utils/observability';
+import { env } from '../config/env';
 
 /**
- * Middleware for distributed tracing
+ * Middleware that adds tracing to requests
  */
-export const tracingMiddleware: MiddlewareHandler = async (c, next) => {
+export default async function tracingMiddleware(c: Context, next: Next) {
+  // Skip tracing if disabled
   if (!env.TRACING_ENABLED) {
-    return next();
+    return await next();
   }
 
-  const url = new URL(c.req.url);
+  const requestId = c.get('requestId') || '';
+  const tenantId = c.get('tenantId');
+  
+  // Get request details for span attributes
   const method = c.req.method;
-  const path = url.pathname;
-
+  const path = c.req.path;
+  const url = new URL(c.req.url);
+  const userAgent = c.req.header('user-agent') || '';
+  
+  // Create a correlated context for this request
+  const correlatedContext = createCorrelatedContext(requestId, tenantId);
+  
+  // Store the correlated context in the Hono context
+  c.set('observability', correlatedContext);
+  
   // Create a span for the request
-  const span = tracer.startSpan(`${method} ${path}`, {
-    kind: SpanKind.SERVER,
-    attributes: {
-      'http.method': method,
-      'http.url': url.toString(),
-      'http.path': path,
-      'http.host': url.host,
-      'http.scheme': url.protocol.replace(':', ''),
-      'http.request_id': c.get('requestId') || 'unknown',
-      'http.user_agent': c.req.header('user-agent') || 'unknown',
-    },
-  });
-
-  // Add tenant information if available
-  try {
-    const tenant = getTenant(c);
-    if (tenant) {
-      span.setAttribute('tenant.id', tenant.id);
-      span.setAttribute('tenant.name', tenant.name);
-      span.setAttribute('tenant.domain', tenant.domain);
+  return await tracing.withSpan(`HTTP ${method} ${path}`, async (span) => {
+    if (span) {
+      // Add request details to span
+      span.setAttribute('http.method', method);
+      span.setAttribute('http.url', url.toString());
+      span.setAttribute('http.path', path);
+      span.setAttribute('http.user_agent', userAgent);
+      span.setAttribute('http.request_id', requestId);
+      if (tenantId) span.setAttribute('tenant.id', String(tenantId));
     }
-  } catch (error) {
-    // Ignore tenant errors in tracing
-  }
-
-  // Add user information if available
-  const user = c.get('user');
-  if (user) {
-    span.setAttribute('user.id', user.id);
-    span.setAttribute('user.email', user.email);
-  }
-
-  // Use the current span as the parent for any new spans
-  return context.with(trace.setSpan(context.active(), span), async () => {
+    
     try {
-      const startTime = performance.now();
+      // Process the request
       await next();
-      const endTime = performance.now();
       
-      // Record response information
-      span.setAttribute('http.status_code', c.res.status);
-      span.setAttribute('http.response_time_ms', endTime - startTime);
-      
-      if (c.res.status >= 400) {
-        span.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: `Error response: ${c.res.status}`,
-        });
-      } else {
-        span.setStatus({ code: SpanStatusCode.OK });
+      // Add response details to span
+      if (span) {
+        span.setAttribute('http.status_code', c.res.status);
+        
+        // Mark as error if status code is 4xx or 5xx
+        if (c.res.status >= 400) {
+          span.setStatus({
+            code: 2, // SpanStatusCode.ERROR is 2 in OpenTelemetry
+            message: `HTTP ${c.res.status}`,
+          });
+        }
       }
     } catch (error) {
-      span.setStatus({
-        code: SpanStatusCode.ERROR,
-        message: error instanceof Error ? error.message : 'Unknown error',
+      // Record error in span
+      if (span) {
+        span.setStatus({
+          code: 2, // SpanStatusCode.ERROR is 2 in OpenTelemetry
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+        span.recordException(error);
+      }
+      
+      // Log error with correlated context
+      correlatedContext.logger.error('Request failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        path,
+        method,
       });
-      span.recordException(error instanceof Error ? error : new Error('Unknown error'));
+      
       throw error;
-    } finally {
-      span.end();
     }
   });
-}; 
+} 

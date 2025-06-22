@@ -7,6 +7,8 @@ import { tenantMiddleware } from '../middlewares/tenant';
 import { securityMiddleware } from '../middlewares/security';
 import { requestIdMiddleware } from '../middlewares/requestId';
 import { swaggerUI } from '../utils/swagger-ui';
+import metricsMiddleware from '../middlewares/metrics';
+import tracingMiddleware from '../middlewares/tracing';
 
 // Routes
 import authRoutes from './auth.routes';
@@ -34,6 +36,10 @@ const app = new Hono();
 
 // Apply global middlewares
 app.use('*', requestIdMiddleware);
+
+// Apply observability middlewares
+app.use('*', tracingMiddleware);
+app.use('*', metricsMiddleware);
 
 // Configure CORS
 const corsOrigins = env.CORS_ORIGIN === '*' 

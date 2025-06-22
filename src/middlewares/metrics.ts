@@ -1,77 +1,93 @@
+/**
+ * Metrics Middleware
+ * 
+ * Collects metrics for HTTP requests
+ * Enhanced with correlation between logs, metrics, and traces
+ */
+
 import type { Context, Next } from 'hono';
-import { metrics, logger } from '../utils/observability';
+import { metrics, tracing } from '../utils/observability';
+import { env } from '../config/env';
 
 /**
- * Middleware for collecting HTTP request metrics
+ * Middleware that collects metrics for HTTP requests
  */
-export const metricsMiddleware = async (c: Context, next: Next) => {
+export default async function metricsMiddleware(c: Context, next: Next) {
+  // Skip metrics if disabled
+  if (!env.METRICS_ENABLED) {
+    return await next();
+  }
+
+  const startTime = performance.now();
+  
   // Get request details
   const method = c.req.method;
-  const path = normalizePath(c.req.path);
-  const tenantId = c.get('tenantId')?.toString() || 'unknown';
+  const path = c.req.path;
+  const tenantId = c.get('tenantId') || 'unknown';
+  const requestId = c.get('requestId') || '';
+  const traceId = tracing.getTraceId() || '';
+  
+  // Get or create correlated observability context
+  const observability = c.get('observability') || {
+    metrics: {
+      withLabels: (labels: Record<string, string>) => metrics
+    }
+  };
   
   // Increment active connections
-  metrics.activeConnections.inc({ tenant: tenantId });
-  
-  // Start timer
-  const endTimer = metrics.httpRequestDurationMs.startTimer({
-    method,
-    path,
-    tenant: tenantId,
-    status: '0' // Will be updated after the response
-  });
+  metrics.activeConnections.inc({ tenant: String(tenantId), traceId });
   
   try {
     // Process the request
     await next();
     
-    // Get status code
-    const status = c.res.status.toString();
+    // Record request duration
+    const endTime = performance.now();
+    const duration = endTime - startTime;
     
-    // Record metrics
-    metrics.httpRequestsTotal.inc({
+    // Get response status
+    const status = c.res.status;
+    
+    // Use correlated metrics if available
+    const correlatedMetrics = observability.metrics.withLabels({
       method,
       path,
-      status,
-      tenant: tenantId
+      status: String(status)
     });
     
-    // End timer with final status
-    endTimer({ status });
+    // Record request metrics
+    correlatedMetrics.observe(metrics.httpRequestDurationMs, duration);
+    correlatedMetrics.increment(metrics.httpRequestsTotal);
     
+    // Record API endpoint performance
+    if (path.startsWith('/api/')) {
+      correlatedMetrics.observe(metrics.apiEndpointDurationMs, duration);
+    }
+    
+    // Record errors
+    if (status >= 400) {
+      const errorType = status >= 500 ? 'server_error' : 'client_error';
+      correlatedMetrics.increment(metrics.errorTotal, {
+        type: errorType,
+        path
+      });
+    }
   } catch (error) {
     // Record error metrics
-    const status = error instanceof Error && 'status' in error 
-      ? (error as any).status?.toString() || '500'
-      : '500';
-    
-    metrics.errorTotal.inc({
-      type: error instanceof Error ? error.constructor.name : 'Unknown',
+    const correlatedMetrics = observability.metrics.withLabels({
+      method,
       path,
-      tenant: tenantId
+      status: '500'
     });
     
-    // End timer with error status
-    endTimer({ status });
+    correlatedMetrics.increment(metrics.errorTotal, {
+      type: 'exception',
+      path
+    });
     
-    // Re-throw the error to be handled by error handler
     throw error;
   } finally {
     // Decrement active connections
-    metrics.activeConnections.dec({ tenant: tenantId });
+    metrics.activeConnections.dec({ tenant: String(tenantId), traceId });
   }
-};
-
-/**
- * Normalize path to reduce cardinality
- * e.g. /users/123 -> /users/:id
- */
-function normalizePath(path: string): string {
-  return path
-    // Replace numeric IDs
-    .replace(/\/\d+(?=\/|$)/g, '/:id')
-    // Replace UUIDs
-    .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/g, '/:uuid')
-    // Replace hash-like strings
-    .replace(/\/[0-9a-f]{24,32}(?=\/|$)/g, '/:hash');
 } 

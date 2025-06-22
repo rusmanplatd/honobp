@@ -2,7 +2,7 @@
  * Metrics Utility
  * 
  * Provides functionality for collecting and exposing application metrics
- * Enhanced with Mimir support for the LGTM stack
+ * Enhanced with Mimir support for the LGTM stack and business metrics
  */
 
 import { Counter, Gauge, Histogram, register } from 'prom-client';
@@ -29,14 +29,14 @@ if (env.METRICS_ENABLED) {
 export const httpRequestsTotal = new Counter({
   name: 'http_requests_total',
   help: 'Total number of HTTP requests',
-  labelNames: ['method', 'path', 'status', 'tenant']
+  labelNames: ['method', 'path', 'status', 'tenant', 'traceId']
 });
 
 // HTTP request duration metrics
 export const httpRequestDurationMs = new Histogram({
   name: 'http_request_duration_ms',
   help: 'HTTP request duration in milliseconds',
-  labelNames: ['method', 'path', 'status', 'tenant'],
+  labelNames: ['method', 'path', 'status', 'tenant', 'traceId'],
   buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
 });
 
@@ -44,14 +44,14 @@ export const httpRequestDurationMs = new Histogram({
 export const activeConnections = new Gauge({
   name: 'active_connections',
   help: 'Number of active connections',
-  labelNames: ['tenant']
+  labelNames: ['tenant', 'traceId']
 });
 
 // Redis operation metrics
 export const redisOperationDurationMs = new Histogram({
   name: 'redis_operation_duration_ms',
   help: 'Redis operation duration in milliseconds',
-  labelNames: ['operation', 'tenant'],
+  labelNames: ['operation', 'tenant', 'traceId'],
   buckets: [1, 5, 10, 25, 50, 100, 250]
 });
 
@@ -59,42 +59,108 @@ export const redisOperationDurationMs = new Histogram({
 export const authenticationTotal = new Counter({
   name: 'authentication_total',
   help: 'Total number of authentication attempts',
-  labelNames: ['success', 'method', 'tenant']
+  labelNames: ['success', 'method', 'tenant', 'traceId']
 });
 
 // Rate limit metrics
 export const rateLimitTotal = new Counter({
   name: 'rate_limit_total',
   help: 'Total number of rate limit hits',
-  labelNames: ['path', 'tenant']
+  labelNames: ['path', 'tenant', 'traceId']
 });
 
 // Error metrics
 export const errorTotal = new Counter({
   name: 'error_total',
   help: 'Total number of errors',
-  labelNames: ['type', 'path', 'tenant']
+  labelNames: ['type', 'path', 'tenant', 'traceId']
 });
 
 // MFA metrics
 export const mfaTotal = new Counter({
   name: 'mfa_total',
   help: 'Total number of MFA attempts',
-  labelNames: ['success', 'method', 'tenant']
+  labelNames: ['success', 'method', 'tenant', 'traceId']
 });
 
 // WebAuthn metrics
 export const webauthnTotal = new Counter({
   name: 'webauthn_total',
   help: 'Total number of WebAuthn operations',
-  labelNames: ['operation', 'success', 'tenant']
+  labelNames: ['operation', 'success', 'tenant', 'traceId']
 });
 
 // SSO metrics
 export const ssoTotal = new Counter({
   name: 'sso_total',
   help: 'Total number of SSO operations',
-  labelNames: ['provider', 'operation', 'success', 'tenant']
+  labelNames: ['provider', 'operation', 'success', 'tenant', 'traceId']
+});
+
+// New business metrics
+// User activity metrics
+export const userActivityTotal = new Counter({
+  name: 'user_activity_total',
+  help: 'Total number of user activities',
+  labelNames: ['activity_type', 'tenant', 'traceId']
+});
+
+// User registration metrics
+export const userRegistrationTotal = new Counter({
+  name: 'user_registration_total',
+  help: 'Total number of user registrations',
+  labelNames: ['source', 'tenant', 'traceId']
+});
+
+// Active users gauge
+export const activeUsersGauge = new Gauge({
+  name: 'active_users',
+  help: 'Number of active users',
+  labelNames: ['tenant', 'traceId']
+});
+
+// Tenant metrics
+export const tenantActivityTotal = new Counter({
+  name: 'tenant_activity_total',
+  help: 'Total number of tenant activities',
+  labelNames: ['activity_type', 'tenant', 'traceId']
+});
+
+// API endpoint performance
+export const apiEndpointDurationMs = new Histogram({
+  name: 'api_endpoint_duration_ms',
+  help: 'API endpoint duration in milliseconds',
+  labelNames: ['endpoint', 'method', 'tenant', 'traceId'],
+  buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]
+});
+
+// Database operation metrics
+export const dbOperationDurationMs = new Histogram({
+  name: 'db_operation_duration_ms',
+  help: 'Database operation duration in milliseconds',
+  labelNames: ['operation', 'table', 'tenant', 'traceId'],
+  buckets: [1, 5, 10, 25, 50, 100, 250, 500, 1000]
+});
+
+// Feature usage metrics
+export const featureUsageTotal = new Counter({
+  name: 'feature_usage_total',
+  help: 'Total number of feature usages',
+  labelNames: ['feature', 'tenant', 'traceId']
+});
+
+// Notification metrics
+export const notificationsSentTotal = new Counter({
+  name: 'notifications_sent_total',
+  help: 'Total number of notifications sent',
+  labelNames: ['type', 'channel', 'tenant', 'traceId']
+});
+
+// WebSocket metrics
+export const websocketMessagesTotal = new Counter({
+  name: 'websocket_messages_total',
+  help: 'Total number of WebSocket messages',
+  labelNames: ['direction', 'type', 'tenant', 'traceId']
 });
 
 /**
@@ -168,6 +234,27 @@ export async function measureExecutionTime<T>(
   }
 }
 
+/**
+ * Track feature usage
+ */
+export function trackFeatureUsage(feature: string, tenant: string | number): void {
+  featureUsageTotal.inc({ feature, tenant: String(tenant) });
+}
+
+/**
+ * Track user activity
+ */
+export function trackUserActivity(activityType: string, tenant: string | number): void {
+  userActivityTotal.inc({ activity_type: activityType, tenant: String(tenant) });
+}
+
+/**
+ * Update active users count
+ */
+export function updateActiveUsers(count: number, tenant: string | number): void {
+  activeUsersGauge.set({ tenant: String(tenant) }, count);
+}
+
 // Export all metrics and functions
 const metrics = {
   httpRequestsTotal,
@@ -180,11 +267,25 @@ const metrics = {
   mfaTotal,
   webauthnTotal,
   ssoTotal,
+  // New business metrics
+  userActivityTotal,
+  userRegistrationTotal,
+  activeUsersGauge,
+  tenantActivityTotal,
+  apiEndpointDurationMs,
+  dbOperationDurationMs,
+  featureUsageTotal,
+  notificationsSentTotal,
+  websocketMessagesTotal,
+  // Functions
   getMetrics,
   resetMetrics,
   registerMetric,
   measureExecutionTime,
-  pushToMimir
+  pushToMimir,
+  trackFeatureUsage,
+  trackUserActivity,
+  updateActiveUsers
 };
 
 export default metrics; 

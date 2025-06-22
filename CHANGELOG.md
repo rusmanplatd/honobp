@@ -100,6 +100,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Enhanced observability with correlated logs, metrics, and traces:
+  - Unified context for request observability
+  - Trace ID propagation across logs, metrics, and traces
+  - Business metrics for user activity, feature usage, and API performance
+  - Enhanced Grafana dashboard with business metrics visualization
+  - Tenant-aware metrics collection
+  - Improved middleware for metrics and tracing
 - Enhanced authentication system with refresh tokens
 - Token rotation security pattern for refresh tokens
 - Remember me functionality for extended sessions
