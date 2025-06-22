@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import {  } from '../controllers/profile.controller';
+import { profileRoutes } from '../controllers/profile.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 
@@ -12,7 +12,6 @@ app.use('/*', tenantMiddleware);
 app.use('/*', authMiddleware);
 
 // Mount profile routes
-app.route('/', new OpenAPIHono()
-);
+app.route('/', profileRoutes);
 
 export default app; 
