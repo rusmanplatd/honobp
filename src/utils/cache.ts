@@ -38,29 +38,55 @@ export enum CacheEventType {
 }
 
 // Create Redis client
-let redisClient: ReturnType<typeof Bun.redis>;
+let redisClient: ReturnType<typeof Bun.redis> | null = null;
+let redisAvailable = false;
 
-try {
-  // Initialize Redis client
-  redisClient = Bun.redis({
-    url: env.REDIS_URL,
-    tls: env.REDIS_URL.startsWith('rediss://') ? {} : undefined,
-  });
-  
-  // Test connection
-  redisClient.ping().then(() => {
+// Initialize Redis client
+async function initializeRedisClient(): Promise<boolean> {
+  try {
+    if (!env.REDIS_URL) {
+      logger.warn('Redis URL not provided, falling back to memory cache');
+      return false;
+    }
+
+    // Initialize Redis client
+    redisClient = Bun.redis({
+      url: env.REDIS_URL,
+      tls: env.REDIS_URL.startsWith('rediss://') ? {} : undefined,
+    });
+    
+    // Test connection with timeout
+    const pingPromise = redisClient.ping();
+    const timeoutPromise = new Promise<string>((_, reject) => {
+      setTimeout(() => reject(new Error('Redis connection timeout')), 5000);
+    });
+    
+    await Promise.race([pingPromise, timeoutPromise]);
+    
     logger.info('Redis connection successful');
-  }).catch((err: Error) => {
-    logger.error('Redis connection failed', { error: err.message });
-  });
-} catch (error) {
-  logger.error('Failed to create Redis client', { error });
+    redisAvailable = true;
+    return true;
+  } catch (error) {
+    logger.error('Failed to connect to Redis', { 
+      error: error instanceof Error ? error.message : 'Unknown error',
+      url: env.REDIS_URL.replace(/\/\/.*@/, '//***:***@') // Hide credentials in logs
+    });
+    redisClient = null;
+    redisAvailable = false;
+    return false;
+  }
 }
+
+// Initialize Redis connection
+initializeRedisClient().catch(err => {
+  logger.error('Redis initialization failed', { 
+    error: err instanceof Error ? err.message : 'Unknown error' 
+  });
+});
 
 // Redis cache implementation
 export class RedisCache implements Cache {
   private prefix: string;
-  private redis: ReturnType<typeof Bun.redis>;
   private stats: CacheStats = {
     hits: 0,
     misses: 0,
@@ -71,12 +97,6 @@ export class RedisCache implements Cache {
 
   constructor(prefix = 'honobp:') {
     this.prefix = prefix;
-    
-    if (!redisClient) {
-      throw new Error('Redis client is not initialized');
-    }
-    
-    this.redis = redisClient;
   }
 
   private getKey(key: string): string {
@@ -87,9 +107,17 @@ export class RedisCache implements Cache {
     return `${this.prefix}tag:${tag}`;
   }
 
+  private getRedisClient(): ReturnType<typeof Bun.redis> {
+    if (!redisClient || !redisAvailable) {
+      throw new Error('Redis client is not available');
+    }
+    return redisClient;
+  }
+
   async get<T>(key: string): Promise<T | null> {
     try {
-      const data = await this.redis.get(this.getKey(key));
+      const redis = this.getRedisClient();
+      const data = await redis.get(this.getKey(key));
       
       if (!data) {
         this.stats.misses++;
@@ -103,7 +131,10 @@ export class RedisCache implements Cache {
       
       return parsed.value as T;
     } catch (error) {
-      logger.error('Cache get error', { key, error });
+      logger.error('Cache get error', { 
+        key, 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      });
       cacheEvents.emit(CacheEventType.ERROR, { operation: 'get', key, error });
       return null;
     }
@@ -119,7 +150,7 @@ export class RedisCache implements Cache {
       });
       
       // Start a transaction
-      const multi = this.redis.multi();
+      const multi = this.getRedisClient().multi();
       
       // Set the main cache entry
       if (ttlSeconds) {
@@ -157,14 +188,14 @@ export class RedisCache implements Cache {
       const fullKey = this.getKey(key);
       
       // Get the item first to check for tags
-      const data = await this.redis.get(fullKey);
+      const data = await this.getRedisClient().get(fullKey);
       if (data) {
         try {
           const parsed = JSON.parse(data);
           if (parsed.tags && Array.isArray(parsed.tags)) {
             // Remove key from all tag sets
             for (const tag of parsed.tags) {
-              await this.redis.srem(this.getTagKey(tag), fullKey);
+              await this.getRedisClient().srem(this.getTagKey(tag), fullKey);
             }
           }
         } catch (e) {
@@ -173,7 +204,7 @@ export class RedisCache implements Cache {
       }
       
       // Delete the key
-      await this.redis.del(fullKey);
+      await this.getRedisClient().del(fullKey);
       
       this.stats.deletes++;
       cacheEvents.emit(CacheEventType.DELETE, { key, prefix: this.prefix });
@@ -189,14 +220,14 @@ export class RedisCache implements Cache {
       
       if (keys.length > 0) {
         // Also get tag keys
-        const tagKeys = await this.redis.keys(`${this.prefix}tag:*`);
+        const tagKeys = await this.getRedisClient().keys(`${this.prefix}tag:*`);
         const allKeys = [
           ...keys.map(k => this.getKey(k)),
           ...tagKeys
         ];
         
         if (allKeys.length > 0) {
-          await this.redis.del(...allKeys);
+          await this.getRedisClient().del(...allKeys);
         }
       }
       
@@ -213,7 +244,7 @@ export class RedisCache implements Cache {
   async keys(pattern: string): Promise<string[]> {
     try {
       const fullPattern = this.getKey(pattern);
-      const keys = await this.redis.keys(fullPattern);
+      const keys = await this.getRedisClient().keys(fullPattern);
       return keys.map((k: string) => k.substring(this.prefix.length));
     } catch (error) {
       logger.error('Cache keys error', { pattern, error });
@@ -227,17 +258,17 @@ export class RedisCache implements Cache {
       const tagKey = this.getTagKey(tag);
       
       // Get all keys in the tag set
-      const keys = await this.redis.smembers(tagKey);
+      const keys = await this.getRedisClient().smembers(tagKey);
       
       if (keys.length === 0) {
         return 0;
       }
       
       // Delete all keys
-      await this.redis.del(...keys);
+      await this.getRedisClient().del(...keys);
       
       // Delete the tag set itself
-      await this.redis.del(tagKey);
+      await this.getRedisClient().del(tagKey);
       
       cacheEvents.emit(CacheEventType.INVALIDATE_TAG, { tag, count: keys.length, prefix: this.prefix });
       
@@ -254,7 +285,7 @@ export class RedisCache implements Cache {
     this.stats.hitRate = total > 0 ? this.stats.hits / total : 0;
     
     // Try to get cache size info if available
-    this.redis.dbsize().then(size => {
+    this.getRedisClient().dbsize().then(size => {
       this.stats.size = size;
     }).catch(() => {
       // Ignore errors

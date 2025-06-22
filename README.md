@@ -31,6 +31,7 @@ Hono BP is a boilerplate for building APIs with [Hono](https://hono.dev/) and [B
 - **Testing**: Testing with Bun's built-in test runner
 - **Docker**: Docker and Docker Compose support
 - **CI/CD**: GitHub Actions workflows
+- **Optimized Build System**: Advanced build optimization for production deployments
 
 ## Tenant, User, and Role Features
 
@@ -80,13 +81,56 @@ docker-compose -f docker-compose.dev.yml up -d
 5. Run migrations:
 
 ```bash
-bun run migrate
+bun run db:migrate
 ```
 
 6. Start the server:
 
 ```bash
 bun run dev
+```
+
+## Building for Production
+
+HonoBP includes several build options for different deployment scenarios:
+
+### Standard Build
+
+```bash
+bun run build
+```
+
+This creates a basic build in the `dist` directory.
+
+### Optimized Build
+
+```bash
+bun run build:optimized
+```
+
+This build process:
+- Cleans the dist directory
+- Bundles the application with Bun
+- Copies static assets
+- Optimizes for development environment
+
+### Production Build
+
+```bash
+bun run build:production
+```
+
+This build process:
+- Performs all optimized build steps
+- Minifies the output
+- Creates a production-ready package.json
+- Optimizes for production deployment
+
+### Running the Production Build
+
+```bash
+cd dist
+bun start
 ```
 
 ## Usage

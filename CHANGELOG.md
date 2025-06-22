@@ -92,6 +92,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved WebSocket manager with better connection handling and monitoring
 - Enhanced notification service with more delivery options and targeting capabilities
 
+## [1.5.1] - 2025-06-22
+
+### Added
+- New optimized build system with `build:optimized` and `build:production` scripts
+- Improved Redis connection handling with better error reporting and fallback
+- Enhanced error handling in role management functions
+- Production-ready build script with asset optimization
+
+### Fixed
+- Fixed notification controller initialization issue
+- Fixed undefined `notificationRoutes` reference
+- Added missing role service functions for permission management
+- Fixed Redis connection error handling
+- Fixed TypeScript configuration for better type safety
+
+### Changed
+- Updated TSConfig for better build performance and type safety
+- Improved error handling throughout the application
+- Enhanced build process with static asset copying
+- Better Redis connection timeout handling
+
+## [1.5.0] - 2025-06-01
+
+### Added
+- Initial release with core features
+- Authentication and authorization system
+- Multi-tenancy support
+- Caching system with Redis
+- WebSocket support
+- Notification system
+- Observability with OpenTelemetry
+
 ## [1.4.0] - 2025-06-22
 
 ### Added

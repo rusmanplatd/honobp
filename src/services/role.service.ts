@@ -888,4 +888,206 @@ export async function inheritRolesFromParentTenant(tenantId: number): Promise<bo
     });
     return false;
   }
+}
+
+/**
+ * Add a permission to a role
+ */
+export async function addPermissionToRole(roleId: number, permissionName: string): Promise<boolean> {
+  try {
+    // Check if role exists
+    const role = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.id, roleId))
+      .limit(1)
+      .then(rows => rows[0] || null);
+    
+    if (!role) {
+      logger.error('Add permission to role error: Role not found', { roleId });
+      throw new Error(`Role with ID ${roleId} not found`);
+    }
+    
+    // Check if permission exists
+    let permission = await db
+      .select()
+      .from(permissions)
+      .where(eq(permissions.name, permissionName))
+      .limit(1)
+      .then(rows => rows[0] || null);
+    
+    // Create permission if it doesn't exist
+    if (!permission) {
+      try {
+        const [newPermission] = await db
+          .insert(permissions)
+          .values({
+            name: permissionName,
+            description: `Auto-created for role ${roleId}`,
+            tenantId: role.tenantId,
+          })
+          .returning();
+        
+        permission = newPermission;
+        logger.info('Created new permission', { permissionName, roleId });
+      } catch (error) {
+        logger.error('Failed to create permission', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          permissionName,
+          roleId
+        });
+        throw new Error(`Failed to create permission: ${permissionName}`);
+      }
+    }
+    
+    // Check if role already has this permission
+    const existingRolePermission = await db
+      .select()
+      .from(rolePermissions)
+      .where(
+        and(
+          eq(rolePermissions.roleId, roleId),
+          eq(rolePermissions.permissionId, permission.id)
+        )
+      )
+      .limit(1)
+      .then(rows => rows[0] || null);
+    
+    if (existingRolePermission) {
+      // Role already has this permission
+      logger.debug('Role already has permission', { roleId, permissionName });
+      return true;
+    }
+    
+    // Add permission to role
+    try {
+      await db
+        .insert(rolePermissions)
+        .values({
+          roleId,
+          permissionId: permission.id,
+        });
+      
+      // Clear permission cache
+      permissionCache.clearPermissionCache();
+      logger.info('Permission added to role', { roleId, permissionName });
+      
+      return true;
+    } catch (error) {
+      logger.error('Failed to add permission to role', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        roleId,
+        permissionName
+      });
+      throw new Error(`Failed to add permission ${permissionName} to role ${roleId}`);
+    }
+  } catch (error) {
+    logger.error('Add permission to role error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      roleId,
+      permissionName
+    });
+    
+    // Rethrow if it's our custom error, otherwise wrap it
+    if (error instanceof Error && error.message.includes('Role with ID') || 
+        error instanceof Error && error.message.includes('Failed to')) {
+      throw error;
+    }
+    
+    throw new Error(`Failed to add permission ${permissionName} to role ${roleId}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+/**
+ * Remove a permission from a role
+ */
+export async function removePermissionFromRole(roleId: number, permissionName: string): Promise<boolean> {
+  try {
+    // Check if role exists
+    const role = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.id, roleId))
+      .limit(1)
+      .then(rows => rows[0] || null);
+    
+    if (!role) {
+      logger.error('Remove permission from role error: Role not found', { roleId });
+      throw new Error(`Role with ID ${roleId} not found`);
+    }
+    
+    // Get permission ID
+    const permission = await db
+      .select()
+      .from(permissions)
+      .where(eq(permissions.name, permissionName))
+      .limit(1)
+      .then(rows => rows[0] || null);
+    
+    if (!permission) {
+      // Permission doesn't exist, so it's not assigned to the role
+      logger.debug('Permission does not exist, nothing to remove', { permissionName });
+      return true;
+    }
+    
+    // Check if permission is assigned to the role
+    const existingRolePermission = await db
+      .select()
+      .from(rolePermissions)
+      .where(
+        and(
+          eq(rolePermissions.roleId, roleId),
+          eq(rolePermissions.permissionId, permission.id)
+        )
+      )
+      .limit(1)
+      .then(rows => rows[0] || null);
+      
+    if (!existingRolePermission) {
+      // Permission is not assigned to the role
+      logger.debug('Permission not assigned to role, nothing to remove', { roleId, permissionName });
+      return true;
+    }
+    
+    // Remove permission from role
+    try {
+      await db
+        .delete(rolePermissions)
+        .where(
+          and(
+            eq(rolePermissions.roleId, roleId),
+            eq(rolePermissions.permissionId, permission.id)
+          )
+        );
+      
+      // Clear permission cache
+      permissionCache.clearPermissionCache();
+      logger.info('Permission removed from role', { roleId, permissionName });
+      
+      return true;
+    } catch (error) {
+      logger.error('Failed to remove permission from role', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        roleId,
+        permissionName
+      });
+      throw new Error(`Failed to remove permission ${permissionName} from role ${roleId}`);
+    }
+  } catch (error) {
+    logger.error('Remove permission from role error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      roleId,
+      permissionName
+    });
+    
+    // Rethrow if it's our custom error, otherwise wrap it
+    if (error instanceof Error && error.message.includes('Role with ID') || 
+        error instanceof Error && error.message.includes('Failed to')) {
+      throw error;
+    }
+    
+    throw new Error(`Failed to remove permission ${permissionName} from role ${roleId}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 } 

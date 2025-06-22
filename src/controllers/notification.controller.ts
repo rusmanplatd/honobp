@@ -6,13 +6,10 @@ import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { errorResponseSchema } from '../utils/validator';
-import { notificationService } from '../services/notification.service';
 import { getUserFromContext } from '../utils/requestUtils';
 
-
-const notificationService = new NotificationService();
-
-
+// Get notification service instance
+const notificationService = NotificationService.getInstance();
 
 // Validation schemas
 const createNotificationSchema = z.object({
@@ -623,6 +620,3 @@ export const validators = {
   notificationId: zValidator('param', notificationIdSchema),
   createNotification: zValidator('json', createNotificationSchema),
 };
-
-// Routes
-export default notificationRoutes; 

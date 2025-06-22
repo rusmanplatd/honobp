@@ -8,6 +8,8 @@
     "dev": "bun run --watch start.ts",
     "start": "bun run dev",
     "build": "bun build ./start.ts --outdir ./dist --target node",
+    "build:optimized": "bun run scripts/optimize-build.ts",
+    "build:production": "NODE_ENV=production bun run scripts/optimize-build.ts",
     "test:coverage": "bun scripts/run-tests-with-coverage.ts",
     "db:generate-migration": "bun run scripts/generate-migration.ts",
     "db:migrate": "bun run src/db/migrate.ts",
