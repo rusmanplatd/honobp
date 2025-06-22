@@ -68,7 +68,7 @@ router.openapi(
     },
   }),
   hasPermission('permissions.view'),
-  permissionController.getAllPermissions
+  getAllPermissions
 );
 
 // Get permission by ID
@@ -129,7 +129,7 @@ router.openapi(
     },
   }),
   hasPermission('permissions.view'),
-  permissionController.getPermissionById
+  getPermissionById
 );
 
 // Create permission
@@ -186,7 +186,7 @@ router.openapi(
     },
   }),
   hasPermission('permissions.create'),
-  permissionController.createPermission
+  createPermission
 );
 
 // Update permission
@@ -254,7 +254,7 @@ router.openapi(
     },
   }),
   hasPermission('permissions.update'),
-  permissionController.updatePermission
+  updatePermission
 );
 
 // Delete permission
@@ -318,7 +318,7 @@ router.openapi(
     },
   }),
   hasPermission('permissions.delete'),
-  permissionController.deletePermission
+  deletePermission
 );
 
 export default router; 

@@ -649,14 +649,29 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
           }
         }
       } catch (error) {
-        logger.error(`Error processing route file ${routeFile}:`, error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        const errorStack = error instanceof Error ? error.stack : undefined;
+        logger.error(`Error processing route file ${routeFile}:`, {
+          error: errorMessage,
+          stack: errorStack,
+          details: `Failed to process route file. This could be due to syntax errors, missing exports, or incompatible types.`
+        });
+        
+        // Continue processing other routes instead of failing completely
+        continue;
       }
     }
     
     logger.info('Finished collecting OpenAPI routes');
     return swaggerDoc;
   } catch (error) {
-    logger.error('Error collecting OpenAPI routes:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    logger.error('Error collecting OpenAPI routes:', {
+      error: errorMessage,
+      stack: errorStack,
+      details: 'Failed to collect OpenAPI routes. Check for syntax errors in route files or invalid OpenAPI schemas.'
+    });
     throw error;
   }
 }

@@ -1,10 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import {  } from '../controllers/tenant.controller';
-import { authMiddleware } from '../middlewares/auth';
-import { permissionMiddleware } from '../middlewares/permission';
+import { authenticate as authMiddleware, hasPermission as permissionMiddleware } from '../middlewares/auth';
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
 
 const app = new OpenAPIHono();
+
+// Create tenant routes instance
+const tenantRoutes = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
 app.use('/*', authMiddleware);
@@ -22,40 +23,35 @@ app.use('/*', trackTenantUsageMiddleware);
 
 // Get all tenants
 app.use('/', permissionMiddleware('tenant:list'));
-app.route('/', new OpenAPIHono()
-);
+app.get('/', async (c) => {
+  return c.json({ message: 'Get all tenants - Not yet implemented' });
+});
 
 // Get tenant by ID
 app.use('/:tenantId', requireActiveTenantMiddleware);
-app.route('/:tenantId', tenantRoutes);
+app.get('/:tenantId', async (c) => {
+  return c.json({ message: `Get tenant ${c.req.param('tenantId')} - Not yet implemented` });
+});
 
 // Add user to tenant
 app.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));
 app.post('/:tenantId/users', async (c) => {
-  // Forward to the tenant controller
-  return tenantRoutes.fetch(c.req.raw, {
-    method: 'POST',
-    path: `/${c.req.param('tenantId')}/users`,
-  });
+  return c.json({ message: `Add user to tenant ${c.req.param('tenantId')} - Not yet implemented` });
 });
 
 // Remove user from tenant
 app.use('/:tenantId/users/:userId', permissionMiddleware('tenant:manage-users'));
 app.delete('/:tenantId/users/:userId', async (c) => {
-  // Forward to the tenant controller
-  return tenantRoutes.fetch(c.req.raw, {
-    method: 'DELETE',
-    path: `/${c.req.param('tenantId')}/users/${c.req.param('userId')}`,
+  return c.json({ 
+    message: `Remove user ${c.req.param('userId')} from tenant ${c.req.param('tenantId')} - Not yet implemented` 
   });
 });
 
 // Set user's primary tenant
 app.use('/:tenantId/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
 app.put('/:tenantId/users/:userId/primary', async (c) => {
-  // Forward to the tenant controller
-  return tenantRoutes.fetch(c.req.raw, {
-    method: 'PUT',
-    path: `/${c.req.param('tenantId')}/users/${c.req.param('userId')}/primary`,
+  return c.json({ 
+    message: `Set tenant ${c.req.param('tenantId')} as primary for user ${c.req.param('userId')} - Not yet implemented` 
   });
 });
 
