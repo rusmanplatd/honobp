@@ -338,6 +338,7 @@ export const tenantRoleTemplates = pgTable('tenant_role_templates', {
   description: text('description'),
   permissions: jsonb('permissions').default('[]'),
   isDefault: boolean('is_default').default(false),
+  isInheritable: boolean('is_inheritable').default(false),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });

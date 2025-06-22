@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions } from '../db/schema';
-import { eq, and, ne, sql, isNull } from 'drizzle-orm';
+import { eq, and, ne, sql, isNull, inArray, or } from 'drizzle-orm';
 import type { NewTenant, NewTenantRoleTemplate } from '../db/schema';
 import { logger } from '../utils/observability';
 
@@ -280,6 +280,186 @@ export class TenantService {
           eq(tenants.status, 'active')
         )
       );
+  }
+
+  /**
+   * Get all role templates
+   */
+  async getAllRoleTemplates() {
+    return await db.select().from(tenantRoleTemplates);
+  }
+
+  /**
+   * Get role template by ID
+   */
+  async getRoleTemplateById(id: number) {
+    const result = await db.select().from(tenantRoleTemplates).where(eq(tenantRoleTemplates.id, id));
+    return result[0] || null;
+  }
+
+  /**
+   * Create a new role template
+   */
+  async createRoleTemplate(data: Omit<NewTenantRoleTemplate, 'permissions'> & { permissions: string[] }) {
+    // Convert permissions array to JSON string
+    const templateData = {
+      ...data,
+      permissions: JSON.stringify(data.permissions),
+      isInheritable: data.isInheritable ?? false
+    };
+
+    const result = await db.insert(tenantRoleTemplates).values(templateData).returning();
+    return result[0];
+  }
+
+  /**
+   * Update role template
+   */
+  async updateRoleTemplate(id: number, data: Partial<Omit<NewTenantRoleTemplate, 'permissions'> & { permissions?: string[] }>) {
+    const updateData: any = { ...data };
+    
+    // Convert permissions array to JSON string if provided
+    if (data.permissions) {
+      updateData.permissions = JSON.stringify(data.permissions);
+    }
+    
+    updateData.updatedAt = new Date();
+
+    const result = await db
+      .update(tenantRoleTemplates)
+      .set(updateData)
+      .where(eq(tenantRoleTemplates.id, id))
+      .returning();
+    
+    return result[0] || null;
+  }
+
+  /**
+   * Delete role template
+   */
+  async deleteRoleTemplate(id: number) {
+    await db.delete(tenantRoleTemplates).where(eq(tenantRoleTemplates.id, id));
+    return true;
+  }
+
+  /**
+   * Apply role template to tenant
+   */
+  async applyRoleTemplate(tenantId: number, templateId: number) {
+    // Get template
+    const template = await this.getRoleTemplateById(templateId);
+    if (!template) {
+      return false;
+    }
+    
+    // Create role
+    const role = await db.insert(roles).values({
+      name: template.name,
+      description: template.description,
+      tenantId: tenantId,
+    }).returning().then(rows => rows[0]);
+    
+    if (role) {
+      // Parse permissions
+      let permissionNames: string[] = [];
+      try {
+        permissionNames = JSON.parse(template.permissions as string);
+      } catch (error) {
+        logger.error('Error parsing role template permissions', { error, templateId: template.id });
+        return false;
+      }
+      
+      // Get permission IDs
+      const permissionsList = await db
+        .select()
+        .from(permissions)
+        .where(
+          and(
+            inArray(permissions.name, permissionNames),
+            or(
+              eq(permissions.tenantId, tenantId),
+              isNull(permissions.tenantId)
+            )
+          )
+        );
+      
+      // Assign permissions to role
+      for (const permission of permissionsList) {
+        await db.insert(rolePermissions).values({
+          roleId: role.id,
+          permissionId: permission.id,
+        });
+      }
+      
+      return true;
+    }
+    
+    return false;
+  }
+
+  /**
+   * Apply role template to tenant and all child tenants
+   */
+  async applyRoleTemplateRecursively(tenantId: number, templateId: number) {
+    // Apply to current tenant
+    await this.applyRoleTemplate(tenantId, templateId);
+    
+    // Get all child tenants
+    const descendants = await this.getTenantDescendants(tenantId);
+    
+    // Apply to each child tenant
+    let affectedTenants = 0;
+    for (const child of descendants) {
+      const result = await this.applyRoleTemplate(child.id, templateId);
+      if (result) {
+        affectedTenants++;
+      }
+    }
+    
+    return { affectedTenants };
+  }
+
+  /**
+   * Get inheritable role templates
+   */
+  async getInheritableRoleTemplates() {
+    return await db
+      .select()
+      .from(tenantRoleTemplates)
+      .where(eq(tenantRoleTemplates.isInheritable, true));
+  }
+
+  /**
+   * Get inherited role templates for a tenant
+   */
+  async getInheritedRoleTemplates(tenantId: number) {
+    const tenant = await this.getTenantById(tenantId);
+    if (!tenant || !tenant.parentId) {
+      return [];
+    }
+    
+    // Get inheritable templates from parent
+    const parentTemplates = await db
+      .select({
+        template: tenantRoleTemplates,
+        tenant: tenants,
+      })
+      .from(tenantRoleTemplates)
+      .innerJoin(roles, eq(roles.name, tenantRoleTemplates.name))
+      .innerJoin(tenants, eq(tenants.id, roles.tenantId))
+      .where(
+        and(
+          eq(tenants.id, tenant.parentId),
+          eq(tenantRoleTemplates.isInheritable, true)
+        )
+      );
+    
+    // Transform templates to include source tenant info
+    return parentTemplates.map(({ template, tenant }) => ({
+      ...template,
+      sourceTenantId: tenant.id,
+      sourceTenantName: tenant.name,
+    }));
   }
 
   /**

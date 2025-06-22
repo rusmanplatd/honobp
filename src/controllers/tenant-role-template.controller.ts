@@ -11,6 +11,7 @@ const roleTemplateSchema = z.object({
   description: z.string().optional(),
   permissions: z.array(z.string()),
   isDefault: z.boolean().optional(),
+  isInheritable: z.boolean().optional(),
 });
 
 // OpenAPI schemas
@@ -20,6 +21,7 @@ const tenantRoleTemplateSchema = z.object({
   description: z.string().nullable(),
   permissions: z.array(z.string()),
   isDefault: z.boolean(),
+  isInheritable: z.boolean(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -317,5 +319,132 @@ export const tenantRoleTemplateRoutes = new OpenAPIHono()
       }
       
       return c.json({ success: true, message: 'Role template applied successfully' });
+    }
+  )
+  
+  // Apply role template to tenant and all child tenants
+  .openapi(
+    createRoute({
+      method: 'post',
+      path: '/{id}/apply-recursive/{tenantId}',
+      tags: ['Tenant Role Templates'],
+      summary: 'Apply role template recursively',
+      description: 'Applies a role template to a tenant and all its child tenants',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          id: z.string().transform((val) => parseInt(val)),
+          tenantId: z.string().transform((val) => parseInt(val)),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Role template applied recursively',
+          content: {
+            'application/json': {
+              schema: successResponseSchema,
+            },
+          },
+        },
+        404: {
+          description: 'Role template or tenant not found',
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+      },
+    }),
+    async (c) => {
+      const { id, tenantId } = c.req.valid('param');
+      
+      const existingTemplate = await tenantService.getRoleTemplateById(id);
+      if (!existingTemplate) {
+        return c.json({ success: false, message: 'Role template not found' }, 404);
+      }
+      
+      const existingTenant = await tenantService.getTenantById(tenantId);
+      if (!existingTenant) {
+        return c.json({ success: false, message: 'Tenant not found' }, 404);
+      }
+      
+      const result = await tenantService.applyRoleTemplateRecursively(tenantId, id);
+      
+      return c.json({ 
+        success: true, 
+        message: `Role template applied successfully to tenant and ${result.affectedTenants} child tenants` 
+      });
+    }
+  )
+  
+  // Get inheritable role templates
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/inheritable',
+      tags: ['Tenant Role Templates'],
+      summary: 'Get inheritable role templates',
+      description: 'Returns a list of role templates that can be inherited by child tenants',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: {
+          description: 'List of inheritable role templates',
+          content: {
+            'application/json': {
+              schema: roleTemplatesResponseSchema,
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+      },
+    }),
+    async (c) => {
+      const templates = await tenantService.getInheritableRoleTemplates();
+      return c.json({ success: true, data: templates });
+    }
+  )
+  
+  // Get inherited role templates for a tenant
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/tenant/{tenantId}/inherited',
+      tags: ['Tenant Role Templates'],
+      summary: 'Get inherited role templates',
+      description: 'Returns a list of role templates inherited from parent tenants',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          tenantId: z.string().transform((val) => parseInt(val)),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'List of inherited role templates',
+          content: {
+            'application/json': {
+              schema: roleTemplatesResponseSchema,
+            },
+          },
+        },
+        404: {
+          description: 'Tenant not found',
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+      },
+    }),
+    async (c) => {
+      const { tenantId } = c.req.valid('param');
+      
+      const existingTenant = await tenantService.getTenantById(tenantId);
+      if (!existingTenant) {
+        return c.json({ success: false, message: 'Tenant not found' }, 404);
+      }
+      
+      const templates = await tenantService.getInheritedRoleTemplates(tenantId);
+      return c.json({ success: true, data: templates });
     }
   ); 
