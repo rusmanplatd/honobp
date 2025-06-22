@@ -9,7 +9,8 @@ import {
   permissionSchema,
   createPermissionSchema,
   updatePermissionSchema,
-  errorResponseSchema
+  errorResponseSchema,
+  permissionIdParamSchema
 } from '../controllers/permission.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
 import { z } from 'zod';
@@ -72,9 +73,7 @@ router.openapi(
     summary: 'Get permission by ID',
     description: 'Returns a permission by its ID',
     request: {
-      params: z.object({
-        id: z.string(),
-      }),
+      params: permissionIdParamSchema,
     },
     responses: {
       200: {
@@ -190,9 +189,7 @@ router.openapi(
     summary: 'Update a permission',
     description: 'Updates an existing permission',
     request: {
-      params: z.object({
-        id: z.string(),
-      }),
+      params: permissionIdParamSchema,
       body: {
         content: {
           'application/json': {
@@ -256,21 +253,16 @@ router.openapi(
     tags: ['Permissions'],
     security: [{ bearerAuth: [] }],
     summary: 'Delete a permission',
-    description: 'Deletes a permission by its ID',
+    description: 'Deletes an existing permission',
     request: {
-      params: z.object({
-        id: z.string(),
-      }),
+      params: permissionIdParamSchema,
     },
     responses: {
       200: {
         description: 'Permission deleted successfully',
         content: {
           'application/json': {
-            schema: z.object({
-              message: z.string(),
-              success: z.boolean(),
-            }),
+            schema: errorResponseSchema,
           },
         },
       },

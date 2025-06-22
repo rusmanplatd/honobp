@@ -75,6 +75,11 @@ export const BackupCodesResponseSchema = z.object({
   message: z.string().optional(),
 });
 
+export const GenericSuccessResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+});
+
 // Controller functions
 export async function getMFAStatus(c: Context) {
   try {

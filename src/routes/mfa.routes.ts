@@ -18,7 +18,8 @@ import {
   SMSInitResponseSchema,
   TOTPVerifyResponseSchema,
   MFAStatusResponseSchema,
-  BackupCodesResponseSchema
+  BackupCodesResponseSchema,
+  GenericSuccessResponseSchema
 } from '../controllers/mfa.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
@@ -206,10 +207,7 @@ router.openapi(
           description: 'SMS code sent',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: GenericSuccessResponseSchema,
             },
           },
         },
@@ -278,10 +276,7 @@ router.openapi(
           description: 'MFA disabled',
           content: {
             'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                message: z.string(),
-              }),
+              schema: GenericSuccessResponseSchema,
             },
           },
         },

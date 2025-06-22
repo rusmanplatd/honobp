@@ -26,6 +26,10 @@ export const assignPermissionSchema = z.object({
   permissionId: z.number().int().positive(),
 });
 
+export const permissionIdParamSchema = z.object({
+  id: z.string(),
+});
+
 // OpenAPI schemas
 export const permissionSchema = z.object({
   id: z.number(),
