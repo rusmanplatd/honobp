@@ -143,10 +143,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Token refresh endpoint for obtaining new access tokens
 - Flow management API for configuring supported OAuth flows per provider
 - New example: `device-flow-client.js` demonstrating the Device Flow
+- Enhanced notification system:
+  - Batch notification support for sending to multiple users at once
+  - Targeted notifications based on user activity filters
+  - Connection quality monitoring for WebSockets
+  - Improved WebSocket reconnection with exponential backoff
+  - WebSocket connection analytics and metrics
 
 ### Changed
 - Enhanced OAuth utility functions with additional flow support
 - Updated database schema to support device flow and token management
 - Expanded documentation with comprehensive OAuth flow examples
+- Improved WebSocket manager with better connection handling and monitoring
+- Enhanced notification service with more delivery options and targeting capabilities
 
 // ... rest of existing content ... 

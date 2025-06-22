@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import * as notificationController from '../controllers/notification.controller';
+import { permissionMiddleware } from '../middlewares/permission';
 
 // Create router
 const notificationRouter = new Hono();
@@ -38,5 +39,17 @@ notificationRouter.get('/templates', notificationController.getNotificationTempl
 
 // Create notification (admin only)
 notificationRouter.post('/', notificationController.sendNotification);
+
+// Send batch notification (admin only)
+notificationRouter.post('/batch', permissionMiddleware('notifications.send_batch'), async (c) => {
+  // Forward to the OpenAPI controller
+  return notificationController.default.fetch(c.req.raw, c.env);
+});
+
+// Send targeted notification based on user activity (admin only)
+notificationRouter.post('/targeted', permissionMiddleware('notifications.send_targeted'), async (c) => {
+  // Forward to the OpenAPI controller
+  return notificationController.default.fetch(c.req.raw, c.env);
+});
 
 export default notificationRouter; 

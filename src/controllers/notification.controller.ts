@@ -7,7 +7,10 @@ import { getTenantId } from '../utils/tenantUtils';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { errorResponseSchema } from '../utils/validator';
 
+
 const notificationService = new NotificationService();
+
+
 
 // Validation schemas
 const createNotificationSchema = z.object({
@@ -462,6 +465,76 @@ export const getNotificationPreferences = async (c: Context) => {
     return c.json({ error: 'Failed to get preferences' }, 500);
   }
 };
+
+// Send batch notification schema
+const batchNotificationRequestSchema = z.object({
+  userIds: z.array(z.number()).min(1).max(1000),
+  title: z.string().min(1).max(255),
+  content: z.string().min(1),
+  type: z.enum([
+    NotificationType.INFO,
+    NotificationType.WARNING,
+    NotificationType.ERROR,
+    NotificationType.SUCCESS
+  ]).default(NotificationType.INFO),
+  channels: z.array(z.enum([
+    NotificationChannel.EMAIL,
+    NotificationChannel.SMS,
+    NotificationChannel.PUSH,
+    NotificationChannel.IN_APP,
+    NotificationChannel.WEBSOCKET
+  ])).default([NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET]),
+  metadata: z.record(z.any()).optional(),
+  templateId: z.number().optional(),
+  expiresAt: z.string().datetime().optional()
+});
+
+// Targeted notification schema
+const targetedNotificationRequestSchema = z.object({
+  title: z.string().min(1).max(255),
+  content: z.string().min(1),
+  type: z.enum([
+    NotificationType.INFO,
+    NotificationType.WARNING,
+    NotificationType.ERROR,
+    NotificationType.SUCCESS
+  ]).default(NotificationType.INFO),
+  channels: z.array(z.enum([
+    NotificationChannel.EMAIL,
+    NotificationChannel.SMS,
+    NotificationChannel.PUSH,
+    NotificationChannel.IN_APP,
+    NotificationChannel.WEBSOCKET
+  ])).default([NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET]),
+  metadata: z.record(z.any()).optional(),
+  templateId: z.number().optional(),
+  expiresAt: z.string().datetime().optional(),
+  activityFilter: z.object({
+    lastActiveAfter: z.string().datetime().optional(),
+    lastActiveBefore: z.string().datetime().optional(),
+    hasLoggedInSince: z.string().datetime().optional(),
+    hasNotLoggedInSince: z.string().datetime().optional(),
+    withPermission: z.string().optional(),
+    withRole: z.number().optional()
+  })
+});
+
+const targetedNotificationResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    success: z.number(),
+    failed: z.number(),
+    total: z.number()
+  })
+});
+
+const batchNotificationResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    success: z.number(),
+    failed: z.number()
+  })
+});
 
 // Routes
 export const notificationRoutes = new OpenAPIHono()
@@ -1356,4 +1429,172 @@ export const notificationRoutes = new OpenAPIHono()
         }, 500);
       }
     }
-  ); 
+  )
+
+  // Send batch notifications
+  .openapi(createRoute({
+    method: 'post',
+    path: '/batch',
+    tags: ['Notifications'],
+    summary: 'Send batch notifications to multiple users',
+    description: 'Send the same notification to multiple users at once',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: batchNotificationRequestSchema,
+          },
+        },
+        required: true,
+      },
+    },
+    responses: {
+      200: {
+        description: 'Batch notification sent successfully',
+        content: {
+          'application/json': {
+            schema: batchNotificationResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Bad request',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Internal server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }), async (c) => {
+    try {
+      const body = c.req.valid('json');
+      const tenantId = getTenantId(c);
+
+      const result = await notificationService.sendBatchNotification({
+        userIds: body.userIds,
+        tenantId,
+        title: body.title,
+        content: body.content,
+        type: body.type,
+        channels: body.channels,
+        metadata: body.metadata,
+        templateId: body.templateId,
+        expiresAt: body.expiresAt ? new Date(body.expiresAt) : undefined
+      });
+
+      return c.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      logger.error('Error sending batch notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined
+      });
+      
+      return c.json({
+        success: false,
+        error: 'Failed to send batch notification'
+      }, 500);
+    }
+  })
+
+  // Send targeted notifications based on user activity
+  .openapi(createRoute({
+    method: 'post',
+    path: '/targeted',
+    tags: ['Notifications'],
+    summary: 'Send targeted notifications based on user activity',
+    description: 'Send notifications to users filtered by their activity patterns',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: targetedNotificationRequestSchema,
+          },
+        },
+        required: true,
+      },
+    },
+    responses: {
+      200: {
+        description: 'Targeted notifications sent successfully',
+        content: {
+          'application/json': {
+            schema: targetedNotificationResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Bad request',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Internal server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }), async (c) => {
+    try {
+      const body = c.req.valid('json');
+      const tenantId = getTenantId(c);
+
+      // Convert date strings to Date objects
+      const activityFilter = {
+        ...body.activityFilter,
+        tenantId,
+        lastActiveAfter: body.activityFilter.lastActiveAfter ? new Date(body.activityFilter.lastActiveAfter) : undefined,
+        lastActiveBefore: body.activityFilter.lastActiveBefore ? new Date(body.activityFilter.lastActiveBefore) : undefined,
+        hasLoggedInSince: body.activityFilter.hasLoggedInSince ? new Date(body.activityFilter.hasLoggedInSince) : undefined,
+        hasNotLoggedInSince: body.activityFilter.hasNotLoggedInSince ? new Date(body.activityFilter.hasNotLoggedInSince) : undefined
+      };
+
+      const result = await notificationService.sendTargetedNotificationsByActivity(
+        {
+          title: body.title,
+          content: body.content,
+          type: body.type,
+          channels: body.channels,
+          metadata: body.metadata,
+          templateId: body.templateId,
+          tenantId,
+          expiresAt: body.expiresAt ? new Date(body.expiresAt) : undefined
+        },
+        activityFilter
+      );
+
+      return c.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      logger.error('Error sending targeted notifications', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined
+      });
+      
+      return c.json({
+        success: false,
+        error: 'Failed to send targeted notifications'
+      }, 500);
+    }
+  });
+
+export default app; 

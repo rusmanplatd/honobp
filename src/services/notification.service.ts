@@ -18,7 +18,12 @@ import {
   type NewNotificationChannel,
   type NewNotificationDelivery,
   type NewNotificationPreference,
-  type NewNotificationWebsocketDevice
+  type NewNotificationWebsocketDevice,
+  users,
+  userTenants,
+  userPermissions,
+  permissions,
+  userRoles
 } from '../db/schema';
 import { logger } from '../utils/observability';
 import { sendEmail } from '../utils/email';
@@ -79,6 +84,28 @@ export interface SendNotificationOptions {
 export interface RenderTemplateOptions {
   templateId: number;
   data: Record<string, any>;
+}
+
+export interface BatchNotificationOptions {
+  userIds: number[];
+  tenantId?: number;
+  templateId?: number;
+  title: string;
+  content: string;
+  type: NotificationType;
+  channels?: NotificationChannel[];
+  metadata?: Record<string, any>;
+  expiresAt?: Date;
+}
+
+export interface UserActivityFilter {
+  lastActiveAfter?: Date;
+  lastActiveBefore?: Date;
+  hasLoggedInSince?: Date;
+  hasNotLoggedInSince?: Date;
+  tenantId?: number;
+  withPermission?: string;
+  withRole?: number;
 }
 
 export class NotificationService {
@@ -1134,6 +1161,180 @@ export class NotificationService {
       });
       
       return 0;
+    }
+  }
+
+  /**
+   * Send a batch notification to multiple users
+   */
+  async sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number }> {
+    try {
+      const results = {
+        success: 0,
+        failed: 0
+      };
+
+      // Process in batches of 50 to avoid overwhelming the system
+      const batchSize = 50;
+      const userIdBatches = [];
+      
+      for (let i = 0; i < options.userIds.length; i += batchSize) {
+        userIdBatches.push(options.userIds.slice(i, i + batchSize));
+      }
+
+      for (const batchUserIds of userIdBatches) {
+        const batchPromises = batchUserIds.map(userId => 
+          this.sendNotification({
+            userId,
+            tenantId: options.tenantId,
+            templateId: options.templateId,
+            title: options.title,
+            content: options.content,
+            type: options.type,
+            channels: options.channels,
+            metadata: options.metadata,
+            expiresAt: options.expiresAt
+          })
+        );
+
+        const batchResults = await Promise.all(batchPromises);
+        
+        results.success += batchResults.filter(result => result === true).length;
+        results.failed += batchResults.filter(result => result === false).length;
+      }
+
+      logger.info('Batch notification completed', {
+        totalUsers: options.userIds.length,
+        successCount: results.success,
+        failedCount: results.failed
+      });
+
+      return results;
+    } catch (error) {
+      logger.error('Failed to send batch notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userCount: options.userIds.length
+      });
+      
+      return {
+        success: 0,
+        failed: options.userIds.length
+      };
+    }
+  }
+
+  /**
+   * Send notifications to users based on activity filters
+   */
+  async sendTargetedNotificationsByActivity(
+    options: Omit<SendNotificationOptions, 'userId'>,
+    activityFilter: UserActivityFilter
+  ): Promise<{ success: number; failed: number; total: number }> {
+    try {
+      // Build query to find users based on activity filters
+      let query = db.select().from(users);
+      
+      // Apply tenant filter if provided
+      if (activityFilter.tenantId !== undefined) {
+        query = query.innerJoin(
+          userTenants,
+          eq(users.id, userTenants.userId)
+        ).where(eq(userTenants.tenantId, activityFilter.tenantId));
+      }
+      
+      // Apply last active filters
+      if (activityFilter.lastActiveAfter) {
+        query = query.where(
+          sql`${users.lastActiveAt} >= ${activityFilter.lastActiveAfter}`
+        );
+      }
+      
+      if (activityFilter.lastActiveBefore) {
+        query = query.where(
+          sql`${users.lastActiveAt} <= ${activityFilter.lastActiveBefore}`
+        );
+      }
+      
+      // Apply login filters
+      if (activityFilter.hasLoggedInSince) {
+        query = query.where(
+          sql`${users.lastLoginAt} >= ${activityFilter.hasLoggedInSince}`
+        );
+      }
+      
+      if (activityFilter.hasNotLoggedInSince) {
+        query = query.where(
+          or(
+            isNull(users.lastLoginAt),
+            sql`${users.lastLoginAt} <= ${activityFilter.hasNotLoggedInSince}`
+          )
+        );
+      }
+      
+      // Apply permission filter if provided
+      if (activityFilter.withPermission) {
+        query = query.innerJoin(
+          userPermissions,
+          eq(users.id, userPermissions.userId)
+        ).innerJoin(
+          permissions,
+          eq(userPermissions.permissionId, permissions.id)
+        ).where(
+          eq(permissions.name, activityFilter.withPermission)
+        );
+      }
+      
+      // Apply role filter if provided
+      if (activityFilter.withRole) {
+        query = query.innerJoin(
+          userRoles,
+          eq(users.id, userRoles.userId)
+        ).where(
+          eq(userRoles.roleId, activityFilter.withRole)
+        );
+      }
+      
+      // Execute query to get filtered users
+      const filteredUsers = await query;
+      
+      // Extract user IDs
+      const userIds = filteredUsers.map(user => user.id);
+      
+      if (userIds.length === 0) {
+        logger.info('No users match the activity filter criteria', { activityFilter });
+        return { success: 0, failed: 0, total: 0 };
+      }
+      
+      // Send batch notification to filtered users
+      const result = await this.sendBatchNotification({
+        ...options,
+        userIds
+      });
+      
+      logger.info('Sent targeted notifications based on user activity', {
+        matchedUsers: userIds.length,
+        successCount: result.success,
+        failedCount: result.failed,
+        activityFilter
+      });
+      
+      return {
+        ...result,
+        total: userIds.length
+      };
+    } catch (error) {
+      logger.error('Failed to send targeted notifications by activity', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        activityFilter
+      });
+      
+      return {
+        success: 0,
+        failed: 0,
+        total: 0
+      };
     }
   }
 } 

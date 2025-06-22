@@ -25,6 +25,12 @@ interface WebSocketClient {
   permissions?: string[];
   reconnectAttempts?: number;
   lastTokenRefresh?: number;
+  connectionQuality?: {
+    latency: number[];
+    disconnections: number;
+    lastLatencyCheck?: number;
+    avgLatency?: number;
+  };
 }
 
 interface TokenPayload extends JWTPayload {
@@ -69,14 +75,17 @@ class WebSocketManager {
   private readonly staleThreshold = 5 * 60 * 1000; // 5 minutes
   private readonly heartbeatInterval_ms = 30000; // 30 seconds
   private readonly tokenRefreshThreshold = 10 * 60 * 1000; // 10 minutes before expiration
-  private readonly maxReconnectAttempts = 5;
-  private readonly reconnectBackoff = [1000, 3000, 5000, 10000, 30000]; // Increasing backoff times in ms
+  private readonly maxReconnectAttempts = 6;
+  private readonly reconnectBackoff = [1000, 2000, 4000, 8000, 16000, 32000]; // Exponential backoff times in ms
 
   constructor() {
     // Set up heartbeat to detect disconnected clients
     this.heartbeatInterval = setInterval(() => {
       this.checkConnections();
     }, this.heartbeatInterval_ms);
+
+    // Start connection quality monitoring
+    this.startConnectionQualityMonitoring();
 
     logger.info('WebSocket manager initialized');
   }
@@ -203,6 +212,14 @@ class WebSocketManager {
           });
           break;
           
+        case WebSocketMessageType.PONG:
+          // Calculate latency if this is a response to our ping
+          if (data.data?.timestamp && client.connectionQuality?.lastLatencyCheck) {
+            const latency = Date.now() - data.data.timestamp;
+            this.updateConnectionQuality(clientId, latency);
+          }
+          break;
+          
         case WebSocketMessageType.READ:
           if (!data.notificationId) {
             this.sendToClient(clientId, {
@@ -263,47 +280,35 @@ class WebSocketManager {
    */
   handleDisconnection(ws: ServerWebSocket<any>): void {
     const clientId = ws.data?.clientId;
-    if (!clientId) return;
-
+    
+    if (!clientId) {
+      return;
+    }
+    
     const client = this.clients.get(clientId);
+    
     if (client) {
-      const reconnectAttempts = client.reconnectAttempts || 0;
-      
-      // Check if we should allow reconnection
-      if (reconnectAttempts < this.maxReconnectAttempts) {
-        // Keep the client in the map for a short time to allow reconnection
-        // but mark it as disconnected
-        setTimeout(() => {
-          // If client hasn't reconnected, remove it
-          const updatedClient = this.clients.get(clientId);
-          if (updatedClient && updatedClient.lastActivity <= client.lastActivity) {
-            logger.info('WebSocket client removed after reconnection timeout', { 
-              userId: client.userId, 
-              clientId,
-              deviceId: client.deviceId,
-              reconnectAttempts
-            });
-            this.clients.delete(clientId);
-          }
-        }, this.reconnectBackoff[Math.min(reconnectAttempts, this.reconnectBackoff.length - 1)]);
-        
-        logger.info('WebSocket client disconnected, allowing reconnection', { 
-          userId: client.userId, 
-          clientId,
-          deviceId: client.deviceId,
-          reconnectAttempts,
-          nextAttemptAllowedIn: this.reconnectBackoff[Math.min(reconnectAttempts, this.reconnectBackoff.length - 1)]
-        });
-      } else {
-        // Max reconnection attempts reached, remove the client
-        logger.info('WebSocket client disconnected permanently (max reconnect attempts reached)', { 
-          userId: client.userId, 
-          clientId,
-          deviceId: client.deviceId,
-          reconnectAttempts
-        });
-        this.clients.delete(clientId);
+      // Track disconnection for connection quality metrics
+      if (client.connectionQuality) {
+        client.connectionQuality.disconnections += 1;
       }
+      
+      // Log the disconnection
+      logger.info('WebSocket client disconnected', { 
+        userId: client.userId, 
+        clientId,
+        reconnectAttempts: client.reconnectAttempts || 0
+      });
+      
+      // Keep the client in the map for a short period to allow for reconnection
+      setTimeout(() => {
+        // If the client hasn't reconnected, remove it
+        const currentClient = this.clients.get(clientId);
+        if (currentClient && currentClient.socket === ws) {
+          this.clients.delete(clientId);
+          logger.info('WebSocket client removed after timeout', { clientId });
+        }
+      }, 60000); // 1 minute timeout for reconnection
     }
   }
 
@@ -743,6 +748,82 @@ class WebSocketManager {
       clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
     }
+  }
+
+  /**
+   * Track connection quality metrics
+   */
+  trackConnectionQuality(clientId: string): void {
+    const client = this.clients.get(clientId);
+    if (!client) return;
+
+    // Initialize connection quality tracking if not exists
+    if (!client.connectionQuality) {
+      client.connectionQuality = {
+        latency: [],
+        disconnections: 0,
+        lastLatencyCheck: Date.now()
+      };
+    }
+
+    // Send ping to measure latency
+    const startTime = Date.now();
+    this.sendToClient(clientId, { 
+      type: WebSocketMessageType.PING,
+      data: { timestamp: startTime },
+      timestamp: new Date().toISOString()
+    });
+
+    // Update last latency check time
+    client.connectionQuality.lastLatencyCheck = startTime;
+
+    // Set up a listener for the pong response in the handleMessage method
+    // The latency will be calculated when the pong is received
+  }
+
+  /**
+   * Calculate and update connection quality metrics
+   */
+  updateConnectionQuality(clientId: string, latency: number): void {
+    const client = this.clients.get(clientId);
+    if (!client || !client.connectionQuality) return;
+
+    // Add latency to the tracking array (keep last 10 measurements)
+    client.connectionQuality.latency.push(latency);
+    if (client.connectionQuality.latency.length > 10) {
+      client.connectionQuality.latency.shift();
+    }
+
+    // Calculate average latency
+    const sum = client.connectionQuality.latency.reduce((a, b) => a + b, 0);
+    client.connectionQuality.avgLatency = sum / client.connectionQuality.latency.length;
+
+    // Log connection quality for monitoring
+    if (client.connectionQuality.latency.length >= 5) {
+      logger.debug('WebSocket connection quality', {
+        userId: client.userId,
+        clientId,
+        avgLatency: client.connectionQuality.avgLatency,
+        disconnections: client.connectionQuality.disconnections,
+        measurements: client.connectionQuality.latency.length
+      });
+    }
+  }
+
+  /**
+   * Start periodic connection quality monitoring
+   */
+  startConnectionQualityMonitoring(): void {
+    setInterval(() => {
+      // Check connection quality for all clients every 30 seconds
+      for (const [clientId, client] of this.clients.entries()) {
+        // Only check if last check was more than 30 seconds ago
+        const lastCheck = client.connectionQuality?.lastLatencyCheck || 0;
+        if (Date.now() - lastCheck > 30000) {
+          this.trackConnectionQuality(clientId);
+        }
+      }
+    }, 30000);
   }
 }
 
