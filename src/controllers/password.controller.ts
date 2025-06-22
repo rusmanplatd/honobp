@@ -1,5 +1,4 @@
-import { Context } from 'hono';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { PasswordService } from '../services/password.service';
@@ -26,11 +25,11 @@ const passwordService = new PasswordService({
 const userService = new UserService();
 
 // Schema definitions
-const forgotPasswordSchema = z.object({
+export const forgotPasswordSchema = z.object({
   email: z.string().email(),
 });
 
-const resetPasswordSchema = z.object({
+export const resetPasswordSchema = z.object({
   token: z.string(),
   password: z.string(),
   confirmPassword: z.string(),
@@ -39,7 +38,7 @@ const resetPasswordSchema = z.object({
   path: ['confirmPassword'],
 });
 
-const changePasswordSchema = z.object({
+export const changePasswordSchema = z.object({
   currentPassword: z.string(),
   newPassword: z.string(),
   confirmPassword: z.string(),
@@ -48,7 +47,7 @@ const changePasswordSchema = z.object({
   path: ['confirmPassword'],
 });
 
-const responseSchema = z.object({
+export const responseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
   errors: z.array(z.string()).optional(),

@@ -8,10 +8,9 @@ import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import * as roleHierarchy from '../utils/roleHierarchy';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 
 // Define schemas for OpenAPI
-const roleSchema = z.object({
+export const roleSchema = z.object({
   id: z.number(),
   name: z.string(),
   description: z.string().nullable().optional(),
@@ -21,7 +20,7 @@ const roleSchema = z.object({
   inheritsFrom: z.array(z.string()).optional(),
 });
 
-const permissionSchema = z.object({
+export const permissionSchema = z.object({
   id: z.number(),
   name: z.string(),
   description: z.string().nullable().optional(),
@@ -30,7 +29,7 @@ const permissionSchema = z.object({
 });
 
 // Create role validation schema
-const createRoleSchema = z.object({
+export const createRoleSchema = z.object({
   name: z.string().min(2).max(50),
   description: z.string().optional(),
   permissions: z.array(z.string()).optional(),
@@ -38,14 +37,14 @@ const createRoleSchema = z.object({
 });
 
 // Update role validation schema
-const updateRoleSchema = z.object({
+export const updateRoleSchema = z.object({
   name: z.string().min(2).max(50).optional(),
   description: z.string().optional().nullable(),
   permissions: z.array(z.string()).optional(),
   inheritsFrom: z.array(z.string()).optional(),
 });
 
-const errorResponseSchema = z.object({
+export const errorResponseSchema = z.object({
   message: z.string()
 });
 

@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { NotificationService, NotificationType, NotificationChannel, NotificationStatus } from '../services/notification.service';
 import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { errorResponseSchema } from '../utils/validator';
 import { getUserFromContext } from '../utils/requestUtils';
 
@@ -12,7 +11,7 @@ import { getUserFromContext } from '../utils/requestUtils';
 const notificationService = NotificationService.getInstance();
 
 // Validation schemas
-const createNotificationSchema = z.object({
+export const createNotificationSchema = z.object({
   title: z.string().min(1).max(255),
   content: z.string().min(1),
   type: z.enum([
@@ -31,7 +30,7 @@ const createNotificationSchema = z.object({
   expiresAt: z.string().datetime().optional(),
 });
 
-const updateNotificationPreferencesSchema = z.object({
+export const updateNotificationPreferencesSchema = z.object({
   category: z.string().min(1).max(100),
   channels: z.array(z.enum([
     NotificationChannel.EMAIL,
@@ -42,7 +41,7 @@ const updateNotificationPreferencesSchema = z.object({
   enabled: z.boolean(),
 });
 
-const createTemplateSchema = z.object({
+export const createTemplateSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().optional(),
   type: z.enum(['email', 'sms', 'in-app']),
@@ -52,7 +51,7 @@ const createTemplateSchema = z.object({
   isSystem: z.boolean().optional(),
 });
 
-const updateTemplateSchema = z.object({
+export const updateTemplateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   description: z.string().optional(),
   type: z.enum(['email', 'sms', 'in-app']).optional(),
@@ -63,14 +62,14 @@ const updateTemplateSchema = z.object({
 });
 
 // WebSocket device registration schema
-const websocketDeviceSchema = z.object({
+export const websocketDeviceSchema = z.object({
   deviceToken: z.string().min(10).max(255),
   deviceName: z.string().optional(),
   deviceType: z.string().optional(),
 });
 
 // Notification schemas
-const notificationSchema = z.object({
+export const notificationSchema = z.object({
   id: z.number(),
   title: z.string(),
   content: z.string(),
@@ -80,7 +79,7 @@ const notificationSchema = z.object({
   readAt: z.string().datetime().nullable().optional(),
 });
 
-const notificationListResponseSchema = z.object({
+export const notificationListResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     notifications: z.array(notificationSchema),
@@ -90,33 +89,33 @@ const notificationListResponseSchema = z.object({
   }),
 });
 
-const notificationCountResponseSchema = z.object({
+export const notificationCountResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     count: z.number(),
   }),
 });
 
-const notificationPreferenceSchema = z.object({
+export const notificationPreferenceSchema = z.object({
   category: z.string(),
   channels: z.array(z.string()),
   enabled: z.boolean(),
 });
 
-const notificationPreferenceResponseSchema = z.object({
+export const notificationPreferenceResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     preferences: z.array(notificationPreferenceSchema),
   }),
 });
 
-const updateNotificationPreferenceSchema = z.object({
+export const updateNotificationPreferenceSchema = z.object({
   category: z.string(),
   channels: z.array(z.string()),
   enabled: z.boolean(),
 });
 
-const createTenantNotificationSchema = z.object({
+export const createTenantNotificationSchema = z.object({
   title: z.string(),
   content: z.string(),
   type: z.enum([
@@ -136,12 +135,12 @@ const createTenantNotificationSchema = z.object({
 });
 
 // Schema for notification ID
-const notificationIdSchema = z.object({
+export const notificationIdSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
 // Schema for pagination
-const paginationSchema = z.object({
+export const paginationSchema = z.object({
   limit: z.coerce.number().int().positive().default(10),
   offset: z.coerce.number().int().nonnegative().default(0),
   includeRead: z.coerce.boolean().default(true),

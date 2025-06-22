@@ -1,6 +1,5 @@
 import type { Context } from 'hono';
 import { metrics, logger } from '../utils/observability';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { register } from 'prom-client';
 import { cacheMonitor } from '../utils/cache-monitor';
@@ -53,5 +52,3 @@ export const getCacheMetrics = async (c: Context) => {
     }, 500);
   }
 };
-
-// Create OpenAPIHono instance for metrics routes

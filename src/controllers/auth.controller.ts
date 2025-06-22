@@ -4,7 +4,6 @@ import { SSOService } from '../services/sso.service';
 import { generateToken, generateRefreshToken, verifyRefreshToken, rotateRefreshToken, revokeRefreshToken, blacklistToken } from '../utils/jwt';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { MFAService, MFAMethod } from '../services/mfa.service';
 import { WebAuthnService } from '../services/webauthn.service';
 import * as jose from 'jose';

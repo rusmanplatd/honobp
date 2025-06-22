@@ -3,7 +3,6 @@ import { db } from '../db';
 import { sql } from 'drizzle-orm';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { getCache } from '../utils/cache';
 import { cacheMonitor } from '../utils/cache-monitor';

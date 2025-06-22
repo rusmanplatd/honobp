@@ -1,8 +1,7 @@
-import { Context } from 'hono';
+import type { Context } from 'hono';
 import { PermissionService } from '../services/permission.service';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../db';
 import { permissions } from '../db/schema';
@@ -13,22 +12,22 @@ import { logger } from '../utils/observability';
 const permissionService = new PermissionService();
 
 // Validation schemas
-const createPermissionSchema = z.object({
+export const createPermissionSchema = z.object({
   name: z.string().min(3).max(100),
   description: z.string().optional(),
 });
 
-const updatePermissionSchema = z.object({
+export const updatePermissionSchema = z.object({
   name: z.string().min(3).max(100).optional(),
   description: z.string().optional().nullable(),
 });
 
-const assignPermissionSchema = z.object({
+export const assignPermissionSchema = z.object({
   permissionId: z.number().int().positive(),
 });
 
 // OpenAPI schemas
-const permissionSchema = z.object({
+export const permissionSchema = z.object({
   id: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -36,17 +35,17 @@ const permissionSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
-const permissionResponseSchema = z.object({
+export const permissionResponseSchema = z.object({
   success: z.boolean(),
   data: permissionSchema,
 });
 
-const permissionsResponseSchema = z.object({
+export const permissionsResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(permissionSchema),
 });
 
-const successResponseSchema = z.object({
+export const successResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
 });

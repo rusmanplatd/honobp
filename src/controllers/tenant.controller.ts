@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 import { TenantService } from '../services/tenant.service';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { UserService } from '../services/user.service';
 import { logger } from '../utils/observability/logger';
 
@@ -10,7 +9,7 @@ const tenantService = new TenantService();
 const userService = new UserService();
 
 // Validation schemas
-const createTenantSchema = z.object({
+export const createTenantSchema = z.object({
   name: z.string().min(3).max(255),
   domain: z.string().min(3).max(255),
   settings: z.string().optional(),
@@ -22,7 +21,7 @@ const createTenantSchema = z.object({
   inheritSettings: z.boolean().optional(),
 });
 
-const updateTenantSchema = z.object({
+export const updateTenantSchema = z.object({
   name: z.string().min(3).max(255).optional(),
   domain: z.string().min(3).max(255).optional(),
   settings: z.string().optional(),
@@ -35,7 +34,7 @@ const updateTenantSchema = z.object({
 });
 
 // OpenAPI schemas
-const tenantSchema = z.object({
+export const tenantSchema = z.object({
   id: z.number(),
   name: z.string(),
   domain: z.string(),
@@ -52,17 +51,17 @@ const tenantSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
-const tenantResponseSchema = z.object({
+export const tenantResponseSchema = z.object({
   success: z.boolean(),
   data: tenantSchema,
 });
 
-const tenantsResponseSchema = z.object({
+export const tenantsResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(tenantSchema),
 });
 
-const successResponseSchema = z.object({
+export const successResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
 });

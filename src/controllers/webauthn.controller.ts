@@ -1,4 +1,3 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { WebAuthnService } from '../services/webauthn.service';
 import { HTTPException } from 'hono/http-exception';
