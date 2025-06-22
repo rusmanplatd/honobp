@@ -1597,4 +1597,4 @@ export const notificationRoutes = new OpenAPIHono()
     }
   });
 
-export default app; 
+export default notificationRoutes; 

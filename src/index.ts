@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
+import { serveStatic } from 'hono/bun';
 import { logger } from './utils/observability';
 import { env } from './config/env';
 import routes from './routes';
@@ -10,14 +11,13 @@ import { errorHandler } from './utils/errorHandler';
 import { authMiddleware } from './middlewares/auth';
 import { requestIdMiddleware } from './middlewares/requestId';
 import { securityMiddleware } from './middlewares/security';
-import { tracingMiddleware } from './middlewares/tracing';
-import { metricsMiddleware } from './middlewares/metrics';
+import tracingMiddleware from './middlewares/tracing';
+import metricsMiddleware from './middlewares/metrics';
 import { tenantMiddleware } from './middlewares/tenant';
 import { rateLimitMiddleware } from './middlewares/rateLimit';
-import { db } from './db';
+import { db, runMigrations } from './db';
 import { swaggerUI } from './utils/swagger-ui';
 import { swaggerDoc } from './utils/swagger';
-import { runMigration } from './db/migrate';
 
 // Create Hono app
 const app = new Hono();
@@ -42,11 +42,11 @@ app.use('*', tenantMiddleware);
 
 // Apply rate limiting to all API routes
 app.use('/api/*', rateLimitMiddleware({
-  windowMs: parseInt(env.API_RATE_LIMIT_WINDOW_MS),
-  max: parseInt(env.API_RATE_LIMIT_MAX),
-  standardHeaders: true,
-  blockDuration: parseInt(env.API_RATE_LIMIT_BLOCK_DURATION),
+  limit: parseInt(env.API_RATE_LIMIT_MAX),
+  window: parseInt(env.API_RATE_LIMIT_WINDOW_MS) / 1000,
+  prefix: 'api',
   blockThreshold: parseInt(env.API_RATE_LIMIT_BLOCK_THRESHOLD),
+  blockDuration: parseInt(env.API_RATE_LIMIT_BLOCK_DURATION) / 1000,
 }));
 
 // Apply authentication to protected routes
@@ -56,8 +56,8 @@ app.use('/api/*', authMiddleware);
 app.route('/', routes);
 
 // Serve Swagger UI
-app.get('/docs', swaggerUI);
-app.get('/docs/swagger.json', (c) => {
+app.get('/docs', (c) => c.redirect('/docs/index.html'));
+app.get('/docs/openapi.json', (c) => {
   return c.json(swaggerDoc);
 });
 
@@ -73,11 +73,8 @@ export default {
       // Run database migrations if enabled
       if (env.AUTO_RUN_MIGRATIONS === 'true') {
         logger.info('Running database migrations...');
-        await runMigration();
+        await runMigrations();
       }
-      
-      // Initialize database connection
-      await db.connect();
       
       // Log startup
       logger.info(`Server started on port ${env.PORT} (${env.NODE_ENV})`);

@@ -255,30 +255,36 @@ The authentication system now supports enhanced multi-tenant user features:
 3. Set up environment variables:
    ```bash
    cp .env.example .env
-   # Edit .env with your configuration
    ```
+   Edit the `.env` file to match your environment.
 
-4. Start the database and Redis:
+4. Initialize the database:
    ```bash
-   docker-compose -f docker-compose.dev.yml up -d
+   bun db:init
    ```
 
-5. Run database migrations:
+5. Start the server:
    ```bash
-   bun run db:migrate
+   bun dev
    ```
 
-6. Seed the database with initial data:
-   ```bash
-   bun run db:seed
-   ```
+### API Documentation
 
-7. Start the development server:
-   ```bash
-   bun run dev
-   ```
+The API is documented using OpenAPI 3.0 specification. You can access the Swagger UI at `/docs` when the server is running.
 
-### Environment Variables
+To generate the OpenAPI documentation:
+
+```bash
+bun generate-docs
+```
+
+This will create:
+- `docs/openapi.json` - The OpenAPI specification
+- `docs/index.html` - The Swagger UI HTML page
+
+You can also view the documentation by running the server and navigating to `/docs` in your browser.
+
+## Environment Variables
 
 - `PORT`: Server port (default: 3000)
 - `NODE_ENV`: Environment (development, production, test)

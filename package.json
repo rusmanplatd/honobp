@@ -20,7 +20,7 @@
     "test:watch": "bun test --watch",
     "format": "prettier --write \"src/**/*.{js,ts}\"",
     "lint": "eslint \"src/**/*.{js,ts}\" --fix",
-    "generate-docs": "bun src/utils/generate-docs.ts",
+    "generate-docs": "bun scripts/generate-openapi-docs.ts",
     "metrics": "bun metrics-server.ts",
     "lgtm": "scripts/start-lgtm.sh",
     "lgtm:monitor": "scripts/monitor-lgtm.sh",

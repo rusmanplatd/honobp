@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { swaggerDoc } from './swagger';
+import { swaggerDoc, collectOpenAPIRoutes } from './swagger';
 import { logger } from './observability';
 
 // Output directory
@@ -44,20 +44,26 @@ try {
 }
 
 // Generate OpenAPI documentation
-try {
-  // Write the OpenAPI specification to a file
-  fs.writeFileSync(OUTPUT_FILE, JSON.stringify(swaggerDoc, null, 2));
-  
-  console.log(`OpenAPI documentation generated at ${OUTPUT_FILE}`);
-  logger.info('OpenAPI documentation generated', { 
-    outputFile: OUTPUT_FILE 
-  });
-} catch (error) {
-  console.error('Failed to generate OpenAPI documentation:', error);
-  logger.error('Failed to generate OpenAPI documentation', {
-    error: error instanceof Error ? error.message : 'Unknown error',
-  });
-  process.exit(1);
+async function generateDocs() {
+  try {
+    // Collect all OpenAPI routes
+    console.log('Collecting OpenAPI routes...');
+    const completeSwaggerDoc = await collectOpenAPIRoutes();
+    
+    // Write the OpenAPI specification to a file
+    fs.writeFileSync(OUTPUT_FILE, JSON.stringify(completeSwaggerDoc, null, 2));
+    
+    console.log(`OpenAPI documentation generated at ${OUTPUT_FILE}`);
+    logger.info('OpenAPI documentation generated', { 
+      outputFile: OUTPUT_FILE 
+    });
+  } catch (error) {
+    console.error('Failed to generate OpenAPI documentation:', error);
+    logger.error('Failed to generate OpenAPI documentation', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    process.exit(1);
+  }
 }
 
 // Generate HTML documentation
@@ -118,4 +124,10 @@ try {
   logger.error('Failed to generate HTML documentation', {
     error: error instanceof Error ? error.message : 'Unknown error',
   });
-} 
+}
+
+// Execute the async function
+generateDocs().catch(error => {
+  console.error('Error in generateDocs:', error);
+  process.exit(1);
+}); 

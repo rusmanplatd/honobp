@@ -11,11 +11,11 @@ export const swaggerUI = (url: string) => {
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <meta name="description" content="SwaggerUI" />
       <title>API Documentation</title>
-      <link rel="stylesheet" href="/swagger-ui/swagger-ui.css" />
+      <link rel="stylesheet" href="/docs/swagger-ui/swagger-ui.css" />
     </head>
     <body>
       <div id="swagger-ui"></div>
-      <script src="/swagger-ui/swagger-ui-bundle.js" crossorigin></script>
+      <script src="/docs/swagger-ui/swagger-ui-bundle.js" crossorigin></script>
       <script>
         window.onload = () => {
           window.ui = SwaggerUIBundle({

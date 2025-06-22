@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { serveStatic } from 'hono/bun';
 import { logger } from '../utils/observability';
 import { env } from '../config/env';
 import { errorHandler } from '../utils/errorHandler';
@@ -65,9 +66,12 @@ if (env.MULTI_TENANCY_ENABLED) {
   app.use('*', tenantMiddleware);
 }
 
+// Serve static files
+app.get('/docs/*', serveStatic({ root: './public' }));
+
 // Serve Swagger UI
-app.get('/docs', (c) => c.html(swaggerUI('/docs/openapi.json')));
-app.get('/docs/*', (c) => c.html(swaggerUI('/docs/openapi.json')));
+app.get('/docs', (c) => c.redirect('/docs/index.html'));
+app.get('/docs/index.html', (c) => c.html(swaggerUI('/docs/openapi.json')));
 
 // Mount API routes
 app.route('/api/auth', authRoutes);
