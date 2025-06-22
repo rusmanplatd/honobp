@@ -558,4 +558,47 @@ export const userPreferences = pgTable('user_preferences', {
   customSettings: jsonb('custom_settings').default('{}'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Permission Group Hierarchy table
+export const permissionGroupHierarchy = pgTable('permission_group_hierarchy', {
+  childGroupId: integer('child_group_id').notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+  parentGroupId: integer('parent_group_id').notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+}, (table) => {
+  return {
+    pk: primaryKey(table.childGroupId, table.parentGroupId),
+  };
+});
+
+// Role Time Constraints table
+export const roleTimeConstraints = pgTable('role_time_constraints', {
+  id: serial('id').primaryKey(),
+  roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  startTime: timestamp('start_time'),
+  endTime: timestamp('end_time'),
+  daysOfWeek: varchar('days_of_week', { length: 50 }), // e.g., "1,2,3,4,5" for weekdays
+  timeOfDayStart: varchar('time_of_day_start', { length: 10 }), // e.g., "09:00"
+  timeOfDayEnd: varchar('time_of_day_end', { length: 10 }), // e.g., "17:00"
+  description: text('description'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Permission Audit Log table
+export const permissionAuditLog = pgTable('permission_audit_log', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  action: varchar('action', { length: 50 }).notNull(), // e.g., "check", "grant", "revoke"
+  permissionName: varchar('permission_name', { length: 100 }),
+  roleName: varchar('role_name', { length: 100 }),
+  resourceId: varchar('resource_id', { length: 100 }),
+  resourceType: varchar('resource_type', { length: 100 }),
+  success: boolean('success').notNull(),
+  context: jsonb('context').$type<Record<string, any>>(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+  timestamp: timestamp('timestamp').defaultNow(),
+  ipAddress: varchar('ip_address', { length: 50 }),
+  userAgent: varchar('user_agent', { length: 255 }),
 }); 
