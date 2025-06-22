@@ -148,31 +148,47 @@ export const getUserNotifications = async (c: Context) => {
     if (!userId) {
       return c.json({ error: 'Unauthorized' }, 401);
     }
-
-    const page = parseInt(c.req.query('page') || '1');
-    const limit = parseInt(c.req.query('limit') || '10');
-    const status = c.req.query('status') as NotificationStatus | undefined;
     
+    // Get query parameters
+    const { status, page = '1', limit = '10' } = c.req.query();
+    
+    // Parse page and limit
+    const pageNumber = parseInt(page, 10) || 1;
+    const limitNumber = parseInt(limit, 10) || 10;
+    
+    // Get notifications
     const { notifications, total } = await notificationService.getUserNotifications(
       userId,
-      page,
-      limit,
-      status,
+      pageNumber,
+      limitNumber,
+      status as NotificationStatus | undefined,
       tenantId
     );
     
+    // Map notifications to response format
+    const mappedNotifications = notifications.map(notification => ({
+      id: notification.id,
+      title: notification.title,
+      content: notification.content,
+      type: notification.type,
+      status: notification.status,
+      createdAt: notification.createdAt?.toISOString() || new Date().toISOString(),
+      readAt: notification.readAt?.toISOString() || null
+    }));
+    
     return c.json({
-      notifications,
-      pagination: {
-        page,
-        limit,
+      success: true,
+      data: {
+        notifications: mappedNotifications,
         total,
-        totalPages: Math.ceil(total / limit),
-      },
+        page: pageNumber,
+        limit: limitNumber
+      }
     });
   } catch (error) {
-    logger.error('Error getting user notifications', {
+    logger.error('Failed to get user notifications', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      tenantId: getTenantId(c)
     });
     
     return c.json({ error: 'Failed to get notifications' }, 500);
@@ -413,10 +429,11 @@ export const updateNotificationPreferences = async (c: Context) => {
       return c.json({ error: 'Failed to update preferences' }, 500);
     }
     
-    return c.json({ preference });
+    return c.json({ success: true, preference });
   } catch (error) {
     logger.error('Error updating notification preferences', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      tenantId: getTenantId(c)
     });
     
     return c.json({ error: 'Failed to update preferences' }, 500);
@@ -435,10 +452,11 @@ export const getNotificationPreferences = async (c: Context) => {
     
     const preferences = await notificationService.getUserNotificationPreferences(userId, tenantId);
     
-    return c.json({ preferences });
+    return c.json({ success: true, preferences });
   } catch (error) {
     logger.error('Error getting notification preferences', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      tenantId: getTenantId(c)
     });
     
     return c.json({ error: 'Failed to get preferences' }, 500);

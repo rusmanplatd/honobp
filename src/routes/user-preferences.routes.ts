@@ -1,17 +1,18 @@
 import { Hono } from 'hono';
-import { userPreferencesRoutes } from '../controllers/user-preferences.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
+import { userPreferencesRoutes } from '../controllers/user-preferences.controller';
 
-const app = new Hono();
+// Create router
+const userPreferencesRouter = new Hono();
 
-// Apply tenant middleware
-app.use('*', tenantMiddleware);
+// Apply auth middleware to all routes
+userPreferencesRouter.use('*', authMiddleware);
 
-// Apply auth middleware
-app.use('*', authMiddleware);
+// Apply tenant middleware to all routes
+userPreferencesRouter.use('*', tenantMiddleware);
 
 // Mount user preferences routes
-app.route('/', userPreferencesRoutes);
+userPreferencesRouter.route('/', userPreferencesRoutes);
 
-export default app; 
+export default userPreferencesRouter; 

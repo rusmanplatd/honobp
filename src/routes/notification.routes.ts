@@ -1,45 +1,42 @@
 import { Hono } from 'hono';
-import * as notificationController from '../controllers/notification.controller';
 import { authMiddleware } from '../middlewares/auth';
-import { permissionMiddleware } from '../middlewares/permission';
-import { tenantMiddleware, requireTenantMiddleware } from '../middlewares/tenant';
+import { tenantMiddleware } from '../middlewares/tenant';
+import * as notificationController from '../controllers/notification.controller';
 
-const app = new Hono();
+// Create router
+const notificationRouter = new Hono();
+
+// Apply auth middleware to all routes
+notificationRouter.use('*', authMiddleware);
 
 // Apply tenant middleware to all routes
-app.use('/*', tenantMiddleware);
-
-// User notification routes
-app.use('/*', authMiddleware);
+notificationRouter.use('*', tenantMiddleware);
 
 // Get user's notifications
-app.get('/', notificationController.getUserNotifications);
+notificationRouter.get('/', notificationController.getUserNotifications);
 
 // Get unread notification count
-app.get('/unread-count', notificationController.getUnreadCount);
+notificationRouter.get('/count', notificationController.getUnreadCount);
 
 // Mark notification as read
-app.put('/:id/read', notificationController.markAsRead);
+notificationRouter.put('/:id/read', notificationController.markAsRead);
 
 // Mark all notifications as read
-app.put('/mark-all-read', notificationController.markAllAsRead);
+notificationRouter.put('/read-all', notificationController.markAllAsRead);
 
 // Delete notification
-app.delete('/:id', notificationController.deleteNotification);
+notificationRouter.delete('/:id', notificationController.deleteNotification);
 
-// User notification preferences
-app.get('/preferences', notificationController.getNotificationPreferences);
-app.put('/preferences', notificationController.updateNotificationPreferences);
+// Get notification preferences
+notificationRouter.get('/preferences', notificationController.getNotificationPreferences);
 
-// Admin routes - require special permissions and tenant
-app.use('/admin/*', permissionMiddleware('notifications:manage'));
-app.use('/admin/*', requireTenantMiddleware);
+// Update notification preferences
+notificationRouter.put('/preferences', notificationController.updateNotificationPreferences);
 
-// Send notification to user (admin only)
-app.post('/admin/send/:userId', notificationController.sendNotification);
+// Get notification templates (admin only)
+notificationRouter.get('/templates', notificationController.getNotificationTemplates);
 
-// Notification templates (admin only)
-app.get('/admin/templates', notificationController.getNotificationTemplates);
-app.post('/admin/templates', notificationController.createNotificationTemplate);
+// Create notification (admin only)
+notificationRouter.post('/', notificationController.sendNotification);
 
-export default app; 
+export default notificationRouter; 

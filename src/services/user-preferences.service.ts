@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { userPreferences } from '../db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, or, isNull } from 'drizzle-orm';
 import { logger } from '../utils/observability/logger';
 
 export interface UserPreference {
@@ -26,24 +26,38 @@ export class UserPreferencesService {
    */
   async getUserPreferences(userId: number, tenantId?: number): Promise<UserPreference | null> {
     try {
-      let query = db
-        .select()
-        .from(userPreferences)
-        .where(eq(userPreferences.userId, userId));
+      let preferences;
       
-      // Add tenant filter if provided
       if (tenantId !== undefined) {
-        query = query.where(eq(userPreferences.tenantId, tenantId));
+        // Try to find preferences with matching tenant ID or null tenant ID (system-wide)
+        preferences = await db
+          .select()
+          .from(userPreferences)
+          .where(
+            and(
+              eq(userPreferences.userId, userId),
+              or(
+                eq(userPreferences.tenantId, tenantId),
+                isNull(userPreferences.tenantId)
+              )
+            )
+          )
+          .limit(1);
+      } else {
+        // Just filter by user ID
+        preferences = await db
+          .select()
+          .from(userPreferences)
+          .where(eq(userPreferences.userId, userId))
+          .limit(1);
       }
-      
-      const preferences = await query.limit(1);
       
       if (preferences.length === 0) {
         // Create default preferences if none exist
         return this.createDefaultPreferences(userId, tenantId || null);
       }
       
-      return preferences[0];
+      return preferences[0] as UserPreference;
     } catch (error) {
       logger.error('Error getting user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -76,7 +90,7 @@ export class UserPreferencesService {
         })
         .returning();
       
-      return preferences || null;
+      return preferences as UserPreference || null;
     } catch (error) {
       logger.error('Error creating default user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -97,18 +111,26 @@ export class UserPreferencesService {
     tenantId?: number
   ): Promise<UserPreference | null> {
     try {
-      // Check if preferences exist
-      let query = db
-        .select()
-        .from(userPreferences)
-        .where(eq(userPreferences.userId, userId));
+      let existingPreferences;
       
-      // Add tenant filter if provided
       if (tenantId !== undefined) {
-        query = query.where(eq(userPreferences.tenantId, tenantId));
+        existingPreferences = await db
+          .select()
+          .from(userPreferences)
+          .where(
+            and(
+              eq(userPreferences.userId, userId),
+              eq(userPreferences.tenantId, tenantId)
+            )
+          )
+          .limit(1);
+      } else {
+        existingPreferences = await db
+          .select()
+          .from(userPreferences)
+          .where(eq(userPreferences.userId, userId))
+          .limit(1);
       }
-      
-      const existingPreferences = await query.limit(1);
       
       if (existingPreferences.length === 0) {
         // Create preferences with provided data
@@ -127,33 +149,45 @@ export class UserPreferencesService {
           .insert(userPreferences)
           .values({
             userId,
-            tenantId: tenantId || null,
+            tenantId: tenantId ?? null,
             ...defaultData,
             ...data,
             updatedAt: new Date()
           })
           .returning();
         
-        return preferences || null;
+        return preferences as UserPreference || null;
       }
       
       // Update existing preferences
-      let updateQuery = db
-        .update(userPreferences)
-        .set({
-          ...data,
-          updatedAt: new Date()
-        })
-        .where(eq(userPreferences.userId, userId));
+      let updateResult;
       
-      // Add tenant filter if provided
       if (tenantId !== undefined) {
-        updateQuery = updateQuery.where(eq(userPreferences.tenantId, tenantId));
+        updateResult = await db
+          .update(userPreferences)
+          .set({
+            ...data,
+            updatedAt: new Date()
+          })
+          .where(
+            and(
+              eq(userPreferences.userId, userId),
+              eq(userPreferences.tenantId, tenantId)
+            )
+          )
+          .returning();
+      } else {
+        updateResult = await db
+          .update(userPreferences)
+          .set({
+            ...data,
+            updatedAt: new Date()
+          })
+          .where(eq(userPreferences.userId, userId))
+          .returning();
       }
       
-      const [updatedPreferences] = await updateQuery.returning();
-      
-      return updatedPreferences || null;
+      return updateResult[0] as UserPreference || null;
     } catch (error) {
       logger.error('Error updating user preferences', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -170,48 +204,66 @@ export class UserPreferencesService {
    */
   async setDefaultTenant(userId: number, defaultTenantId: number | null, currentTenantId?: number): Promise<boolean> {
     try {
-      // Check if preferences exist
-      let query = db
-        .select()
-        .from(userPreferences)
-        .where(eq(userPreferences.userId, userId));
+      let existingPreferences;
       
-      // Add tenant filter if provided
       if (currentTenantId !== undefined) {
-        query = query.where(eq(userPreferences.tenantId, currentTenantId));
+        existingPreferences = await db
+          .select()
+          .from(userPreferences)
+          .where(
+            and(
+              eq(userPreferences.userId, userId),
+              eq(userPreferences.tenantId, currentTenantId)
+            )
+          )
+          .limit(1);
+      } else {
+        existingPreferences = await db
+          .select()
+          .from(userPreferences)
+          .where(eq(userPreferences.userId, userId))
+          .limit(1);
       }
-      
-      const existingPreferences = await query.limit(1);
       
       if (existingPreferences.length === 0) {
         // Create preferences with default tenant
         await this.createDefaultPreferences(userId, currentTenantId || null);
         
         // Update default tenant
-        let updateQuery = db
-          .update(userPreferences)
-          .set({ defaultTenantId })
-          .where(eq(userPreferences.userId, userId));
-        
-        // Add tenant filter if provided
         if (currentTenantId !== undefined) {
-          updateQuery = updateQuery.where(eq(userPreferences.tenantId, currentTenantId));
+          await db
+            .update(userPreferences)
+            .set({ defaultTenantId })
+            .where(
+              and(
+                eq(userPreferences.userId, userId),
+                eq(userPreferences.tenantId, currentTenantId)
+              )
+            );
+        } else {
+          await db
+            .update(userPreferences)
+            .set({ defaultTenantId })
+            .where(eq(userPreferences.userId, userId));
         }
-        
-        await updateQuery;
       } else {
         // Update default tenant
-        let updateQuery = db
-          .update(userPreferences)
-          .set({ defaultTenantId })
-          .where(eq(userPreferences.userId, userId));
-        
-        // Add tenant filter if provided
         if (currentTenantId !== undefined) {
-          updateQuery = updateQuery.where(eq(userPreferences.tenantId, currentTenantId));
+          await db
+            .update(userPreferences)
+            .set({ defaultTenantId })
+            .where(
+              and(
+                eq(userPreferences.userId, userId),
+                eq(userPreferences.tenantId, currentTenantId)
+              )
+            );
+        } else {
+          await db
+            .update(userPreferences)
+            .set({ defaultTenantId })
+            .where(eq(userPreferences.userId, userId));
         }
-        
-        await updateQuery;
       }
       
       return true;

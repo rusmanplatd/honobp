@@ -1,11 +1,12 @@
 import { db } from '../db';
 import { users, roles, permissions, userRoles, rolePermissions, userPermissions, mfaSettings, userTenants, tenants } from '../db/schema';
-import { eq, and, or, like, ilike, sql, desc, asc, inArray, isNull } from 'drizzle-orm';
+import { eq, and, or, like, ilike, sql, desc, asc, inArray, isNull, ne } from 'drizzle-orm';
 import { hash, compare } from 'bcryptjs';
 import * as permissionService from './permission.service';
 import { clearUserPermissionCache } from '../utils/permissionCache';
 import { logger } from '../utils/observability';
 import { getUserPrimaryTenant } from '../utils/tenantUtils';
+import { hashPassword } from '../utils/auth';
 
 /**
  * Get all users with their roles

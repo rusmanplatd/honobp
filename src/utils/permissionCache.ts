@@ -129,7 +129,7 @@ export async function cacheUserPermissions(
   permissions: string[],
   ttl: number = CACHE_TTL
 ): Promise<boolean> {
-  const cacheKey = formatPermissionCacheKey(userId, tenantId);
+  const cacheKey = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
   
   try {
     // Try to use Redis if available
@@ -230,7 +230,7 @@ export async function getCachedUserPermissions(
   userId: number,
   tenantId: number | undefined
 ): Promise<string[] | null> {
-  const cacheKey = formatPermissionCacheKey(userId, tenantId);
+  const cacheKey = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
   
   try {
     // Try to use Redis if available
@@ -326,20 +326,28 @@ export async function fetchCachedRoles(
 /**
  * Clear user permissions cache
  */
+export async function clearUserPermissionCache(userId: number, tenantId?: number): Promise<boolean> {
+  return clearUserPermissionsCache(userId, tenantId);
+}
+
+/**
+ * Clear user permissions cache (internal implementation)
+ */
 export async function clearUserPermissionsCache(userId: number, tenantId?: number): Promise<boolean> {
   try {
-    const key = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
     const client = await getRedisClient();
+    const key = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
     
-    // Clear Redis cache
+    // Clear from Redis if available
     if (client) {
       await client.del(key);
     }
     
-    // Clear memory cache
-    if (memoryPermissionsCache.has(key)) {
-      memoryPermissionsCache.delete(key);
-    }
+    // Clear from memory cache
+    memoryPermissionsCache.delete(key);
+    
+    // Also clear any cached permission checks
+    clearPermissionChecksForUser(userId, tenantId);
     
     return true;
   } catch (error) {
@@ -348,7 +356,35 @@ export async function clearUserPermissionsCache(userId: number, tenantId?: numbe
       userId,
       tenantId
     });
+    
+    // Still try to clear memory cache even if Redis fails
+    try {
+      const key = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
+      memoryPermissionsCache.delete(key);
+      clearPermissionChecksForUser(userId, tenantId);
+    } catch (memError) {
+      logger.error('Failed to clear memory cache for permissions', {
+        error: memError instanceof Error ? memError.message : 'Unknown error',
+        userId,
+        tenantId
+      });
+    }
+    
     return false;
+  }
+}
+
+/**
+ * Clear all permission checks for a user
+ */
+function clearPermissionChecksForUser(userId: number, tenantId?: number): void {
+  // Clear from memory cache
+  for (const key of memoryPermissionCheckCache.keys()) {
+    if (key.includes(`${userId}:`)) {
+      if (tenantId === undefined || key.includes(`${tenantId}:${userId}:`)) {
+        memoryPermissionCheckCache.delete(key);
+      }
+    }
   }
 }
 
@@ -634,7 +670,7 @@ export async function invalidateUserPermissionsCache(
   userId: number,
   tenantId: number | undefined
 ): Promise<boolean> {
-  const cacheKey = formatPermissionCacheKey(userId, tenantId);
+  const cacheKey = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
   
   try {
     // Try to use Redis if available
