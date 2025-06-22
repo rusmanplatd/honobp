@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
-import * as notificationController from '../controllers/notification.controller';
+import {  } from '../controllers/notification.controller';';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 

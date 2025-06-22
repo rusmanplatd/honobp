@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { roleRoutes } from '../controllers/role.controller';
+import { getAllRoles, getRoleById, createRole, updateRole, deleteRole, getAllPermissions, createRoleFromTemplate, getInheritedRoles, getRolesInheritingFrom, addPermissionToRole, removePermissionFromRole, getRoleHierarchy, getRoleHierarchyDiagram, getRolesWithInheritance, bulkAddPermissionsToRole, bulkCreateRoles } from '../controllers/role.controller';';
 import { authenticate } from '../middlewares/auth';
 import { z } from 'zod';
 import { createRoute } from '@hono/zod-openapi';
@@ -25,6 +25,19 @@ const app = new OpenAPIHono();
 app.use('/*', authenticate);
 
 // Mount role routes
-app.route('/', roleRoutes);
+app.route('/', new OpenAPIHono()
+  .get('/:id', getAllRoles)
+  .get('/:id', getRoleById)
+  .post('/', createRole)
+  .put('/:id', updateRole)
+  .delete('/:id', deleteRole)
+  .get('/:id', getAllPermissions)
+  .post('/', createRoleFromTemplate)
+  .get('/:id', getInheritedRoles)
+  .get('/:id', getRolesInheritingFrom)
+  .get('/:id', getRoleHierarchy)
+  .get('/:id', getRoleHierarchyDiagram)
+  .get('/:id', getRolesWithInheritance)
+);
 
 export default app; 

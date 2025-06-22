@@ -21,32 +21,3 @@ export const getPrometheusMetrics = async (c: Context) => {
 };
 
 // Create OpenAPIHono instance for metrics routes
-export const metricsRoutes = new OpenAPIHono()
-  .openapi(
-    createRoute({
-      method: 'get',
-      path: '/',
-      tags: ['Metrics'],
-      summary: 'Get Prometheus metrics',
-      description: 'Returns application metrics in Prometheus format',
-      responses: {
-        200: {
-          description: 'Metrics in Prometheus format',
-          content: {
-            'text/plain': {
-              schema: z.string().describe('Prometheus-formatted metrics'),
-            },
-          },
-        },
-        500: {
-          description: 'Server error',
-          content: {
-            'text/plain': {
-              schema: z.string().describe('Error message'),
-            },
-          },
-        },
-      },
-    }),
-    getPrometheusMetrics
-  ); 

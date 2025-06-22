@@ -57,6 +57,8 @@ async function generateDocs() {
     logger.info('OpenAPI documentation generated', { 
       outputFile: OUTPUT_FILE 
     });
+    // Exit successfully after completion
+    process.exit(0);
   } catch (error) {
     console.error('Failed to generate OpenAPI documentation:', error);
     logger.error('Failed to generate OpenAPI documentation', {

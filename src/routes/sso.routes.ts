@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { ssoRoutes } from '../controllers/sso.controller';
+import {  } from '../controllers/sso.controller';';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { tenantMiddleware, requireTenantMiddleware } from '../middlewares/tenant';
@@ -43,6 +43,7 @@ app.use('/*', authMiddleware);
 app.use('/', permissionMiddleware('manage-sso'));
 
 // Mount SSO routes
-app.route('/', ssoRoutes);
+app.route('/', new OpenAPIHono()
+);
 
 export default app; 

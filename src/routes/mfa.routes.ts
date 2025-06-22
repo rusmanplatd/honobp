@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { mfaRoutes } from '../controllers/mfa.controller';
+import {  } from '../controllers/mfa.controller';';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';
@@ -32,6 +32,7 @@ app.use('/*', tenantMiddleware);
 app.use('/*', authMiddleware);
 
 // Mount MFA routes
-app.route('/', mfaRoutes);
+app.route('/', new OpenAPIHono()
+);
 
 export default app; 

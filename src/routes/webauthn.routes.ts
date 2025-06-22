@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { webauthnRoutes } from '../controllers/webauthn.controller';
+import {  } from '../controllers/webauthn.controller';';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';
@@ -45,6 +45,7 @@ app.use('/credentials/*', authMiddleware);
 app.use('/authenticate/options', authMiddleware);
 
 // Mount WebAuthn routes
-app.route('/', webauthnRoutes);
+app.route('/', new OpenAPIHono()
+);
 
 export default app; 

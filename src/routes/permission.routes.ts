@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import * as permissionController from '../controllers/permission.controller';
+import { getAllPermissions, getPermissionById, createPermission, updatePermission, deletePermission } from '../controllers/permission.controller';';
 import { authenticate, hasPermission } from '../middlewares/auth';
 import { z } from 'zod';
 

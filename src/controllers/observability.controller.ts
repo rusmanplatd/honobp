@@ -557,27 +557,7 @@ app.openapi(unblockIpSchema, unblockIpHandler);
 app.openapi(resetRateLimitSchema, resetRateLimitHandler);
 
 // Create OpenAPIHono instance for observability routes
-export const observabilityRoutes = new OpenAPIHono()
-  .openapi(
-    createRoute({
-      method: 'get',
-      path: '/status',
-      tags: ['Observability'],
-      summary: 'Get observability status',
-      description: 'Returns the status of all observability features',
-      responses: {
-        200: {
-          description: 'Observability status retrieved successfully',
-          content: {
-            'application/json': {
-              schema: z.object({
-                success: z.boolean(),
-                data: z.object({
-                  metrics: z.object({
-                    enabled: z.boolean(),
-                    port: z.number().optional(),
-                    endpoint: z.string(),
-                    exporter: z.string().optional(),
+exporter: z.string().optional(),
                     mimir: z.boolean().optional(),
                     mimirEndpoint: z.string().nullable(),
                   }),

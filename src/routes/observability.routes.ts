@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { observabilityRoutes as controllerRoutes } from '../controllers/observability.controller';
+import { getTracingConfig } from '../controllers/observability.controller';';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 
@@ -17,5 +17,13 @@ app.use('/rate-limits/*', permissionMiddleware('rate-limits:read'));
 
 // Mount observability routes
 app.route('/', controllerRoutes);
+
+// Define routes
+const observabilityRoutes = new OpenAPIHono()
+  .get('/:id', getTracingConfig)
+;
+
+// Mount routes
+app.route('/', observabilityRoutes);
 
 export default app; 

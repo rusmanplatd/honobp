@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { tenantRoutes } from '../controllers/tenant.controller';
+import {  } from '../controllers/tenant.controller';';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
@@ -22,7 +22,8 @@ app.use('/*', trackTenantUsageMiddleware);
 
 // Get all tenants
 app.use('/', permissionMiddleware('tenant:list'));
-app.route('/', tenantRoutes);
+app.route('/', new OpenAPIHono()
+);
 
 // Get tenant by ID
 app.use('/:tenantId', requireActiveTenantMiddleware);
