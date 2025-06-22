@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { getHealth, getLiveness, getReadiness } from '../controllers/health.controller';';
+import { getHealth, getLiveness, getReadiness } from '../controllers/health.controller';
 import { z } from 'zod';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 

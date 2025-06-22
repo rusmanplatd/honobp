@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import {  } from '../controllers/tenant.controller';';
+import {  } from '../controllers/tenant.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';

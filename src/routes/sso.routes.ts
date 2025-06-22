@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import {  } from '../controllers/sso.controller';';
+import {  } from '../controllers/sso.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { tenantMiddleware, requireTenantMiddleware } from '../middlewares/tenant';

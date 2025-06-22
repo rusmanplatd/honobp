@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { getTracingConfig } from '../controllers/observability.controller';';
+import { getTracingConfig } from '../controllers/observability.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 

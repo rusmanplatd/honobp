@@ -1,3 +1,3 @@
-import {  } from '../controllers/password.controller';';
+import {  } from '../controllers/password.controller';
 
 export default passwordRoutes; 
