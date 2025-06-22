@@ -8,6 +8,341 @@ import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import * as roleHierarchy from '../utils/roleHierarchy';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+
+// Define schemas for OpenAPI
+const roleSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+  permissions: z.array(z.string()).optional(),
+  inheritsFrom: z.array(z.string()).optional(),
+});
+
+const permissionSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+});
+
+// Create role validation schema
+const createRoleSchema = z.object({
+  name: z.string().min(2).max(50),
+  description: z.string().optional(),
+  permissions: z.array(z.string()).optional(),
+  inheritsFrom: z.array(z.string()).optional(),
+});
+
+// Update role validation schema
+const updateRoleSchema = z.object({
+  name: z.string().min(2).max(50).optional(),
+  description: z.string().optional().nullable(),
+  permissions: z.array(z.string()).optional(),
+  inheritsFrom: z.array(z.string()).optional(),
+});
+
+const errorResponseSchema = z.object({
+  message: z.string()
+});
+
+// Create OpenAPI routes - export with the correct name pattern for OpenAPI collection
+// The name must match the pattern expected by collectOpenAPIRoutes: ${routeName}Routes
+export const roleRoutes = new OpenAPIHono();
+
+// Get all roles
+roleRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/',
+    tags: ['Roles'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get all roles',
+    description: 'Returns a list of all roles',
+    responses: {
+      200: {
+        description: 'List of roles',
+        content: {
+          'application/json': {
+            schema: z.array(roleSchema),
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  getAllRoles
+);
+
+// Get role by ID
+roleRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/:id',
+    tags: ['Roles'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get role by ID',
+    description: 'Returns a role by its ID',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'Role details',
+        content: {
+          'application/json': {
+            schema: roleSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid role ID',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'Role not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  getRoleById
+);
+
+// Create role
+roleRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/',
+    tags: ['Roles'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Create a new role',
+    description: 'Creates a new role with optional permissions and inheritance',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: createRoleSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Role created successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              message: z.string(),
+              role: roleSchema,
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input or role name already exists',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  createRole
+);
+
+// Update role
+roleRoutes.openapi(
+  createRoute({
+    method: 'put',
+    path: '/:id',
+    tags: ['Roles'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Update a role',
+    description: 'Updates an existing role',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+      body: {
+        content: {
+          'application/json': {
+            schema: updateRoleSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Role updated successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              message: z.string(),
+              role: roleSchema,
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input or role name already exists',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'Role not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  updateRole
+);
+
+// Delete role
+roleRoutes.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/:id',
+    tags: ['Roles'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Delete a role',
+    description: 'Deletes a role by its ID',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'Role deleted successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              message: z.string(),
+              success: z.boolean(),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid role ID',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'Role not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  deleteRole
+);
 
 // Get all roles
 export async function getAllRoles(c: Context) {
@@ -51,14 +386,6 @@ export async function getRoleById(c: Context) {
     throw new HTTPException(500, { message: 'Failed to get role' });
   }
 }
-
-// Create role schema
-const createRoleSchema = z.object({
-  name: z.string().min(2).max(50),
-  description: z.string().optional(),
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-});
 
 // Create role
 export async function createRole(c: Context) {
@@ -105,14 +432,6 @@ export async function createRole(c: Context) {
     throw new HTTPException(500, { message: 'Failed to create role' });
   }
 }
-
-// Update role schema
-const updateRoleSchema = z.object({
-  name: z.string().min(2).max(50).optional(),
-  description: z.string().optional().nullable(),
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-});
 
 // Update role
 export async function updateRole(c: Context) {

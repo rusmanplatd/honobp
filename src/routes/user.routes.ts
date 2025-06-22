@@ -1,487 +1,814 @@
-import { Hono } from 'hono';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import * as userController from '../controllers/user.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
+import { z } from 'zod';
 
-const userRoutes = new Hono();
+const userRoutes = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
 userRoutes.use('/*', authenticate);
 
-/**
- * @swagger
- * /api/users/me:
- *   get:
- *     summary: Get current user
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Current user details
- *       401:
- *         description: Unauthorized
- */
-userRoutes.get('/me', userController.getCurrentUser);
+// Define schemas
+const userSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  email: z.string().email(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+  roles: z.array(z.string()).optional(),
+  tenantId: z.number().optional(),
+  externalId: z.string().optional(),
+  externalProvider: z.string().optional(),
+});
 
-/**
- * @swagger
- * /api/users/by-role:
- *   get:
- *     summary: Get users by role
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: role
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: List of users with the specified role
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- */
-userRoutes.get('/by-role', hasPermission('users.list'), userController.getUsersByRole);
+const userResponseSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  email: z.string().email(),
+  createdAt: z.string().datetime().optional(),
+  updatedAt: z.string().datetime().optional(),
+  roles: z.array(z.string()).optional(),
+  tenantId: z.number().optional(),
+  externalId: z.string().optional(),
+  externalProvider: z.string().optional(),
+});
 
-/**
- * @swagger
- * /api/users/bulk-create:
- *   post:
- *     summary: Create multiple users in bulk
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - users
- *             properties:
- *               users:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - name
- *                     - email
- *                   properties:
- *                     name:
- *                       type: string
- *                     email:
- *                       type: string
- *                       format: email
- *                     password:
- *                       type: string
- *                       format: password
- *                     roles:
- *                       type: array
- *                       items:
- *                         type: string
- *                     tenantId:
- *                       type: integer
- *                     externalId:
- *                       type: string
- *                     externalProvider:
- *                       type: string
- *     responses:
- *       201:
- *         description: Users created successfully with results
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- */
-userRoutes.post('/bulk-create', hasPermission('users.create'), userController.bulkCreateUsers);
+const userListResponseSchema = z.object({
+  users: z.array(userResponseSchema),
+  total: z.number(),
+  page: z.number(),
+  limit: z.number(),
+  totalPages: z.number(),
+});
 
-/**
- * @swagger
- * /api/users/bulk-update:
- *   put:
- *     summary: Update multiple users in bulk
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - users
- *             properties:
- *               users:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - id
- *                     - data
- *                   properties:
- *                     id:
- *                       type: integer
- *                     data:
- *                       type: object
- *                       properties:
- *                         name:
- *                           type: string
- *                         email:
- *                           type: string
- *                           format: email
- *                         password:
- *                           type: string
- *                           format: password
- *                         roles:
- *                           type: array
- *                           items:
- *                             type: string
- *                         tenantId:
- *                           type: integer
- *                         externalId:
- *                           type: string
- *                         externalProvider:
- *                           type: string
- *     responses:
- *       200:
- *         description: Users updated successfully with results
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- */
-userRoutes.put('/bulk-update', hasPermission('users.update'), userController.bulkUpdateUsers);
+const createUserSchema = z.object({
+  name: z.string().min(2).max(100),
+  email: z.string().email(),
+  password: z.string().min(8).max(100),
+  roles: z.array(z.string()).optional(),
+  tenantId: z.number().optional(),
+  externalId: z.string().optional(),
+  externalProvider: z.string().optional(),
+});
 
-/**
- * @swagger
- * /api/users/bulk-delete:
- *   delete:
- *     summary: Delete multiple users in bulk
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - userIds
- *             properties:
- *               userIds:
- *                 type: array
- *                 items:
- *                   type: integer
- *     responses:
- *       200:
- *         description: Users deleted successfully with results
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- */
-userRoutes.delete('/bulk-delete', hasPermission('users.delete'), userController.bulkDeleteUsers);
+const updateUserSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  email: z.string().email().optional(),
+  password: z.string().min(8).max(100).optional(),
+  roles: z.array(z.string()).optional(),
+  tenantId: z.number().optional(),
+  externalId: z.string().optional(),
+  externalProvider: z.string().optional(),
+});
 
-/**
- * @swagger
- * /api/users:
- *   get:
- *     summary: Get all users with pagination and filtering
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: q
- *         schema:
- *           type: string
- *         description: Search query for name or email
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *           default: 1
- *         description: Page number
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           default: 20
- *         description: Number of items per page
- *       - in: query
- *         name: sortBy
- *         schema:
- *           type: string
- *           enum: [name, email, createdAt]
- *           default: createdAt
- *         description: Field to sort by
- *       - in: query
- *         name: sortOrder
- *         schema:
- *           type: string
- *           enum: [asc, desc]
- *           default: desc
- *         description: Sort order
- *       - in: query
- *         name: roles
- *         schema:
- *           type: string
- *         description: Comma-separated list of roles to filter by
- *     responses:
- *       200:
- *         description: List of users
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- */
-userRoutes.get('/', hasPermission('users.list'), userController.getAllUsers);
+const bulkCreateUsersSchema = z.object({
+  users: z.array(z.object({
+    name: z.string().min(2).max(100),
+    email: z.string().email(),
+    password: z.string().min(8).max(100).optional(),
+    roles: z.array(z.string()).optional(),
+    tenantId: z.number().optional(),
+    externalId: z.string().optional(),
+    externalProvider: z.string().optional(),
+  }))
+});
 
-/**
- * @swagger
- * /api/users:
- *   post:
- *     summary: Create a new user
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - name
- *               - email
- *               - password
- *             properties:
- *               name:
- *                 type: string
- *               email:
- *                 type: string
- *                 format: email
- *               password:
- *                 type: string
- *                 format: password
- *               roles:
- *                 type: array
- *                 items:
- *                   type: string
- *               tenantId:
- *                 type: integer
- *               externalId:
- *                 type: string
- *               externalProvider:
- *                 type: string
- *     responses:
- *       201:
- *         description: User created successfully
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       409:
- *         description: Email already in use
- */
-userRoutes.post('/', hasPermission('users.create'), userController.createUser);
+const bulkUpdateUsersSchema = z.object({
+  users: z.array(z.object({
+    id: z.number(),
+    data: z.object({
+      name: z.string().min(2).max(100).optional(),
+      email: z.string().email().optional(),
+      password: z.string().min(8).max(100).optional(),
+      roles: z.array(z.string()).optional(),
+      tenantId: z.number().optional(),
+      externalId: z.string().optional(),
+      externalProvider: z.string().optional(),
+    })
+  }))
+});
 
-/**
- * @swagger
- * /api/users/{id}:
- *   get:
- *     summary: Get user by ID
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *     responses:
- *       200:
- *         description: User details
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: User not found
- */
-userRoutes.get('/:id', hasPermission('users.view'), userController.getUserById);
+const bulkDeleteUsersSchema = z.object({
+  userIds: z.array(z.number())
+});
 
-/**
- * @swagger
- * /api/users/{id}:
- *   put:
- *     summary: Update a user
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               name:
- *                 type: string
- *               email:
- *                 type: string
- *                 format: email
- *               password:
- *                 type: string
- *                 format: password
- *               roles:
- *                 type: array
- *                 items:
- *                   type: string
- *               tenantId:
- *                 type: integer
- *               externalId:
- *                 type: string
- *               externalProvider:
- *                 type: string
- *     responses:
- *       200:
- *         description: User updated successfully
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: User not found
- *       409:
- *         description: Email already in use
- */
-userRoutes.put('/:id', hasPermission('users.update'), userController.updateUser);
+const errorResponseSchema = z.object({
+  error: z.string()
+});
 
-/**
- * @swagger
- * /api/users/{id}:
- *   delete:
- *     summary: Delete a user
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *     responses:
- *       200:
- *         description: User deleted successfully
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: User not found
- */
-userRoutes.delete('/:id', hasPermission('users.delete'), userController.deleteUser);
+// Get current user
+userRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/me',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get current user',
+    description: 'Returns the currently authenticated user',
+    responses: {
+      200: {
+        description: 'Current user details',
+        content: {
+          'application/json': {
+            schema: userResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  userController.getCurrentUser
+);
 
-/**
- * @swagger
- * /api/users/{id}/roles:
- *   post:
- *     summary: Assign roles to a user
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - roles
- *             properties:
- *               roles:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       200:
- *         description: Roles assigned successfully
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: User not found
- */
-userRoutes.post('/:id/roles', hasPermission('users.update'), userController.assignRolesToUser);
+// Get users by role
+userRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/by-role',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get users by role',
+    description: 'Returns users that have the specified role',
+    request: {
+      query: z.object({
+        role: z.string(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'List of users with the specified role',
+        content: {
+          'application/json': {
+            schema: z.array(userResponseSchema),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.list'),
+  userController.getUsersByRole
+);
 
-/**
- * @swagger
- * /api/users/{id}/permissions:
- *   get:
- *     summary: Check user permissions
- *     tags: [Users]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *       - in: query
- *         name: permission
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Permission check result
- *       400:
- *         description: Invalid input
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: User not found
- */
-userRoutes.get('/:id/permissions', hasPermission('users.view'), userController.checkUserPermissions);
+// Bulk create users
+userRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/bulk-create',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Create multiple users in bulk',
+    description: 'Creates multiple users in a single request',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: bulkCreateUsersSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Users created successfully with results',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.array(userResponseSchema),
+              failed: z.array(z.object({
+                email: z.string(),
+                error: z.string(),
+              })),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.create'),
+  userController.bulkCreateUsers
+);
+
+// Bulk update users
+userRoutes.openapi(
+  createRoute({
+    method: 'put',
+    path: '/bulk-update',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Update multiple users in bulk',
+    description: 'Updates multiple users in a single request',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: bulkUpdateUsersSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Users updated successfully with results',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.array(userResponseSchema),
+              failed: z.array(z.object({
+                id: z.number(),
+                error: z.string(),
+              })),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.update'),
+  userController.bulkUpdateUsers
+);
+
+// Bulk delete users
+userRoutes.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/bulk-delete',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Delete multiple users in bulk',
+    description: 'Deletes multiple users in a single request',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: bulkDeleteUsersSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Users deleted successfully with results',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.array(z.number()),
+              failed: z.array(z.object({
+                id: z.number(),
+                error: z.string(),
+              })),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.delete'),
+  userController.bulkDeleteUsers
+);
+
+// Get all users
+userRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get all users with pagination and filtering',
+    description: 'Returns a paginated list of users with optional filtering',
+    request: {
+      query: z.object({
+        q: z.string().optional(),
+        page: z.string().optional(),
+        limit: z.string().optional(),
+        sortBy: z.string().optional(),
+        sortOrder: z.string().optional(),
+        roles: z.string().optional(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'List of users',
+        content: {
+          'application/json': {
+            schema: userListResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.list'),
+  userController.getAllUsers
+);
+
+// Get user by ID
+userRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/:id',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Get user by ID',
+    description: 'Returns a user by their ID',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'User details',
+        content: {
+          'application/json': {
+            schema: userResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid user ID',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'User not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.view'),
+  userController.getUserById
+);
+
+// Create user
+userRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Create a new user',
+    description: 'Creates a new user',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: createUserSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'User created successfully',
+        content: {
+          'application/json': {
+            schema: userResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      409: {
+        description: 'Email already in use',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.create'),
+  userController.createUser
+);
+
+// Update user
+userRoutes.openapi(
+  createRoute({
+    method: 'put',
+    path: '/:id',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Update a user',
+    description: 'Updates an existing user',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+      body: {
+        content: {
+          'application/json': {
+            schema: updateUserSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'User updated successfully',
+        content: {
+          'application/json': {
+            schema: userResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'User not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      409: {
+        description: 'Email already in use',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.update'),
+  userController.updateUser
+);
+
+// Delete user
+userRoutes.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/:id',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Delete a user',
+    description: 'Deletes a user by their ID',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'User deleted successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid user ID',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'User not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.delete'),
+  userController.deleteUser
+);
+
+// Assign roles to user
+userRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/:id/roles',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Assign roles to a user',
+    description: 'Assigns roles to an existing user',
+    request: {
+      params: z.object({
+        id: z.string(),
+      }),
+      body: {
+        content: {
+          'application/json': {
+            schema: z.object({
+              roles: z.array(z.string()),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Roles assigned successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+              roles: z.array(z.string()),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: 'User not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  hasPermission('users.update'),
+  userController.assignRolesToUser
+);
+
+// Check user permissions
+userRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/check-permissions',
+    tags: ['Users'],
+    security: [{ bearerAuth: [] }],
+    summary: 'Check user permissions',
+    description: 'Checks if the current user has the specified permissions',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: z.object({
+              permissions: z.array(z.string()),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Permission check results',
+        content: {
+          'application/json': {
+            schema: z.object({
+              results: z.record(z.boolean()),
+            }),
+          },
+        },
+      },
+      400: {
+        description: 'Invalid input',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+  }),
+  userController.checkUserPermissions
+);
 
 export default userRoutes; 
