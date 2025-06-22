@@ -139,6 +139,61 @@ This script will:
 - `DELETE /api/tenants/:tenantId/users/:userId` - Remove a user from a tenant
 - `PUT /api/tenants/:tenantId/users/:userId/primary` - Set a tenant as the user's primary tenant
 
+## Multi-Tenant User Features
+
+The authentication system now supports enhanced multi-tenant user features:
+
+### User Profiles
+
+- **Enhanced User Profiles**: Users can now have extended profile information including avatar, title, bio, phone, location, social links, and skills
+- **Profile API**: Updated API endpoints for managing enhanced user profiles
+- **Tenant Customization**: Users can customize how tenants appear in their interface with display names, descriptions, colors, and icons
+
+### User Preferences
+
+- **Theme Preferences**: Users can select their preferred UI theme (light/dark)
+- **Language Settings**: Support for multiple language preferences
+- **Timezone & Date Format**: Users can set their preferred timezone and date/time formats
+- **Accessibility Settings**: Store and apply user-specific accessibility preferences
+- **Default Tenant**: Users can set which tenant should be their default when logging in
+
+### Tenant Feature Flags
+
+- **Feature Flags System**: Enable/disable features on a per-tenant basis
+- **Feature Configuration**: Store configuration data for each feature flag
+- **Bulk Operations**: Set multiple feature flags at once
+- **Copy Between Tenants**: Copy feature flag settings from one tenant to another
+
+### Multi-Tenant Management
+
+- **Tenant Switching**: Improved support for users to switch between tenants
+- **Tenant Visualization**: Custom display options for tenants in user interfaces
+- **Tenant Organization**: Users can order and organize their tenants
+
+### API Endpoints
+
+#### User Preferences
+
+- `GET /api/preferences` - Get user preferences
+- `PUT /api/preferences` - Update user preferences
+- `PUT /api/preferences/theme` - Update theme preference
+- `PUT /api/preferences/default-tenant` - Set default tenant
+
+#### Enhanced Profile
+
+- `PUT /api/profile/enhanced` - Update enhanced user profile
+- `GET /api/profile/tenants` - Get user tenants with settings
+- `PUT /api/profile/tenants/{tenantId}` - Update user tenant settings
+
+#### Tenant Feature Flags
+
+- `GET /api/tenant-features/{tenantId}/features` - Get all feature flags for a tenant
+- `GET /api/tenant-features/{tenantId}/features/{featureKey}` - Check if a feature is enabled
+- `PUT /api/tenant-features/{tenantId}/features/{featureKey}` - Set feature flag
+- `PUT /api/tenant-features/{tenantId}/features` - Bulk set feature flags
+- `DELETE /api/tenant-features/{tenantId}/features/{featureKey}` - Delete feature flag
+- `POST /api/tenant-features/{tenantId}/features/copy/{sourceTenantId}` - Copy feature flags
+
 ## Getting Started
 
 ### Prerequisites

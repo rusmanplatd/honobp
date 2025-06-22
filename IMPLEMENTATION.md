@@ -441,3 +441,91 @@ The multi-tenant user feature allows users to belong to multiple tenants simulta
 - Each user can have only one primary tenant (enforced by the application)
 - When a user is removed from their primary tenant, another tenant is automatically set as primary
 - Tenant-specific permissions are preserved with the existing role-based permission system
+
+## Enhanced Multi-Tenant User Features
+
+The multi-tenant user support has been further enhanced with the following features:
+
+### User Preferences System
+
+A dedicated user preferences system has been implemented to store user-specific settings:
+
+- **Theme preferences**: Light/dark mode and other UI theme settings
+- **Language preferences**: User interface language settings
+- **Timezone and date format**: User's preferred timezone and date/time display formats
+- **Accessibility settings**: Store and apply user-specific accessibility preferences
+- **Default tenant**: Users can set which tenant should be their default when logging in
+
+The preferences are stored in a dedicated `user_preferences` table and are accessible via API endpoints.
+
+### Enhanced User Profiles
+
+The user profile system has been enhanced with additional fields:
+
+- **Avatar**: User profile pictures
+- **Title**: Professional title or role
+- **Bio**: User biography or description
+- **Contact information**: Phone number and location
+- **Social links**: Links to social media profiles
+- **Skills**: List of user skills or expertise areas
+
+These fields are stored directly in the `users` table and can be accessed and updated via the profile API.
+
+### Tenant Customization
+
+Users can now customize how tenants appear in their interface:
+
+- **Display name**: Custom name for the tenant (visible only to the user)
+- **Description**: Custom description for the tenant
+- **Color**: Color coding for tenant identification
+- **Icon**: Custom icon for the tenant
+- **Order**: Custom ordering of tenants in the UI
+
+These customizations are stored in the `user_tenants` junction table, making them specific to each user-tenant relationship.
+
+### Tenant Feature Flags
+
+A feature flags system has been implemented to enable or disable features on a per-tenant basis:
+
+- **Feature flags**: Enable/disable specific features for each tenant
+- **Feature configuration**: Store configuration data for each feature
+- **Bulk operations**: Set multiple feature flags at once
+- **Copy between tenants**: Copy feature flag settings from one tenant to another
+
+Feature flags are stored in a dedicated `tenant_feature_flags` table and are accessible via API endpoints.
+
+### Migration Path
+
+To migrate existing systems to the enhanced features:
+
+1. Run the migration script: `bun run migrate:enhanced-features`
+2. This will:
+   - Create the necessary database tables and fields
+   - Set up default preferences for existing users
+   - Configure default display names for user tenants
+
+### API Design
+
+The enhanced features are accessible through the following API endpoints:
+
+#### User Preferences
+
+- `GET /api/preferences` - Get user preferences
+- `PUT /api/preferences` - Update user preferences
+- `PUT /api/preferences/theme` - Update theme preference
+- `PUT /api/preferences/default-tenant` - Set default tenant
+
+#### Enhanced Profile
+
+- `PUT /api/profile/enhanced` - Update enhanced user profile
+- `GET /api/profile/tenants` - Get user tenants with settings
+- `PUT /api/profile/tenants/{tenantId}` - Update user tenant settings
+
+#### Tenant Feature Flags
+
+- `GET /api/tenant-features/{tenantId}/features` - Get all feature flags for a tenant
+- `GET /api/tenant-features/{tenantId}/features/{featureKey}` - Check if a feature is enabled
+- `PUT /api/tenant-features/{tenantId}/features/{featureKey}` - Set feature flag
+- `PUT /api/tenant-features/{tenantId}/features` - Bulk set feature flags
+- `DELETE /api/tenant-features/{tenantId}/features/{featureKey}` - Delete feature flag
+- `POST /api/tenant-features/{tenantId}/features/copy/{sourceTenantId}` - Copy feature flags

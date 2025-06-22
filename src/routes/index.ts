@@ -26,6 +26,8 @@ import profileRoutes from './profile.routes';
 import passwordRoutes from './password.routes';
 import emailVerificationRoutes from './email-verification.routes';
 import notificationRoutes from './notification.routes';
+import userPreferencesRoutes from './user-preferences.routes';
+import tenantFeatureRoutes from './tenant-feature.routes';
 
 // Create the app
 const app = new Hono();
@@ -79,6 +81,8 @@ app.route('/api/observability', observabilityRoutes);
 app.route('/api/password', passwordRoutes);
 app.route('/api/email-verification', emailVerificationRoutes);
 app.route('/api/notifications', notificationRoutes);
+app.route('/api/preferences', userPreferencesRoutes);
+app.route('/api/tenant-features', tenantFeatureRoutes);
 
 // Error handler
 app.onError(errorHandler);

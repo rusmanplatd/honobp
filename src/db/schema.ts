@@ -1,4 +1,4 @@
-import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // Tenants table
 export const tenants = pgTable('tenants', {
@@ -40,6 +40,13 @@ export const users = pgTable('users', {
   lastActiveAt: timestamp('last_active_at'),
   recoveryCodesCount: integer('recovery_codes_count').default(0),
   active: boolean('active').notNull().default(true),
+  avatarUrl: varchar('avatar_url', { length: 255 }),
+  title: varchar('title', { length: 100 }),
+  bio: text('bio'),
+  phone: varchar('phone', { length: 50 }),
+  location: varchar('location', { length: 255 }),
+  socialLinks: jsonb('social_links').default('{}'),
+  skills: jsonb('skills').default('[]'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   lastWebsocketConnection: timestamp('last_websocket_connection'),
@@ -54,10 +61,30 @@ export const userTenants = pgTable('user_tenants', {
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   isPrimary: boolean('is_primary').notNull().default(false),
+  displayName: varchar('display_name', { length: 100 }),
+  description: text('description'),
+  color: varchar('color', { length: 20 }),
+  icon: varchar('icon', { length: 100 }),
+  order: integer('order').default(0),
   createdAt: timestamp('created_at').defaultNow(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.tenantId),
+  };
+});
+
+// Tenant Feature Flags
+export const tenantFeatureFlags = pgTable('tenant_feature_flags', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  featureKey: varchar('feature_key', { length: 100 }).notNull(),
+  enabled: boolean('enabled').notNull().default(true),
+  config: jsonb('config').default('{}'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+}, (table) => {
+  return {
+    unq: uniqueIndex('tenant_feature_flags_tenant_id_feature_key_idx').on(table.tenantId, table.featureKey),
   };
 });
 
@@ -415,4 +442,21 @@ export const notificationWebsocketDevices = pgTable('notification_websocket_devi
 
 // Types
 export type NotificationWebsocketDevice = typeof notificationWebsocketDevices.$inferSelect;
-export type NewNotificationWebsocketDevice = typeof notificationWebsocketDevices.$inferInsert; 
+export type NewNotificationWebsocketDevice = typeof notificationWebsocketDevices.$inferInsert;
+
+// User Preferences
+export const userPreferences = pgTable('user_preferences', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  theme: varchar('theme', { length: 50 }).default('light'),
+  language: varchar('language', { length: 10 }).default('en'),
+  timezone: varchar('timezone', { length: 50 }).default('UTC'),
+  dateFormat: varchar('date_format', { length: 20 }).default('YYYY-MM-DD'),
+  timeFormat: varchar('time_format', { length: 20 }).default('HH:mm:ss'),
+  defaultTenantId: integer('default_tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+  notifications: jsonb('notifications').default('{}'),
+  accessibility: jsonb('accessibility').default('{}'),
+  customSettings: jsonb('custom_settings').default('{}'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+}); 

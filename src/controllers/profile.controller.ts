@@ -215,4 +215,250 @@ export const profileRoutes = new OpenAPIHono()
         throw new HTTPException(500, { message: 'Failed to update profile' });
       }
     }
+  )
+  
+  // Update profile with enhanced fields
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/enhanced',
+      tags: ['Profile'],
+      summary: 'Update enhanced user profile',
+      description: 'Updates the enhanced profile of the authenticated user with additional fields',
+      security: [{ bearerAuth: [] }],
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: z.object({
+                name: z.string().min(3).max(255).optional(),
+                avatarUrl: z.string().url().optional(),
+                title: z.string().max(100).optional(),
+                bio: z.string().optional(),
+                phone: z.string().max(50).optional(),
+                location: z.string().max(255).optional(),
+                socialLinks: z.record(z.string().url()).optional(),
+                skills: z.array(z.string()).optional(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Profile updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                data: z.object({
+                  user: z.object({
+                    id: z.number(),
+                    name: z.string(),
+                    email: z.string().email(),
+                    tenantIds: z.array(z.number()),
+                    primaryTenantId: z.number().nullable(),
+                    avatarUrl: z.string().nullable(),
+                    title: z.string().nullable(),
+                    bio: z.string().nullable(),
+                    phone: z.string().nullable(),
+                    location: z.string().nullable(),
+                    socialLinks: z.record(z.string()).nullable(),
+                    skills: z.array(z.string()).nullable(),
+                    createdAt: z.string().datetime(),
+                    updatedAt: z.string().datetime(),
+                  }),
+                }),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const data = await c.req.json();
+        
+        // Update user profile
+        const updatedUser = await userService.updateUserProfile(userId, data);
+        
+        if (!updatedUser) {
+          return c.json({ success: false, message: 'Failed to update profile' }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          data: {
+            user: {
+              id: updatedUser.id,
+              name: updatedUser.name,
+              email: updatedUser.email,
+              tenantIds: updatedUser.tenantIds || [],
+              primaryTenantId: updatedUser.primaryTenantId,
+              avatarUrl: updatedUser.avatarUrl,
+              title: updatedUser.title,
+              bio: updatedUser.bio,
+              phone: updatedUser.phone,
+              location: updatedUser.location,
+              socialLinks: updatedUser.socialLinks || {},
+              skills: updatedUser.skills || [],
+              createdAt: updatedUser.createdAt,
+              updatedAt: updatedUser.updatedAt,
+            }
+          },
+        });
+      } catch (error) {
+        console.error('Update profile error:', error);
+        throw new HTTPException(500, { message: 'Failed to update profile' });
+      }
+    }
+  )
+  
+  // Get user tenants with settings
+  .openapi(
+    createRoute({
+      method: 'get',
+      path: '/tenants',
+      tags: ['Profile'],
+      summary: 'Get user tenants with settings',
+      description: 'Returns the tenants of the authenticated user with customized settings',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: {
+          description: 'User tenants',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                data: z.array(z.object({
+                  id: z.number(),
+                  name: z.string(),
+                  domain: z.string(),
+                  status: z.string(),
+                  displayName: z.string(),
+                  description: z.string().nullable(),
+                  color: z.string().nullable(),
+                  icon: z.string().nullable(),
+                  order: z.number(),
+                  isPrimary: z.boolean(),
+                })),
+              }),
+            },
+          },
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        
+        const tenants = await userService.getUserTenantsWithSettings(userId);
+        
+        return c.json({
+          success: true,
+          data: tenants,
+        });
+      } catch (error) {
+        console.error('Get user tenants error:', error);
+        throw new HTTPException(500, { message: 'Failed to get user tenants' });
+      }
+    }
+  )
+  
+  // Update user tenant settings
+  .openapi(
+    createRoute({
+      method: 'put',
+      path: '/tenants/{tenantId}',
+      tags: ['Profile'],
+      summary: 'Update user tenant settings',
+      description: 'Updates the tenant settings for the authenticated user',
+      security: [{ bearerAuth: [] }],
+      request: {
+        params: z.object({
+          tenantId: z.string().transform((val) => parseInt(val, 10)),
+        }),
+        body: {
+          content: {
+            'application/json': {
+              schema: z.object({
+                displayName: z.string().max(100).optional(),
+                description: z.string().optional(),
+                color: z.string().max(20).optional(),
+                icon: z.string().max(100).optional(),
+                order: z.number().optional(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Tenant settings updated',
+          content: {
+            'application/json': {
+              schema: z.object({
+                success: z.boolean(),
+                message: z.string(),
+              }),
+            },
+          },
+        },
+        400: {
+          description: 'Invalid input',
+        },
+        401: {
+          description: 'Unauthorized',
+        },
+        403: {
+          description: 'Forbidden',
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const user = c.get('user');
+        const userId = user.id;
+        const { tenantId } = c.req.valid('param');
+        const data = await c.req.json();
+        
+        // Check if user has access to this tenant
+        if (!user.tenantIds.includes(tenantId)) {
+          return c.json({
+            success: false,
+            message: 'You do not have access to this tenant',
+          }, 403);
+        }
+        
+        // Update tenant settings
+        const success = await userService.updateUserTenantSettings(userId, tenantId, data);
+        
+        if (!success) {
+          return c.json({
+            success: false,
+            message: 'Failed to update tenant settings',
+          }, 500);
+        }
+        
+        return c.json({
+          success: true,
+          message: 'Tenant settings updated successfully',
+        });
+      } catch (error) {
+        console.error('Update tenant settings error:', error);
+        throw new HTTPException(500, { message: 'Failed to update tenant settings' });
+      }
+    }
   ); 

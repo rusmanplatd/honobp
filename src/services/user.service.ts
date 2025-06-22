@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { users, roles, permissions, userRoles, rolePermissions, userPermissions, mfaSettings, userTenants } from '../db/schema';
+import { users, roles, permissions, userRoles, rolePermissions, userPermissions, mfaSettings, userTenants, tenants } from '../db/schema';
 import { eq, and, or, like, ilike, sql, desc, asc, inArray, isNull } from 'drizzle-orm';
 import { hash, compare } from 'bcryptjs';
 import * as permissionService from './permission.service';
@@ -1247,6 +1247,235 @@ export class UserService {
         userId,
       });
       
+      return [];
+    }
+  }
+
+  /**
+   * Update user profile
+   */
+  async updateUserProfile(
+    userId: number,
+    data: {
+      name?: string;
+      email?: string;
+      avatarUrl?: string;
+      title?: string;
+      bio?: string;
+      phone?: string;
+      location?: string;
+      socialLinks?: Record<string, string>;
+      skills?: string[];
+    }
+  ): Promise<any | null> {
+    try {
+      // Prepare update data
+      const updateData: any = {};
+      if (data.name !== undefined) updateData.name = data.name;
+      if (data.email !== undefined) updateData.email = data.email;
+      if (data.avatarUrl !== undefined) updateData.avatarUrl = data.avatarUrl;
+      if (data.title !== undefined) updateData.title = data.title;
+      if (data.bio !== undefined) updateData.bio = data.bio;
+      if (data.phone !== undefined) updateData.phone = data.phone;
+      if (data.location !== undefined) updateData.location = data.location;
+      if (data.socialLinks !== undefined) updateData.socialLinks = data.socialLinks;
+      if (data.skills !== undefined) updateData.skills = data.skills;
+      
+      // Update user
+      const [updatedUser] = await db
+        .update(users)
+        .set({
+          ...updateData,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId))
+        .returning();
+      
+      if (!updatedUser) {
+        return null;
+      }
+      
+      // Get user tenants
+      const userTenantsList = await db
+        .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
+        .from(userTenants)
+        .where(eq(userTenants.userId, userId));
+      
+      const tenantIds = userTenantsList.map(ut => ut.tenantId);
+      const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
+      
+      // Get user roles
+      const userRoleNames = await permissionService.getUserRoles(userId);
+      
+      // Get user permissions
+      const userPermissions = await permissionService.getUserPermissions(userId);
+      
+      return {
+        ...updatedUser,
+        tenantIds,
+        primaryTenantId,
+        roles: userRoleNames,
+        permissions: userPermissions,
+      };
+    } catch (error) {
+      logger.error('Error updating user profile', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
+      return null;
+    }
+  }
+  
+  /**
+   * Update user tenant settings
+   */
+  async updateUserTenantSettings(
+    userId: number,
+    tenantId: number,
+    data: {
+      displayName?: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+      order?: number;
+    }
+  ): Promise<boolean> {
+    try {
+      // Check if user belongs to tenant
+      const belongsToTenant = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1);
+      
+      if (belongsToTenant.length === 0) {
+        return false; // User doesn't belong to this tenant
+      }
+      
+      // Prepare update data
+      const updateData: any = {};
+      if (data.displayName !== undefined) updateData.displayName = data.displayName;
+      if (data.description !== undefined) updateData.description = data.description;
+      if (data.color !== undefined) updateData.color = data.color;
+      if (data.icon !== undefined) updateData.icon = data.icon;
+      if (data.order !== undefined) updateData.order = data.order;
+      
+      // Update user tenant settings
+      await db
+        .update(userTenants)
+        .set(updateData)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        );
+      
+      return true;
+    } catch (error) {
+      logger.error('Error updating user tenant settings', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return false;
+    }
+  }
+  
+  /**
+   * Get user tenant settings
+   */
+  async getUserTenantSettings(userId: number, tenantId: number): Promise<any | null> {
+    try {
+      const result = await db
+        .select()
+        .from(userTenants)
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .limit(1);
+      
+      if (result.length === 0) {
+        return null;
+      }
+      
+      return result[0];
+    } catch (error) {
+      logger.error('Error getting user tenant settings', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return null;
+    }
+  }
+  
+  /**
+   * Get user tenants with settings
+   */
+  async getUserTenantsWithSettings(userId: number): Promise<any[]> {
+    try {
+      // Get user tenants with settings
+      const userTenantsList = await db
+        .select({
+          tenantId: userTenants.tenantId,
+          isPrimary: userTenants.isPrimary,
+          displayName: userTenants.displayName,
+          description: userTenants.description,
+          color: userTenants.color,
+          icon: userTenants.icon,
+          order: userTenants.order,
+        })
+        .from(userTenants)
+        .where(eq(userTenants.userId, userId));
+      
+      // Get tenant details
+      const tenantDetails = await Promise.all(
+        userTenantsList.map(async (ut) => {
+          const tenant = await db
+            .select()
+            .from(tenants)
+            .where(eq(tenants.id, ut.tenantId))
+            .limit(1);
+          
+          if (tenant.length === 0) {
+            return null;
+          }
+          
+          return {
+            id: tenant[0].id,
+            name: tenant[0].name,
+            domain: tenant[0].domain,
+            status: tenant[0].status,
+            settings: tenant[0].settings,
+            displayName: ut.displayName || tenant[0].name,
+            description: ut.description || null,
+            color: ut.color || null,
+            icon: ut.icon || null,
+            order: ut.order || 0,
+            isPrimary: ut.isPrimary,
+          };
+        })
+      );
+      
+      return tenantDetails.filter(Boolean) as any[];
+    } catch (error) {
+      logger.error('Error getting user tenants with settings', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
       return [];
     }
   }
