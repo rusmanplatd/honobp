@@ -7,7 +7,7 @@ import { webSocketManager } from './src/utils/websocket';
 import { jobScheduler } from './src/jobs/scheduler';
 import { verifyToken } from './src/utils/jwt';
 import type { WebSocketData } from './src/utils/websocket';
-import app from './src/routes';
+import server from './index';
 import { queueManager } from './src/utils/queue';
 import { initializeAllJobs } from './src/jobs/initialize-jobs';
 
@@ -75,9 +75,9 @@ async function startServer() {
     initializeAllJobs();
 
     // Create Bun server with WebSocket support
-    const server = Bun.serve({
+    const bunServer = Bun.serve({
       port,
-      fetch: (req) => app.fetch(req),
+      fetch: (req) => server.fetch(req),
       websocket: {
         message(ws, message) {
           webSocketManager.handleMessage(ws, message);

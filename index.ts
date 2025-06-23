@@ -1,4 +1,3 @@
-import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
@@ -31,7 +30,6 @@ const initRedis = async () => {
   try {
     const client = createClient({
       url: env.REDIS_URL,
-      password: env.REDIS_TOKEN || undefined,
     });
     
     client.on('error', (err) => console.error('Redis Client Error', err));
@@ -40,6 +38,7 @@ const initRedis = async () => {
     console.log('Redis connected');
     
     // Set in global scope for use in other modules
+    // @ts-ignore - Global type definition issue
     global.redisClient = client;
     
     return client;
@@ -79,11 +78,5 @@ server.route('/', app);
 // Serve notification center
 server.get('/notification-center', serveStatic({ path: './public/notification-center.html' }));
 
-// Start the server
-const port = parseInt(env.PORT || '3000', 10);
-
-console.log(`Starting server on port ${port}...`);
-export default {
-  port,
-  fetch: server.fetch,
-};
+// Export the server for use in start.ts
+export default server;

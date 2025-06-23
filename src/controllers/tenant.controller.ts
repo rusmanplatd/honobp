@@ -326,13 +326,13 @@ export const getRootTenants = async (c: Context) => {
  */
 export const addUserToTenant = async (c: Context) => {
   try {
-    const tenantId = c.req.param('tenantId');
+    const id = c.req.param('id');
     const userId = c.req.param('userId') || '';
     const body = await c.req.json();
     const isPrimary = body.isPrimary === true;
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
@@ -341,7 +341,7 @@ export const addUserToTenant = async (c: Context) => {
     }
     
     // Add user to tenant
-    const result = await tenantService.addUserToTenant(userId, tenantId, isPrimary);
+    const result = await tenantService.addUserToTenant(userId, id, isPrimary);
     
     if (result) {
       return c.json({
@@ -355,7 +355,7 @@ export const addUserToTenant = async (c: Context) => {
     logger.error('Error adding user to tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId: c.req.param('tenantId'),
+      tenantId: c.req.param('id'),
       userId: c.req.param('userId')
     });
     throw new HTTPException(500, { message: 'Failed to add user to tenant' });
@@ -367,11 +367,11 @@ export const addUserToTenant = async (c: Context) => {
  */
 export const removeUserFromTenant = async (c: Context) => {
   try {
-    const tenantId = c.req.param('tenantId');
+    const id = c.req.param('id');
     const userId = c.req.param('userId');
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
@@ -380,7 +380,7 @@ export const removeUserFromTenant = async (c: Context) => {
     }
     
     // Remove user from tenant
-    const result = await tenantService.removeUserFromTenant(userId, tenantId);
+    const result = await tenantService.removeUserFromTenant(userId, id);
     
     if (result) {
       return c.json({
@@ -394,7 +394,7 @@ export const removeUserFromTenant = async (c: Context) => {
     logger.error('Error removing user from tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId: c.req.param('tenantId'),
+      tenantId: c.req.param('id'),
       userId: c.req.param('userId')
     });
     throw new HTTPException(500, { message: 'Failed to remove user from tenant' });
@@ -406,11 +406,11 @@ export const removeUserFromTenant = async (c: Context) => {
  */
 export const setUserPrimaryTenant = async (c: Context) => {
   try {
-    const tenantId = c.req.param('tenantId');
+    const id = c.req.param('id');
     const userId = c.req.param('userId');
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
@@ -419,7 +419,7 @@ export const setUserPrimaryTenant = async (c: Context) => {
     }
     
     // Set primary tenant
-    const result = await tenantService.setUserPrimaryTenant(userId, tenantId);
+    const result = await tenantService.setUserPrimaryTenant(userId, id);
     
     if (result) {
       return c.json({
@@ -433,9 +433,41 @@ export const setUserPrimaryTenant = async (c: Context) => {
     logger.error('Error setting primary tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId: c.req.param('tenantId'),
+      tenantId: c.req.param('id'),
       userId: c.req.param('userId')
     });
     throw new HTTPException(500, { message: 'Failed to set primary tenant' });
+  }
+};
+
+/**
+ * Get current tenant
+ */
+export const getCurrentTenant = async (c: Context) => {
+  try {
+    const tenantId = c.get('currentTenantId') || c.get('tenantId');
+    
+    if (!tenantId) {
+      return c.json({ success: false, message: 'No current tenant found' }, 404);
+    }
+    
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
+    }
+    
+    const tenant = await tenantService.getTenantById(tenantId);
+    
+    if (!tenant) {
+      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    }
+    
+    return c.json({ success: true, data: tenant });
+  } catch (error) {
+    logger.error('Error getting current tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve current tenant' });
   }
 }; 

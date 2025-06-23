@@ -69,13 +69,13 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'get',
-    path: '/:tenantId',
+    path: '/:id',
     tags: ['Tenants'],
     summary: 'Get tenant by ID',
     description: 'Returns a tenant by ID',
     request: {
       params: z.object({
-        tenantId: z.string().transform(val => parseInt(val, 10))
+        id: z.string().length(26)
       })
     },
     responses: {
@@ -110,16 +110,16 @@ router.openapi(
 );
 
 // Add user to tenant
-router.use('/:tenantId/users', permissionMiddleware('tenant:manage-users'));
-router.post('/:tenantId/users', tenantController.addUserToTenant);
+router.use('/:id/users', permissionMiddleware('tenant:manage-users'));
+router.post('/:id/users', tenantController.addUserToTenant);
 
 // Remove user from tenant
-router.use('/:tenantId/users/:userId', permissionMiddleware('tenant:manage-users'));
-router.delete('/:tenantId/users/:userId', tenantController.removeUserFromTenant);
+router.use('/:id/users/:userId', permissionMiddleware('tenant:manage-users'));
+router.delete('/:id/users/:userId', tenantController.removeUserFromTenant);
 
 // Set user's primary tenant
-router.use('/:tenantId/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
-router.put('/:tenantId/users/:userId/primary', tenantController.setUserPrimaryTenant);
+router.use('/:id/users/:userId/primary', permissionMiddleware('tenant:manage-users'));
+router.put('/:id/users/:userId/primary', tenantController.setUserPrimaryTenant);
 
 // Create new tenant
 router.openapi(
@@ -174,17 +174,19 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'put',
-    path: '/:tenantId',
+    path: '/:id',
     tags: ['Tenants'],
     summary: 'Update a tenant',
     security: [{ bearerAuth: [] }],
     parameters: [
       {
-        name: 'tenantId',
+        name: 'id',
         in: 'path',
         required: true,
         schema: {
-          type: 'integer',
+          type: 'string',
+          minLength: 26,
+          maxLength: 26
         },
       },
     ],
@@ -241,17 +243,19 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'delete',
-    path: '/:tenantId',
+    path: '/:id',
     tags: ['Tenants'],
     summary: 'Delete a tenant',
     security: [{ bearerAuth: [] }],
     parameters: [
       {
-        name: 'tenantId',
+        name: 'id',
         in: 'path',
         required: true,
         schema: {
-          type: 'integer',
+          type: 'string',
+          minLength: 26,
+          maxLength: 26
         },
       },
     ],
@@ -299,17 +303,19 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'get',
-    path: '/:tenantId/children',
+    path: '/:id/children',
     tags: ['Tenants'],
     summary: 'Get tenant children',
     security: [{ bearerAuth: [] }],
     parameters: [
       {
-        name: 'tenantId',
+        name: 'id',
         in: 'path',
         required: true,
         schema: {
-          type: 'integer',
+          type: 'string',
+          minLength: 26,
+          maxLength: 26
         },
       },
     ],
@@ -349,17 +355,19 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'get',
-    path: '/:tenantId/ancestors',
+    path: '/:id/ancestors',
     tags: ['Tenants'],
     summary: 'Get tenant ancestors',
     security: [{ bearerAuth: [] }],
     parameters: [
       {
-        name: 'tenantId',
+        name: 'id',
         in: 'path',
         required: true,
         schema: {
-          type: 'integer',
+          type: 'string',
+          minLength: 26,
+          maxLength: 26
         },
       },
     ],
@@ -399,17 +407,19 @@ router.openapi(
 router.openapi(
   createRoute({
     method: 'get',
-    path: '/:tenantId/tree',
+    path: '/:id/tree',
     tags: ['Tenants'],
     summary: 'Get tenant hierarchy tree',
     security: [{ bearerAuth: [] }],
     parameters: [
       {
-        name: 'tenantId',
+        name: 'id',
         in: 'path',
         required: true,
         schema: {
-          type: 'integer',
+          type: 'string',
+          minLength: 26,
+          maxLength: 26
         },
       },
     ],
@@ -475,6 +485,45 @@ router.openapi(
   async (c) => {
     return tenantController.getRootTenants(c);
   }
+);
+
+// Get current tenant
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/current',
+    tags: ['Tenants'],
+    summary: 'Get current tenant',
+    description: 'Returns the current tenant based on the user context',
+    responses: {
+      200: {
+        description: 'Current tenant retrieved successfully',
+        content: {
+          'application/json': {
+            schema: tenantResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      404: {
+        description: 'Current tenant not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  tenantController.getCurrentTenant
 );
 
 export default router; 
