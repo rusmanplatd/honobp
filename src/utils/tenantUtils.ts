@@ -9,7 +9,7 @@ import { logger } from './observability';
 /**
  * Get tenant ID from context
  */
-export function getTenantId(c: Context): number | undefined {
+export function getTenantId(c: Context): string | undefined {
   return c.get("tenantId");
 }
 
@@ -46,7 +46,7 @@ export function getDefaultTenantDomain(): string {
  * Get tenant-specific setting
  */
 export async function getTenantSetting<T>(
-  tenantId: number, 
+  tenantId: string, 
   key: string, 
   defaultValue: T
 ): Promise<T> {
@@ -67,7 +67,7 @@ export async function getTenantSetting<T>(
 /**
  * Format tenant-specific resource name
  */
-export function formatTenantResource(tenantId: number | undefined, resource: string): string {
+export function formatTenantResource(tenantId: string | undefined, resource: string): string {
   if (!tenantId) {
     return resource;
   }
@@ -78,11 +78,11 @@ export function formatTenantResource(tenantId: number | undefined, resource: str
 /**
  * Get tenant ID from resource name
  */
-export function getTenantIdFromResource(resource: string): number | undefined {
-  const match = resource.match(/^tenant:(\d+):/);
+export function getTenantIdFromResource(resource: string): string | undefined {
+  const match = resource.match(/^tenant:([a-zA-Z0-9]+):/);
   
   if (match && match[1]) {
-    return parseInt(match[1]);
+    return match[1];
   }
   
   return undefined;
@@ -91,7 +91,7 @@ export function getTenantIdFromResource(resource: string): number | undefined {
 /**
  * Check if user belongs to tenant
  */
-export async function userBelongsToTenant(userId: number, tenantId: number): Promise<boolean> {
+export async function userBelongsToTenant(userId: string, tenantId: string): Promise<boolean> {
   try {
     const result = await db
       .select()
@@ -119,7 +119,7 @@ export async function userBelongsToTenant(userId: number, tenantId: number): Pro
 /**
  * Get user's primary tenant
  */
-export async function getUserPrimaryTenant(userId: number): Promise<number | null> {
+export async function getUserPrimaryTenant(userId: string): Promise<string | null> {
   try {
     const result = await db
       .select()
@@ -146,7 +146,7 @@ export async function getUserPrimaryTenant(userId: number): Promise<number | nul
 /**
  * Get all tenant IDs for a user
  */
-export async function getUserTenantIds(userId: number): Promise<number[]> {
+export async function getUserTenantIds(userId: string): Promise<string[]> {
   try {
     const result = await db
       .select({ tenantId: userTenants.tenantId })

@@ -26,9 +26,9 @@ export interface JWTPayload {
   iat?: number;
   jti?: string;
   email?: string;
-  tenantIds?: number[];
-  primaryTenantId?: number | null;
-  currentTenantId?: number | null;
+  tenantIds?: string[];
+  primaryTenantId?: string | null;
+  currentTenantId?: string | null;
   roles?: string[];
   permissions?: string[];
   [key: string]: unknown;
@@ -38,12 +38,12 @@ export interface JWTPayload {
  * Generate a JWT access token
  */
 export async function generateToken(
-  userId: number, 
+  userId: string, 
   email: string, 
   options: {
-    tenantId?: number;
-    tenantIds?: number[];
-    primaryTenantId?: number;
+    tenantId?: string;
+    tenantIds?: string[];
+    primaryTenantId?: string;
     roles?: string[];
     permissions?: string[];
     expiresIn?: string;
@@ -111,7 +111,7 @@ export async function generateToken(
     .setIssuer(JWT_ISSUER)
     .setAudience(JWT_AUDIENCE)
     .setExpirationTime(exp)
-    .setSubject(userId.toString())
+    .setSubject(userId)
     .setJti(jti)
     .sign(JWT_SECRET);
   
@@ -122,7 +122,7 @@ export async function generateToken(
  * Generate a refresh token
  */
 export async function generateRefreshToken(
-  userId: number,
+  userId: string,
   ipAddress?: string,
   options: {
     family?: string;
@@ -179,7 +179,7 @@ export async function verifyToken(token: string): Promise<JWTPayload | null> {
 /**
  * Verify a refresh token
  */
-export async function verifyRefreshToken(token: string, ipAddress?: string): Promise<{ userId: number; family: string } | null> {
+export async function verifyRefreshToken(token: string, ipAddress?: string): Promise<{ userId: string; family: string } | null> {
   try {
     // Find the token in the database
     const result = await db.query.refreshTokens.findFirst({
@@ -215,7 +215,7 @@ export async function verifyRefreshToken(token: string, ipAddress?: string): Pro
  */
 export async function rotateRefreshToken(
   oldToken: string,
-  userId: number,
+  userId: string,
   ipAddress?: string,
   options: {
     expiresIn?: string;
@@ -288,7 +288,7 @@ export async function revokeRefreshToken(token: string, ipAddress?: string, reas
 /**
  * Revoke all refresh tokens for a user
  */
-export async function revokeAllUserRefreshTokens(userId: number, ipAddress?: string, reason?: string): Promise<boolean> {
+export async function revokeAllUserRefreshTokens(userId: string, ipAddress?: string, reason?: string): Promise<boolean> {
   try {
     await db.update(refreshTokens)
       .set({
@@ -467,14 +467,14 @@ export function extractToken(c: Context): string | null {
 /**
  * Get user ID from JWT token in request
  */
-export async function getUserIdFromToken(c: Context): Promise<number | null> {
+export async function getUserIdFromToken(c: Context): Promise<string | null> {
   const token = extractToken(c);
   if (!token) {
     return null;
   }
   
   const payload = await verifyToken(token);
-  return payload?.sub ? parseInt(payload.sub) : null;
+  return payload?.sub || null;
 }
 
 /**
@@ -493,20 +493,18 @@ export async function getUserEmailFromToken(c: Context): Promise<string | null> 
 /**
  * Get tenant ID from JWT token in request
  */
-export async function getTenantIdFromToken(c: Context): Promise<number | null> {
+export async function getTenantIdFromToken(c: Context): Promise<string | null> {
   const token = extractToken(c);
   if (!token) {
     return null;
   }
   
   const payload = await verifyToken(token);
-  if (!payload?.tenantId) {
+  if (!payload || !payload['currentTenantId']) {
     return null;
   }
   
-  return typeof payload.tenantId === 'string' 
-    ? parseInt(payload.tenantId) 
-    : payload.tenantId;
+  return payload['currentTenantId'] as string;
 }
 
 /**

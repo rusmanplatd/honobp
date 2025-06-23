@@ -96,7 +96,7 @@ async function getRedisClient() {
 /**
  * Format cache key with tenant
  */
-function formatCacheKey(prefix: string, userId: number, tenantId?: number): string {
+function formatCacheKey(prefix: string, userId: string, tenantId?: string): string {
   return tenantId 
     ? `${prefix}${tenantId}:${userId}` 
     : `${prefix}${userId}`;
@@ -105,7 +105,7 @@ function formatCacheKey(prefix: string, userId: number, tenantId?: number): stri
 /**
  * Format permission check cache key
  */
-function formatPermissionCheckKey(userId: number, permissionName: string, tenantId?: number): string {
+function formatPermissionCheckKey(userId: string, permissionName: string, tenantId?: string): string {
   return tenantId
     ? `${PERMISSION_CHECK_PREFIX}${tenantId}:${userId}:${permissionName}`
     : `${PERMISSION_CHECK_PREFIX}${userId}:${permissionName}`;
@@ -114,7 +114,7 @@ function formatPermissionCheckKey(userId: number, permissionName: string, tenant
 /**
  * Format role check cache key
  */
-function formatRoleCheckKey(userId: number, roleName: string, tenantId?: number): string {
+function formatRoleCheckKey(userId: string, roleName: string, tenantId?: string): string {
   return tenantId
     ? `${ROLE_CHECK_PREFIX}${tenantId}:${userId}:${roleName}`
     : `${ROLE_CHECK_PREFIX}${userId}:${roleName}`;
@@ -124,8 +124,8 @@ function formatRoleCheckKey(userId: number, roleName: string, tenantId?: number)
  * Cache user permissions
  */
 export async function cacheUserPermissions(
-  userId: number,
-  tenantId: number | undefined,
+  userId: string,
+  tenantId: string | undefined,
   permissions: string[],
   ttl: number = CACHE_TTL
 ): Promise<boolean> {
@@ -175,9 +175,9 @@ export async function cacheUserPermissions(
  * Cache user roles
  */
 export async function cacheUserRoles(
-  userId: number, 
+  userId: string, 
   roles: string[], 
-  tenantId?: number,
+  tenantId?: string,
   ttl: number = CACHE_TTL
 ): Promise<boolean> {
   try {
@@ -227,8 +227,8 @@ export async function cacheUserRoles(
  * Get cached user permissions
  */
 export async function getCachedUserPermissions(
-  userId: number,
-  tenantId: number | undefined
+  userId: string,
+  tenantId: string | undefined
 ): Promise<string[] | null> {
   const cacheKey = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
   
@@ -286,8 +286,8 @@ export async function getCachedUserPermissions(
  * Get cached user roles from Redis
  */
 export async function fetchCachedRoles(
-  userId: number, 
-  tenantId?: number
+  userId: string, 
+  tenantId?: string
 ): Promise<string[] | null> {
   try {
     const key = formatCacheKey(ROLE_CACHE_PREFIX, userId, tenantId);
@@ -326,14 +326,14 @@ export async function fetchCachedRoles(
 /**
  * Clear user permissions cache
  */
-export async function clearUserPermissionCache(userId: number, tenantId?: number): Promise<boolean> {
+export async function clearUserPermissionCache(userId: string, tenantId?: string): Promise<boolean> {
   return clearUserPermissionsCache(userId, tenantId);
 }
 
 /**
  * Clear user permissions cache (internal implementation)
  */
-export async function clearUserPermissionsCache(userId: number, tenantId?: number): Promise<boolean> {
+export async function clearUserPermissionsCache(userId: string, tenantId?: string): Promise<boolean> {
   try {
     const client = await getRedisClient();
     const key = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
@@ -377,7 +377,7 @@ export async function clearUserPermissionsCache(userId: number, tenantId?: numbe
 /**
  * Clear all permission checks for a user
  */
-function clearPermissionChecksForUser(userId: number, tenantId?: number): void {
+function clearPermissionChecksForUser(userId: string, tenantId?: string): void {
   // Clear from memory cache
   for (const key of memoryPermissionCheckCache.keys()) {
     if (key.includes(`${userId}:`)) {
@@ -391,7 +391,7 @@ function clearPermissionChecksForUser(userId: number, tenantId?: number): void {
 /**
  * Clear user roles cache
  */
-export async function clearUserRolesCache(userId: number, tenantId?: number): Promise<boolean> {
+export async function clearUserRolesCache(userId: string, tenantId?: string): Promise<boolean> {
   try {
     const key = formatCacheKey(ROLE_CACHE_PREFIX, userId, tenantId);
     const client = await getRedisClient();
@@ -414,7 +414,7 @@ export async function clearUserRolesCache(userId: number, tenantId?: number): Pr
 /**
  * Clear tenant permission cache
  */
-export async function clearTenantPermissionCache(tenantId: number): Promise<boolean> {
+export async function clearTenantPermissionCache(tenantId: string): Promise<boolean> {
   try {
     const client = await getRedisClient();
     
@@ -457,7 +457,7 @@ export async function clearTenantPermissionCache(tenantId: number): Promise<bool
 /**
  * Cache permission check result
  */
-export function cachePermissionResult(userId: number, permissionName: string, hasPermission: boolean): void {
+export function cachePermissionResult(userId: string, permissionName: string, hasPermission: boolean): void {
   // Store in memory cache
   const permissions = memoryPermissionsCache.get(`${PERMISSION_CACHE_PREFIX}${userId}`)?.value || [];
   
@@ -473,7 +473,7 @@ export function cachePermissionResult(userId: number, permissionName: string, ha
 /**
  * Check if permission is in cache
  */
-export function hasPermissionInCache(userId: number, permissionName: string): boolean | undefined {
+export function hasPermissionInCache(userId: string, permissionName: string): boolean | undefined {
   const permissions = memoryPermissionsCache.get(`${PERMISSION_CACHE_PREFIX}${userId}`)?.value;
   
   if (!permissions) {
@@ -486,7 +486,7 @@ export function hasPermissionInCache(userId: number, permissionName: string): bo
 /**
  * Cache role check result
  */
-export function cacheRoles(userId: number, roles: string[]): void {
+export function cacheRoles(userId: string, roles: string[]): void {
   memoryRolesCache.set(`${ROLE_CACHE_PREFIX}${userId}`, {
     value: roles,
     expiresAt: Date.now() + (CACHE_TTL * 1000)
@@ -496,7 +496,7 @@ export function cacheRoles(userId: number, roles: string[]): void {
 /**
  * Get cached roles from memory
  */
-export function getMemoryCachedRoles(userId: number): string[] | undefined {
+export function getMemoryCachedRoles(userId: string): string[] | undefined {
   const cache = memoryRolesCache.get(`${ROLE_CACHE_PREFIX}${userId}`);
   
   if (!cache || cache.expiresAt < Date.now()) {
@@ -509,7 +509,7 @@ export function getMemoryCachedRoles(userId: number): string[] | undefined {
 /**
  * Check if role is in cache
  */
-export function hasRoleInCache(userId: number, roleName: string): boolean | undefined {
+export function hasRoleInCache(userId: string, roleName: string): boolean | undefined {
   const roles = getMemoryCachedRoles(userId);
   
   if (!roles) {
@@ -602,7 +602,7 @@ export const cachePermissions = cacheUserPermissions;
  * @param tenantId Tenant ID
  * @returns Cache key string
  */
-function formatPermissionCacheKey(userId: number, tenantId: number | undefined): string {
+function formatPermissionCacheKey(userId: string, tenantId: string | undefined): string {
   return formatTenantResource(tenantId, `permissions:${userId}`);
 }
 
@@ -615,8 +615,8 @@ function formatPermissionCacheKey(userId: number, tenantId: number | undefined):
  * @returns Boolean indicating if user has permission, or null if cache miss
  */
 export async function checkCachedPermission(
-  userId: number,
-  tenantId: number | undefined,
+  userId: string,
+  tenantId: string | undefined,
   permission: string
 ): Promise<boolean | null> {
   try {
@@ -667,8 +667,8 @@ export async function checkCachedPermission(
  * @param tenantId Tenant ID
  */
 export async function invalidateUserPermissionsCache(
-  userId: number,
-  tenantId: number | undefined
+  userId: string,
+  tenantId: string | undefined
 ): Promise<boolean> {
   const cacheKey = formatCacheKey(PERMISSION_CACHE_PREFIX, userId, tenantId);
   
@@ -698,7 +698,7 @@ export async function invalidateUserPermissionsCache(
  * 
  * @param tenantId Tenant ID
  */
-export async function invalidateTenantPermissionsCache(tenantId: number): Promise<boolean> {
+export async function invalidateTenantPermissionsCache(tenantId: string): Promise<boolean> {
   try {
     // Try to use Redis if available
     if (global.redisClient) {

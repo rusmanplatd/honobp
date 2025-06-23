@@ -15,11 +15,11 @@ const userService = new UserService();
 
 // Define a custom user type for the context
 export interface AuthUser {
-  id: number;
+  id: string;
   email: string;
-  tenantIds: number[];
-  primaryTenantId: number | null;
-  currentTenantId: number | null;
+  tenantIds: string[];
+  primaryTenantId: string | null;
+  currentTenantId: string | null;
   roles: string[];
 }
 
@@ -66,7 +66,7 @@ export const authMiddleware = async (c: Context, next: Next) => {
       throw new HTTPException(401, { message: 'Invalid token' });
     }
     
-    const userId = parseInt(payload.sub);
+    const userId = payload.sub;
     
     // Get user's tenant IDs
     const userTenantsList = await db
@@ -170,7 +170,7 @@ export const optionalAuthMiddleware = async (c: Context, next: Next) => {
       return next();
     }
     
-    const userId = parseInt(payload.sub);
+    const userId = payload.sub;
     
     // Get user's tenant IDs
     const userTenantsList = await db

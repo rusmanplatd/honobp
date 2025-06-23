@@ -20,7 +20,7 @@ import * as roleService from './role.service';
 /**
  * Get all permissions for a user
  */
-export async function getUserPermissions(userId: number): Promise<string[]> {
+export async function getUserPermissions(userId: string): Promise<string[]> {
   const permissionService = new PermissionService();
   const permissions = await permissionService.getAllPermissionsForUser(userId);
   return permissions.map(permission => permission.name);
@@ -29,7 +29,7 @@ export async function getUserPermissions(userId: number): Promise<string[]> {
 /**
  * Get all roles for a user
  */
-export async function getUserRoles(userId: number): Promise<string[]> {
+export async function getUserRoles(userId: string): Promise<string[]> {
   // Check cache first
   const cachedRoles = await getCachedRoles(userId);
   if (cachedRoles) {
@@ -56,7 +56,7 @@ export async function getUserRoles(userId: number): Promise<string[]> {
 /**
  * Get permission by name
  */
-export async function getPermissionByName(permissionName: string, tenantId?: number): Promise<Permission | null> {
+export async function getPermissionByName(permissionName: string, tenantId?: string): Promise<Permission | null> {
   try {
     const permission = await db
       .select()
@@ -103,9 +103,9 @@ export function permissionMatchesPattern(permissionName: string, pattern: string
  * Check if a user has a specific permission
  */
 export async function userHasPermission(
-  userId: number, 
+  userId: string, 
   permissionName: string, 
-  tenantId?: number
+  tenantId?: string
 ): Promise<boolean> {
   try {
     // Get all permissions for the user
@@ -131,9 +131,9 @@ export async function userHasPermission(
  * Check if a user has any of the specified permissions
  */
 export async function userHasAnyPermission(
-  userId: number, 
+  userId: string, 
   permissionNames: string[], 
-  tenantId?: number
+  tenantId?: string
 ): Promise<boolean> {
   try {
     // Get all permissions for the user
@@ -161,9 +161,9 @@ export async function userHasAnyPermission(
  * Check if a user has all of the specified permissions
  */
 export async function userHasAllPermissions(
-  userId: number, 
+  userId: string, 
   permissionNames: string[], 
-  tenantId?: number
+  tenantId?: string
 ): Promise<boolean> {
   try {
     // Get all permissions for the user
@@ -191,8 +191,8 @@ export async function userHasAllPermissions(
  * Get all permissions for a user
  */
 export async function getAllPermissionsForUser(
-  userId: number, 
-  tenantId?: number
+  userId: string, 
+  tenantId?: string
 ): Promise<Permission[]> {
   try {
     // Get direct user permissions
@@ -258,9 +258,9 @@ export async function getAllPermissionsForUser(
  * Get permissions from policies assigned to user roles
  */
 export async function getPermissionsFromPolicies(
-  userId: number,
-  roleIds: number[],
-  tenantId?: number
+  userId: string,
+  roleIds: string[],
+  tenantId?: string
 ): Promise<Permission[]> {
   try {
     if (roleIds.length === 0) {
@@ -331,10 +331,10 @@ export async function getPermissionsFromPolicies(
  * Check if a user has a conditional permission
  */
 export async function userHasConditionalPermission(
-  userId: number,
+  userId: string,
   permissionName: string,
   context: Record<string, any>,
-  tenantId?: number
+  tenantId?: string
 ): Promise<boolean> {
   try {
     // First check if user has direct permission
@@ -463,7 +463,7 @@ export function evaluateCondition(
 export async function createPermissionPolicy(policyData: {
   name: string;
   description?: string;
-  tenantId?: number;
+  tenantId?: string;
   priority?: number;
   rules: Array<{
     resource: string;
@@ -498,7 +498,7 @@ export async function createPermissionPolicy(policyData: {
 /**
  * Assign a policy to a role
  */
-export async function assignPolicyToRole(roleId: number, policyId: number) {
+export async function assignPolicyToRole(roleId: string, policyId: string) {
   try {
     await db
       .insert(rolePolicyAssignments)
@@ -524,7 +524,7 @@ export async function assignPolicyToRole(roleId: number, policyId: number) {
  * Create a conditional permission
  */
 export async function createConditionalPermission(data: {
-  roleId: number;
+  roleId: string;
   permissionName: string;
   condition: ConditionalPermission['condition'];
   description?: string;
@@ -567,7 +567,7 @@ export class PermissionService {
   /**
    * Get all permissions
    */
-  async getAllPermissions(tenantId?: number) {
+  async getAllPermissions(tenantId?: string) {
     if (tenantId) {
       return await db.select().from(permissions).where(eq(permissions.tenantId, tenantId));
     }
@@ -577,7 +577,7 @@ export class PermissionService {
   /**
    * Get permission by ID
    */
-  async getPermissionById(id: number) {
+  async getPermissionById(id: string) {
     const result = await db.select().from(permissions).where(eq(permissions.id, id));
     return result[0] || null;
   }
@@ -585,7 +585,7 @@ export class PermissionService {
   /**
    * Get permission by name
    */
-  async getPermissionByName(permissionName: string, tenantId?: number): Promise<Permission | null> {
+  async getPermissionByName(permissionName: string, tenantId?: string): Promise<Permission | null> {
     try {
       const permission = await db
         .select()
@@ -614,7 +614,7 @@ export class PermissionService {
   /**
    * Create a new permission
    */
-  async createPermission(name: string, description: string, tenantId?: number) {
+  async createPermission(name: string, description: string, tenantId?: string) {
     const result = await db.insert(permissions).values({
       name,
       description,
@@ -630,7 +630,7 @@ export class PermissionService {
   /**
    * Update a permission
    */
-  async updatePermission(id: number, data: { name?: string; description?: string }) {
+  async updatePermission(id: string, data: { name?: string; description?: string }) {
     const result = await db.update(permissions)
       .set({
         ...data,
@@ -648,7 +648,7 @@ export class PermissionService {
   /**
    * Delete a permission
    */
-  async deletePermission(id: number) {
+  async deletePermission(id: string) {
     const result = await db.delete(permissions)
       .where(eq(permissions.id, id))
       .returning();
@@ -662,7 +662,7 @@ export class PermissionService {
   /**
    * Check if a user has a specific permission
    */
-  async hasPermission(userId: number, permissionName: string, tenantId?: number): Promise<boolean> {
+  async hasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
     // Check cache first
     const cachedResult = hasPermissionInCache(userId, permissionName);
     if (cachedResult !== undefined) {
@@ -680,7 +680,7 @@ export class PermissionService {
   /**
    * Check if a user has a specific permission (internal implementation)
    */
-  async userHasPermission(userId: number, permissionName: string, tenantId?: number): Promise<boolean> {
+  async userHasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
     try {
       // Get the permission by name
       const permission = await this.getPermissionByName(permissionName, tenantId);
@@ -800,7 +800,7 @@ export class PermissionService {
   /**
    * Check if a user has any of the specified permissions
    */
-  async hasAnyPermission(userId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+  async hasAnyPermission(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
     try {
       for (const permissionName of permissionNames) {
         if (await this.hasPermission(userId, permissionName, tenantId)) {
@@ -823,7 +823,7 @@ export class PermissionService {
   /**
    * Check if a user has all of the specified permissions
    */
-  async hasAllPermissions(userId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+  async hasAllPermissions(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
     try {
       for (const permissionName of permissionNames) {
         if (!(await this.hasPermission(userId, permissionName, tenantId))) {
@@ -846,7 +846,7 @@ export class PermissionService {
   /**
    * Assign a permission to a role
    */
-  async assignPermissionToRole(permissionId: number, roleId: number) {
+  async assignPermissionToRole(permissionId: string, roleId: string) {
     try {
       await db.insert(rolePermissions).values({
         permissionId,
@@ -865,7 +865,7 @@ export class PermissionService {
   /**
    * Remove a permission from a role
    */
-  async removePermissionFromRole(permissionId: number, roleId: number) {
+  async removePermissionFromRole(permissionId: string, roleId: string) {
     const result = await db.delete(rolePermissions)
       .where(
         and(
@@ -883,7 +883,7 @@ export class PermissionService {
   /**
    * Assign a permission directly to a user
    */
-  async assignPermissionToUser(permissionId: number, userId: number) {
+  async assignPermissionToUser(permissionId: string, userId: string) {
     try {
       await db.insert(userPermissions).values({
         permissionId,
@@ -902,7 +902,7 @@ export class PermissionService {
   /**
    * Remove a direct permission from a user
    */
-  async removePermissionFromUser(permissionId: number, userId: number) {
+  async removePermissionFromUser(permissionId: string, userId: string) {
     const result = await db.delete(userPermissions)
       .where(
         and(
@@ -920,7 +920,7 @@ export class PermissionService {
   /**
    * Get all permissions for a user
    */
-  async getAllPermissionsForUser(userId: number, tenantId?: number): Promise<Permission[]> {
+  async getAllPermissionsForUser(userId: string, tenantId?: string): Promise<Permission[]> {
     try {
       // Get direct user permissions
       const directPermissions = await db
@@ -970,7 +970,7 @@ export class PermissionService {
   /**
    * Get all permissions for a role
    */
-  async getRolePermissions(roleId: number) {
+  async getRolePermissions(roleId: string) {
     const result = await db
       .select({
         permission: permissions,
@@ -985,7 +985,7 @@ export class PermissionService {
   /**
    * Sync role permissions (replace all permissions with the given list)
    */
-  async syncRolePermissions(roleId: number, permissionIds: number[]) {
+  async syncRolePermissions(roleId: string, permissionIds: string[]) {
     // Start a transaction
     return await db.transaction(async (tx) => {
       // Delete existing permissions
@@ -1008,7 +1008,7 @@ export class PermissionService {
   /**
    * Get all users with a specific permission
    */
-  async getUsersWithPermission(permissionName: string, tenantId?: number) {
+  async getUsersWithPermission(permissionName: string, tenantId?: string) {
     const permission = await this.getPermissionByName(permissionName, tenantId);
     
     if (!permission) {
@@ -1043,7 +1043,7 @@ export class PermissionService {
 }
 
 // Check if user has a specific permission through their roles
-export async function checkUserPermission(userId: number, permissionName: string): Promise<boolean> {
+export async function checkUserPermission(userId: string, permissionName: string): Promise<boolean> {
   const permissionService = new PermissionService();
   return await permissionService.userHasPermission(userId, permissionName);
 }
@@ -1051,7 +1051,7 @@ export async function checkUserPermission(userId: number, permissionName: string
 /**
  * Wrapper function to check if a user has a specific permission using the PermissionService class
  */
-export async function hasPermission(userId: number, permissionName: string, tenantId?: number): Promise<boolean> {
+export async function hasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
   const permissionService = new PermissionService();
   return await permissionService.hasPermission(userId, permissionName, tenantId);
 }
@@ -1059,7 +1059,7 @@ export async function hasPermission(userId: number, permissionName: string, tena
 /**
  * Wrapper function to check if a user has any of the specified permissions using the PermissionService class
  */
-export async function hasAnyPermission(userId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+export async function hasAnyPermission(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
   const permissionService = new PermissionService();
   return await permissionService.hasAnyPermission(userId, permissionNames, tenantId);
 }
@@ -1067,7 +1067,7 @@ export async function hasAnyPermission(userId: number, permissionNames: string[]
 /**
  * Wrapper function to check if a user has all of the specified permissions using the PermissionService class
  */
-export async function hasAllPermissions(userId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+export async function hasAllPermissions(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
   const permissionService = new PermissionService();
   return await permissionService.hasAllPermissions(userId, permissionNames, tenantId);
 }
@@ -1075,7 +1075,7 @@ export async function hasAllPermissions(userId: number, permissionNames: string[
 /**
  * Wrapper function to get all permissions for a user using the PermissionService class
  */
-export async function getAllPermissionsForUser(userId: number, tenantId?: number): Promise<Permission[]> {
+export async function getAllPermissionsForUser(userId: string, tenantId?: string): Promise<Permission[]> {
   const permissionService = new PermissionService();
   return await permissionService.getAllPermissionsForUser(userId, tenantId);
 } 
