@@ -1182,4 +1182,637 @@ async function logSecurityEvent(
   } catch (error) {
     logger.error('Security event logging error', { userId, eventType, error });
   }
-} 
+}
+
+// Enhanced device trust scoring system
+class DeviceTrustScorer {
+  private trustFactors: Map<string, TrustFactor> = new Map();
+  private behaviorPatterns: Map<string, UserBehaviorPattern> = new Map();
+
+  constructor() {
+    this.setupTrustFactors();
+  }
+
+  private setupTrustFactors(): void {
+    this.trustFactors.set('device_age', {
+      weight: 0.2,
+      calculate: (device: DeviceInfo) => {
+        const ageInDays = (Date.now() - device.firstSeenAt.getTime()) / (1000 * 60 * 60 * 24);
+        return Math.min(ageInDays / 30, 1); // Max trust after 30 days
+      }
+    });
+
+    this.trustFactors.set('session_frequency', {
+      weight: 0.15,
+      calculate: (device: DeviceInfo) => {
+        return Math.min(device.sessionCount / 50, 1); // Max trust after 50 sessions
+      }
+    });
+
+    this.trustFactors.set('location_consistency', {
+      weight: 0.25,
+      calculate: (device: DeviceInfo, currentLocation?: string) => {
+        if (!currentLocation || !device.metadata.commonLocations) return 0.5;
+        const commonLocations = device.metadata.commonLocations as string[];
+        return commonLocations.includes(currentLocation) ? 1 : 0.3;
+      }
+    });
+
+    this.trustFactors.set('behavior_consistency', {
+      weight: 0.2,
+      calculate: (device: DeviceInfo, userId: string) => {
+        const pattern = this.behaviorPatterns.get(userId);
+        if (!pattern) return 0.5;
+        
+        // Check if current access matches typical patterns
+        const currentHour = new Date().getHours();
+        return pattern.typicalAccessHours.includes(currentHour) ? 1 : 0.4;
+      }
+    });
+
+    this.trustFactors.set('security_events', {
+      weight: 0.2,
+      calculate: (device: DeviceInfo) => {
+        const recentEvents = device.metadata.securityEvents || 0;
+        return Math.max(0, 1 - (recentEvents / 10)); // Decrease trust with security events
+      }
+    });
+  }
+
+  async calculateTrustScore(
+    device: DeviceInfo, 
+    userId: string, 
+    context: SecurityContext
+  ): Promise<number> {
+    let totalScore = 0;
+    let totalWeight = 0;
+
+    for (const [factorName, factor] of this.trustFactors) {
+      try {
+        const score = factor.calculate(device, context.geolocation, userId);
+        totalScore += score * factor.weight;
+        totalWeight += factor.weight;
+        
+        logger.debug('Trust factor calculated', {
+          factor: factorName,
+          score,
+          weight: factor.weight,
+          userId,
+          deviceId: device.id
+        });
+      } catch (error) {
+        logger.warn('Trust factor calculation failed', {
+          factor: factorName,
+          error: error instanceof Error ? error.message : 'Unknown',
+          userId,
+          deviceId: device.id
+        });
+      }
+    }
+
+    const finalScore = totalWeight > 0 ? totalScore / totalWeight : 0.5;
+    
+    // Update device trust score
+    await this.updateDeviceTrustScore(device.id, finalScore);
+    
+    return finalScore;
+  }
+
+  async updateDeviceTrustScore(deviceId: string, score: number): Promise<void> {
+    try {
+      await deviceCache.set(`trust_score:${deviceId}`, score, 3600); // Cache for 1 hour
+    } catch (error) {
+      logger.error('Failed to update device trust score', { deviceId, score, error });
+    }
+  }
+
+  async updateBehaviorPattern(userId: string, activity: UserActivity): Promise<void> {
+    const pattern = this.behaviorPatterns.get(userId) || {
+      typicalAccessHours: [],
+      commonLocations: [],
+      averageSessionDuration: 0,
+      commonUserAgents: [],
+      lastUpdated: new Date()
+    };
+
+    // Update typical access hours
+    const currentHour = new Date().getHours();
+    if (!pattern.typicalAccessHours.includes(currentHour)) {
+      pattern.typicalAccessHours.push(currentHour);
+      // Keep only the most common hours (max 12)
+      if (pattern.typicalAccessHours.length > 12) {
+        pattern.typicalAccessHours = pattern.typicalAccessHours.slice(-12);
+      }
+    }
+
+    // Update common locations
+    if (activity.location && !pattern.commonLocations.includes(activity.location)) {
+      pattern.commonLocations.push(activity.location);
+      // Keep only the most common locations (max 5)
+      if (pattern.commonLocations.length > 5) {
+        pattern.commonLocations = pattern.commonLocations.slice(-5);
+      }
+    }
+
+    pattern.lastUpdated = new Date();
+    this.behaviorPatterns.set(userId, pattern);
+
+    // Persist to cache
+    try {
+      await authCache.set(`behavior_pattern:${userId}`, pattern, 7 * 24 * 3600); // 7 days
+    } catch (error) {
+      logger.error('Failed to update behavior pattern', { userId, error });
+    }
+  }
+}
+
+// Adaptive security policy engine
+class AdaptiveSecurityEngine {
+  private securityPolicies: Map<string, SecurityPolicy> = new Map();
+  private riskThresholds: RiskThresholds;
+
+  constructor() {
+    this.setupDefaultPolicies();
+    this.riskThresholds = {
+      low: 0.2,
+      medium: 0.5,
+      high: 0.7,
+      critical: 0.9
+    };
+  }
+
+  private setupDefaultPolicies(): void {
+    // High-value operations require higher security
+    this.securityPolicies.set('admin_operations', {
+      maxRiskLevel: 'medium',
+      requireMfa: true,
+      requireTrustedDevice: true,
+      maxSessionAge: 2 * 60 * 60, // 2 hours
+      allowedLocations: [], // Empty means all locations allowed
+      blockSuspiciousActivity: true
+    });
+
+    // Financial operations
+    this.securityPolicies.set('financial_operations', {
+      maxRiskLevel: 'low',
+      requireMfa: true,
+      requireTrustedDevice: true,
+      maxSessionAge: 1 * 60 * 60, // 1 hour
+      allowedLocations: [],
+      blockSuspiciousActivity: true
+    });
+
+    // Standard user operations
+    this.securityPolicies.set('user_operations', {
+      maxRiskLevel: 'high',
+      requireMfa: false,
+      requireTrustedDevice: false,
+      maxSessionAge: 24 * 60 * 60, // 24 hours
+      allowedLocations: [],
+      blockSuspiciousActivity: false
+    });
+
+    // Public operations
+    this.securityPolicies.set('public_operations', {
+      maxRiskLevel: 'critical',
+      requireMfa: false,
+      requireTrustedDevice: false,
+      maxSessionAge: 30 * 24 * 60 * 60, // 30 days
+      allowedLocations: [],
+      blockSuspiciousActivity: false
+    });
+  }
+
+  async evaluateSecurityPolicy(
+    operation: string,
+    riskAssessment: RiskAssessment,
+    sessionData: SessionData,
+    deviceInfo: DeviceInfo
+  ): Promise<SecurityPolicyResult> {
+    const policy = this.getApplicablePolicy(operation);
+    const result: SecurityPolicyResult = {
+      allowed: true,
+      requiresStepUp: false,
+      requiredActions: [],
+      riskMitigation: []
+    };
+
+    // Check risk level
+    if (this.getRiskScore(riskAssessment.level) > this.getRiskScore(policy.maxRiskLevel)) {
+      result.allowed = false;
+      result.requiredActions.push('reduce_risk');
+      result.riskMitigation.push('Risk level too high for this operation');
+    }
+
+    // Check MFA requirement
+    if (policy.requireMfa && !sessionData.metadata.mfaVerified) {
+      result.requiresStepUp = true;
+      result.requiredActions.push('verify_mfa');
+    }
+
+    // Check trusted device requirement
+    if (policy.requireTrustedDevice && !deviceInfo.trusted) {
+      result.requiresStepUp = true;
+      result.requiredActions.push('verify_device');
+    }
+
+    // Check session age
+    const sessionAge = Date.now() - sessionData.createdAt.getTime();
+    if (sessionAge > policy.maxSessionAge * 1000) {
+      result.requiresStepUp = true;
+      result.requiredActions.push('refresh_session');
+    }
+
+    // Check location restrictions
+    if (policy.allowedLocations.length > 0) {
+      const currentLocation = sessionData.metadata.location;
+      if (!currentLocation || !policy.allowedLocations.includes(currentLocation)) {
+        result.allowed = false;
+        result.requiredActions.push('verify_location');
+        result.riskMitigation.push('Access from unauthorized location');
+      }
+    }
+
+    // Check for suspicious activity
+    if (policy.blockSuspiciousActivity && sessionData.flags.suspicious) {
+      result.allowed = false;
+      result.requiredActions.push('verify_identity');
+      result.riskMitigation.push('Suspicious activity detected');
+    }
+
+    return result;
+  }
+
+  private getApplicablePolicy(operation: string): SecurityPolicy {
+    // Determine policy based on operation type
+    if (operation.includes('admin') || operation.includes('delete') || operation.includes('manage')) {
+      return this.securityPolicies.get('admin_operations')!;
+    }
+    
+    if (operation.includes('payment') || operation.includes('financial') || operation.includes('billing')) {
+      return this.securityPolicies.get('financial_operations')!;
+    }
+    
+    if (operation.includes('profile') || operation.includes('settings') || operation.includes('password')) {
+      return this.securityPolicies.get('user_operations')!;
+    }
+    
+    return this.securityPolicies.get('public_operations')!;
+  }
+
+  private getRiskScore(level: string): number {
+    switch (level) {
+      case 'low': return 0.2;
+      case 'medium': return 0.5;
+      case 'high': return 0.7;
+      case 'critical': return 0.9;
+      default: return 1.0;
+    }
+  }
+}
+
+// Session analytics and monitoring
+class SessionAnalytics {
+  private sessionMetrics: Map<string, SessionMetrics> = new Map();
+  private anomalyDetectors: AnomalyDetector[] = [];
+
+  constructor() {
+    this.setupAnomalyDetectors();
+    this.startMetricsCollection();
+  }
+
+  private setupAnomalyDetectors(): void {
+    // Rapid location changes
+    this.anomalyDetectors.push({
+      name: 'rapid_location_change',
+      detect: (session: SessionData, previousSessions: SessionData[]) => {
+        if (previousSessions.length === 0) return false;
+        
+        const lastSession = previousSessions[0];
+        const timeDiff = session.createdAt.getTime() - lastSession.lastActivityAt.getTime();
+        const locationChanged = session.metadata.location !== lastSession.metadata.location;
+        
+        // Flag if location changed within 1 hour (impossible travel)
+        return locationChanged && timeDiff < 60 * 60 * 1000;
+      },
+      severity: 'high'
+    });
+
+    // Unusual access patterns
+    this.anomalyDetectors.push({
+      name: 'unusual_access_time',
+      detect: (session: SessionData, previousSessions: SessionData[]) => {
+        if (previousSessions.length < 5) return false;
+        
+        const currentHour = session.createdAt.getHours();
+        const typicalHours = previousSessions.map(s => s.createdAt.getHours());
+        const hourCounts = typicalHours.reduce((acc, hour) => {
+          acc[hour] = (acc[hour] || 0) + 1;
+          return acc;
+        }, {} as Record<number, number>);
+        
+        // Flag if current hour is rarely used (less than 10% of sessions)
+        const totalSessions = previousSessions.length;
+        const currentHourCount = hourCounts[currentHour] || 0;
+        return (currentHourCount / totalSessions) < 0.1;
+      },
+      severity: 'medium'
+    });
+
+    // Multiple concurrent sessions
+    this.anomalyDetectors.push({
+      name: 'excessive_concurrent_sessions',
+      detect: (session: SessionData, previousSessions: SessionData[]) => {
+        const now = Date.now();
+        const activeSessions = previousSessions.filter(s => 
+          s.isActive && (now - s.lastActivityAt.getTime()) < 30 * 60 * 1000 // Active within 30 minutes
+        );
+        
+        return activeSessions.length > 5; // More than 5 concurrent sessions
+      },
+      severity: 'medium'
+    });
+  }
+
+  async analyzeSession(
+    sessionData: SessionData,
+    userId: string
+  ): Promise<SessionAnalysisResult> {
+    const result: SessionAnalysisResult = {
+      anomalies: [],
+      riskFactors: [],
+      recommendations: []
+    };
+
+    try {
+      // Get previous sessions for comparison
+      const previousSessions = await this.getPreviousSessions(userId, 50);
+      
+      // Run anomaly detection
+      for (const detector of this.anomalyDetectors) {
+        try {
+          if (detector.detect(sessionData, previousSessions)) {
+            result.anomalies.push({
+              type: detector.name,
+              severity: detector.severity,
+              description: this.getAnomalyDescription(detector.name),
+              timestamp: new Date()
+            });
+          }
+        } catch (error) {
+          logger.warn('Anomaly detector failed', {
+            detector: detector.name,
+            error: error instanceof Error ? error.message : 'Unknown',
+            userId
+          });
+        }
+      }
+
+      // Analyze risk factors
+      result.riskFactors = this.analyzeRiskFactors(sessionData, previousSessions);
+      
+      // Generate recommendations
+      result.recommendations = this.generateRecommendations(result.anomalies, result.riskFactors);
+      
+      // Update session metrics
+      await this.updateSessionMetrics(userId, sessionData, result);
+      
+    } catch (error) {
+      logger.error('Session analysis failed', {
+        error: error instanceof Error ? error.message : 'Unknown',
+        userId,
+        sessionId: sessionData.id
+      });
+    }
+
+    return result;
+  }
+
+  private async getPreviousSessions(userId: string, limit: number): Promise<SessionData[]> {
+    try {
+      // This would typically query the database for previous sessions
+      // For now, return empty array as placeholder
+      return [];
+    } catch (error) {
+      logger.error('Failed to get previous sessions', { userId, error });
+      return [];
+    }
+  }
+
+  private analyzeRiskFactors(current: SessionData, previous: SessionData[]): RiskFactor[] {
+    const factors: RiskFactor[] = [];
+
+    // New device
+    if (current.flags.newDevice) {
+      factors.push({
+        type: 'new_device',
+        severity: 'medium',
+        description: 'Login from a new device',
+        impact: 0.3
+      });
+    }
+
+    // New location
+    if (current.flags.newLocation) {
+      factors.push({
+        type: 'new_location',
+        severity: 'medium',
+        description: 'Login from a new location',
+        impact: 0.2
+      });
+    }
+
+    // High risk score
+    if (current.riskScore > 0.7) {
+      factors.push({
+        type: 'high_risk_score',
+        severity: 'high',
+        description: 'Overall risk score is elevated',
+        impact: 0.4
+      });
+    }
+
+    return factors;
+  }
+
+  private generateRecommendations(
+    anomalies: SessionAnomaly[],
+    riskFactors: RiskFactor[]
+  ): string[] {
+    const recommendations: string[] = [];
+
+    if (anomalies.some(a => a.type === 'rapid_location_change')) {
+      recommendations.push('Verify user identity due to impossible travel detected');
+    }
+
+    if (anomalies.some(a => a.type === 'unusual_access_time')) {
+      recommendations.push('Monitor session closely due to unusual access time');
+    }
+
+    if (riskFactors.some(r => r.type === 'new_device')) {
+      recommendations.push('Require additional verification for new device');
+    }
+
+    if (riskFactors.some(r => r.severity === 'high')) {
+      recommendations.push('Consider requiring MFA for this session');
+    }
+
+    return recommendations;
+  }
+
+  private getAnomalyDescription(type: string): string {
+    const descriptions: Record<string, string> = {
+      rapid_location_change: 'User location changed too quickly (impossible travel)',
+      unusual_access_time: 'Access at unusual time compared to historical pattern',
+      excessive_concurrent_sessions: 'Too many concurrent active sessions'
+    };
+    
+    return descriptions[type] || 'Unknown anomaly type';
+  }
+
+  private async updateSessionMetrics(
+    userId: string,
+    session: SessionData,
+    analysis: SessionAnalysisResult
+  ): Promise<void> {
+    try {
+      const metrics = this.sessionMetrics.get(userId) || {
+        totalSessions: 0,
+        averageSessionDuration: 0,
+        anomalyCount: 0,
+        lastAnalysis: new Date(),
+        riskTrend: 'stable'
+      };
+
+      metrics.totalSessions++;
+      metrics.anomalyCount += analysis.anomalies.length;
+      metrics.lastAnalysis = new Date();
+      
+      // Update risk trend
+      if (analysis.anomalies.length > 2 || analysis.riskFactors.some(r => r.severity === 'high')) {
+        metrics.riskTrend = 'increasing';
+      } else if (analysis.anomalies.length === 0 && analysis.riskFactors.length === 0) {
+        metrics.riskTrend = 'decreasing';
+      }
+
+      this.sessionMetrics.set(userId, metrics);
+      
+      // Cache metrics
+      await authCache.set(`session_metrics:${userId}`, metrics, 24 * 3600); // 24 hours
+      
+    } catch (error) {
+      logger.error('Failed to update session metrics', { userId, error });
+    }
+  }
+
+  private startMetricsCollection(): void {
+    // Collect and aggregate session metrics every hour
+    setInterval(async () => {
+      try {
+        await this.aggregateMetrics();
+      } catch (error) {
+        logger.error('Metrics aggregation failed', { error });
+      }
+    }, 60 * 60 * 1000); // Every hour
+  }
+
+  private async aggregateMetrics(): Promise<void> {
+    // This would typically aggregate metrics to a time-series database
+    // For monitoring and alerting purposes
+    logger.info('Session metrics aggregated', {
+      activeUsers: this.sessionMetrics.size,
+      timestamp: new Date().toISOString()
+    });
+  }
+}
+
+// Enhanced interfaces
+interface TrustFactor {
+  weight: number;
+  calculate: (device: DeviceInfo, location?: string, userId?: string) => number;
+}
+
+interface UserBehaviorPattern {
+  typicalAccessHours: number[];
+  commonLocations: string[];
+  averageSessionDuration: number;
+  commonUserAgents: string[];
+  lastUpdated: Date;
+}
+
+interface UserActivity {
+  location?: string;
+  userAgent: string;
+  timestamp: Date;
+  action: string;
+}
+
+interface SecurityPolicy {
+  maxRiskLevel: 'low' | 'medium' | 'high' | 'critical';
+  requireMfa: boolean;
+  requireTrustedDevice: boolean;
+  maxSessionAge: number; // in seconds
+  allowedLocations: string[];
+  blockSuspiciousActivity: boolean;
+}
+
+interface SecurityPolicyResult {
+  allowed: boolean;
+  requiresStepUp: boolean;
+  requiredActions: string[];
+  riskMitigation: string[];
+}
+
+interface RiskThresholds {
+  low: number;
+  medium: number;
+  high: number;
+  critical: number;
+}
+
+interface AnomalyDetector {
+  name: string;
+  detect: (session: SessionData, previousSessions: SessionData[]) => boolean;
+  severity: 'low' | 'medium' | 'high';
+}
+
+interface SessionAnalysisResult {
+  anomalies: SessionAnomaly[];
+  riskFactors: RiskFactor[];
+  recommendations: string[];
+}
+
+interface SessionAnomaly {
+  type: string;
+  severity: 'low' | 'medium' | 'high';
+  description: string;
+  timestamp: Date;
+}
+
+interface RiskFactor {
+  type: string;
+  severity: 'low' | 'medium' | 'high';
+  description: string;
+  impact: number; // 0-1 scale
+}
+
+interface SessionMetrics {
+  totalSessions: number;
+  averageSessionDuration: number;
+  anomalyCount: number;
+  lastAnalysis: Date;
+  riskTrend: 'increasing' | 'stable' | 'decreasing';
+}
+
+interface SecurityContext {
+  ipAddress: string;
+  userAgent: string;
+  deviceFingerprint: string;
+  geolocation?: string;
+  requiresStepUp?: boolean;
+}
+
+// Initialize enhanced security components
+const deviceTrustScorer = new DeviceTrustScorer();
+const adaptiveSecurityEngine = new AdaptiveSecurityEngine();
+const sessionAnalytics = new SessionAnalytics(); 

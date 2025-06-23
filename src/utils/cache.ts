@@ -857,4 +857,317 @@ process.on('SIGINT', () => {
   if (defaultCache instanceof MemoryCache) {
     defaultCache.destroy();
   }
-}); 
+});
+
+// Enhanced cache warming strategies
+export class CacheWarmingManager {
+  private warmingJobs: Map<string, NodeJS.Timeout> = new Map();
+  private warmingStrategies: Map<string, WarmingStrategy> = new Map();
+
+  constructor(private cache: Cache) {}
+
+  /**
+   * Register a warming strategy for a specific pattern
+   */
+  registerStrategy(pattern: string, strategy: WarmingStrategy): void {
+    this.warmingStrategies.set(pattern, strategy);
+  }
+
+  /**
+   * Start warming cache based on usage patterns
+   */
+  async startIntelligentWarming(): Promise<void> {
+    // Warm frequently accessed user permissions
+    this.scheduleWarming('user_permissions:*', async () => {
+      const activeUsers = await this.getActiveUsers();
+      const batchSize = 50;
+      
+      for (let i = 0; i < activeUsers.length; i += batchSize) {
+        const batch = activeUsers.slice(i, i + batchSize);
+        await Promise.all(batch.map(userId => 
+          this.warmUserPermissions(userId)
+        ));
+        
+        // Small delay between batches to avoid overwhelming the system
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }, 5 * 60 * 1000); // Every 5 minutes
+
+    // Warm tenant configurations
+    this.scheduleWarming('tenant_config:*', async () => {
+      const activeTenants = await this.getActiveTenants();
+      await Promise.all(activeTenants.map(tenantId => 
+        this.warmTenantConfig(tenantId)
+      ));
+    }, 10 * 60 * 1000); // Every 10 minutes
+
+    // Warm role hierarchies
+    this.scheduleWarming('role_hierarchy:*', async () => {
+      const tenants = await this.getActiveTenants();
+      await Promise.all(tenants.map(tenantId => 
+        this.warmRoleHierarchy(tenantId)
+      ));
+    }, 15 * 60 * 1000); // Every 15 minutes
+  }
+
+  private scheduleWarming(pattern: string, warmingFn: () => Promise<void>, interval: number): void {
+    const job = setInterval(async () => {
+      try {
+        await warmingFn();
+        cacheEvents.emit(CacheEventType.WARMUP, { pattern, success: true });
+      } catch (error) {
+        logger.error('Cache warming failed', { pattern, error });
+        cacheEvents.emit(CacheEventType.ERROR, { pattern, error });
+      }
+    }, interval);
+
+    this.warmingJobs.set(pattern, job);
+  }
+
+  private async getActiveUsers(): Promise<string[]> {
+    // Implementation would query active users from the database
+    // This is a placeholder - actual implementation would use the database
+    return [];
+  }
+
+  private async getActiveTenants(): Promise<string[]> {
+    // Implementation would query active tenants from the database
+    return [];
+  }
+
+  private async warmUserPermissions(userId: string): Promise<void> {
+    const key = `user_permissions:${userId}`;
+    if (!(await this.cache.exists(key))) {
+      // Load permissions from database and cache them
+      // This would integrate with the permission service
+    }
+  }
+
+  private async warmTenantConfig(tenantId: string): Promise<void> {
+    const key = `tenant_config:${tenantId}`;
+    if (!(await this.cache.exists(key))) {
+      // Load tenant configuration and cache it
+    }
+  }
+
+  private async warmRoleHierarchy(tenantId: string): Promise<void> {
+    const key = `role_hierarchy:${tenantId}`;
+    if (!(await this.cache.exists(key))) {
+      // Load role hierarchy and cache it
+    }
+  }
+
+  /**
+   * Stop all warming jobs
+   */
+  stopWarming(): void {
+    this.warmingJobs.forEach(job => clearInterval(job));
+    this.warmingJobs.clear();
+  }
+}
+
+interface WarmingStrategy {
+  interval: number;
+  batchSize?: number;
+  priority: 'high' | 'medium' | 'low';
+  loader: () => Promise<void>;
+}
+
+// Enhanced batch operations for better performance
+export class BatchCacheOperations {
+  constructor(private cache: Cache) {}
+
+  /**
+   * Intelligent batch get with fallback loading
+   */
+  async batchGetWithFallback<T>(
+    keys: string[], 
+    fallbackLoader: (missingKeys: string[]) => Promise<Map<string, T>>,
+    ttlSeconds?: number
+  ): Promise<Map<string, T>> {
+    const results = new Map<string, T>();
+    
+    // Get all values from cache
+    const cachedValues = await this.cache.mget<T>(keys);
+    const missingKeys: string[] = [];
+    
+    // Identify missing keys
+    keys.forEach((key, index) => {
+      const value = cachedValues[index];
+      if (value !== null && value !== undefined) {
+        results.set(key, value);
+      } else {
+        missingKeys.push(key);
+      }
+    });
+    
+    // Load missing values
+    if (missingKeys.length > 0) {
+      try {
+        const fallbackResults = await fallbackLoader(missingKeys);
+        
+        // Cache the loaded values
+        const cacheEntries = Array.from(fallbackResults.entries()).map(([key, value]) => ({
+          key,
+          value,
+          ttlSeconds,
+          tags: [`batch_loaded:${Date.now()}`]
+        }));
+        
+        await this.cache.mset(cacheEntries);
+        
+        // Add to results
+        fallbackResults.forEach((value, key) => {
+          results.set(key, value);
+        });
+      } catch (error) {
+        logger.error('Batch fallback loading failed', { missingKeys, error });
+      }
+    }
+    
+    return results;
+  }
+
+  /**
+   * Batch invalidation with dependency tracking
+   */
+  async batchInvalidateWithDependencies(patterns: string[]): Promise<number> {
+    let totalInvalidated = 0;
+    
+    // Find all keys matching patterns
+    const allKeys = new Set<string>();
+    for (const pattern of patterns) {
+      const keys = await this.cache.keys(pattern);
+      keys.forEach(key => allKeys.add(key));
+    }
+    
+    // Also find dependent keys
+    const dependentKeys = await this.findDependentKeys(Array.from(allKeys));
+    dependentKeys.forEach(key => allKeys.add(key));
+    
+    // Batch delete
+    const batchSize = 100;
+    const keyArray = Array.from(allKeys);
+    
+    for (let i = 0; i < keyArray.length; i += batchSize) {
+      const batch = keyArray.slice(i, i + batchSize);
+      await Promise.all(batch.map(key => this.cache.del(key)));
+      totalInvalidated += batch.length;
+    }
+    
+    return totalInvalidated;
+  }
+
+  private async findDependentKeys(keys: string[]): Promise<string[]> {
+    const dependentKeys: string[] = [];
+    
+    // Define dependency patterns
+    const dependencyRules = [
+      // User permissions depend on user roles
+      { from: /^user_roles:(.+)$/, to: (match: RegExpMatchArray) => `user_permissions:${match[1]}` },
+      // Role permissions depend on role hierarchy
+      { from: /^role_hierarchy:(.+)$/, to: (match: RegExpMatchArray) => `role_permissions:${match[1]}` },
+      // Tenant configs affect user permissions in that tenant
+      { from: /^tenant_config:(.+)$/, to: (match: RegExpMatchArray) => `tenant_users:${match[1]}` },
+    ];
+    
+    for (const key of keys) {
+      for (const rule of dependencyRules) {
+        const match = key.match(rule.from);
+        if (match) {
+          const dependentKey = rule.to(match);
+          if (await this.cache.exists(dependentKey)) {
+            dependentKeys.push(dependentKey);
+          }
+        }
+      }
+    }
+    
+    return dependentKeys;
+  }
+}
+
+// Smart cache invalidation based on data relationships
+export class SmartCacheInvalidation {
+  private invalidationRules: Map<string, InvalidationRule[]> = new Map();
+
+  constructor(private cache: Cache) {
+    this.setupDefaultRules();
+  }
+
+  private setupDefaultRules(): void {
+    // User-related invalidations
+    this.addRule('user_updated', [
+      { pattern: 'user_permissions:*', condition: (data) => data['userId'] },
+      { pattern: 'user_roles:*', condition: (data) => data['userId'] },
+      { pattern: 'user_profile:*', condition: (data) => data['userId'] },
+    ]);
+
+    // Role-related invalidations
+    this.addRule('role_updated', [
+      { pattern: 'role_permissions:*', condition: (data) => data['roleId'] },
+      { pattern: 'role_hierarchy:*', condition: (data) => data['tenantId'] },
+      { pattern: 'user_permissions:*', condition: (data) => data['affectedUsers'] },
+    ]);
+
+    // Permission-related invalidations
+    this.addRule('permission_updated', [
+      { pattern: 'user_permissions:*', condition: (data) => data['affectedUsers'] },
+      { pattern: 'role_permissions:*', condition: (data) => data['affectedRoles'] },
+    ]);
+
+    // Tenant-related invalidations
+    this.addRule('tenant_updated', [
+      { pattern: 'tenant_config:*', condition: (data) => data['tenantId'] },
+      { pattern: 'tenant_features:*', condition: (data) => data['tenantId'] },
+      { pattern: 'tenant_users:*', condition: (data) => data['tenantId'] },
+    ]);
+  }
+
+  addRule(event: string, rules: InvalidationRule[]): void {
+    this.invalidationRules.set(event, rules);
+  }
+
+  async invalidate(event: string, data: Record<string, any>): Promise<number> {
+    const rules = this.invalidationRules.get(event);
+    if (!rules) return 0;
+
+    let totalInvalidated = 0;
+
+    for (const rule of rules) {
+      if (rule.condition && !rule.condition(data)) continue;
+
+      try {
+        const invalidated = await this.cache.invalidateByTag(rule.pattern);
+        totalInvalidated += invalidated;
+        
+        logger.debug('Cache invalidation executed', {
+          event,
+          pattern: rule.pattern,
+          invalidated,
+          data
+        });
+      } catch (error) {
+        logger.error('Cache invalidation failed', {
+          event,
+          pattern: rule.pattern,
+          error,
+          data
+        });
+      }
+    }
+
+    return totalInvalidated;
+  }
+}
+
+interface InvalidationRule {
+  pattern: string;
+  condition?: (data: Record<string, any>) => boolean;
+  delay?: number; // Delay invalidation by this many milliseconds
+}
+
+// Export enhanced cache instances
+export const cacheWarmingManager = new CacheWarmingManager(getCache());
+export const batchCacheOps = new BatchCacheOperations(getCache());
+export const smartInvalidation = new SmartCacheInvalidation(getCache()); 

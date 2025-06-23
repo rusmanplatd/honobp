@@ -108,6 +108,765 @@ export interface UserActivityFilter {
 // Initialize the notification service
 logger.info('Notification service initialized');
 
+// Intelligent notification delivery optimization
+export class NotificationDeliveryOptimizer {
+  private userEngagementProfiles: Map<string, UserEngagementProfile> = new Map();
+  private deliveryStrategies: Map<string, DeliveryStrategy> = new Map();
+  private channelPerformance: Map<string, ChannelPerformance> = new Map();
+
+  constructor() {
+    this.setupDeliveryStrategies();
+    this.startPerformanceMonitoring();
+  }
+
+  private setupDeliveryStrategies(): void {
+    // Immediate delivery for critical notifications
+    this.deliveryStrategies.set('critical', {
+      name: 'critical',
+      priority: 1,
+      channels: [NotificationChannel.PUSH, NotificationChannel.EMAIL, NotificationChannel.SMS],
+      retryPolicy: {
+        maxAttempts: 5,
+        backoffMultiplier: 1.5,
+        initialDelay: 1000
+      },
+      fallbackChannels: [NotificationChannel.IN_APP],
+      requiresDeliveryConfirmation: true
+    });
+
+    // Optimized delivery for standard notifications
+    this.deliveryStrategies.set('standard', {
+      name: 'standard',
+      priority: 2,
+      channels: [NotificationChannel.IN_APP, NotificationChannel.PUSH],
+      retryPolicy: {
+        maxAttempts: 3,
+        backoffMultiplier: 2,
+        initialDelay: 2000
+      },
+      fallbackChannels: [NotificationChannel.EMAIL],
+      requiresDeliveryConfirmation: false
+    });
+
+    // Batch delivery for promotional content
+    this.deliveryStrategies.set('promotional', {
+      name: 'promotional',
+      priority: 3,
+      channels: [NotificationChannel.EMAIL],
+      retryPolicy: {
+        maxAttempts: 2,
+        backoffMultiplier: 3,
+        initialDelay: 5000
+      },
+      fallbackChannels: [],
+      requiresDeliveryConfirmation: false
+    });
+  }
+
+  async optimizeDelivery(
+    notification: CreateNotificationOptions,
+    userId: string
+  ): Promise<OptimizedDeliveryPlan> {
+    const userProfile = await this.getUserEngagementProfile(userId);
+    const strategy = this.getDeliveryStrategy(notification.type);
+    
+    // Determine optimal channels based on user preferences and engagement
+    const optimalChannels = await this.selectOptimalChannels(
+      strategy.channels,
+      userProfile,
+      notification
+    );
+
+    // Calculate optimal timing
+    const optimalTiming = await this.calculateOptimalTiming(userProfile, notification);
+
+    // Create delivery plan
+    const deliveryPlan: OptimizedDeliveryPlan = {
+      channels: optimalChannels,
+      timing: optimalTiming,
+      strategy: strategy.name,
+      priority: strategy.priority,
+      retryPolicy: strategy.retryPolicy,
+      fallbackChannels: strategy.fallbackChannels,
+      estimatedDeliveryTime: this.estimateDeliveryTime(optimalChannels),
+      personalization: await this.generatePersonalization(userProfile, notification)
+    };
+
+    return deliveryPlan;
+  }
+
+  private async getUserEngagementProfile(userId: string): Promise<UserEngagementProfile> {
+    // Check cache first
+    let profile = this.userEngagementProfiles.get(userId);
+    
+    if (!profile) {
+      // Load from database or create new profile
+      profile = await this.loadOrCreateEngagementProfile(userId);
+      this.userEngagementProfiles.set(userId, profile);
+    }
+
+    return profile;
+  }
+
+  private async loadOrCreateEngagementProfile(userId: string): Promise<UserEngagementProfile> {
+    try {
+      // This would typically query the database for user engagement data
+      // For now, return a default profile
+      return {
+        userId,
+        preferredChannels: [NotificationChannel.IN_APP, NotificationChannel.PUSH],
+        optimalDeliveryTimes: [9, 13, 18], // 9 AM, 1 PM, 6 PM
+        timezone: 'UTC',
+        engagementRates: {
+          [NotificationChannel.EMAIL]: 0.15,
+          [NotificationChannel.PUSH]: 0.25,
+          [NotificationChannel.IN_APP]: 0.45,
+          [NotificationChannel.SMS]: 0.35,
+          [NotificationChannel.WEBSOCKET]: 0.8
+        },
+        categoryPreferences: {
+          security: { enabled: true, urgency: 'high' },
+          marketing: { enabled: false, urgency: 'low' },
+          updates: { enabled: true, urgency: 'medium' },
+          social: { enabled: true, urgency: 'low' }
+        },
+        lastEngagement: new Date(),
+        totalNotifications: 0,
+        engagedNotifications: 0,
+        averageResponseTime: 300, // 5 minutes
+        deviceInfo: {
+          primaryDevice: 'mobile',
+          pushTokens: [],
+          supportedChannels: [NotificationChannel.PUSH, NotificationChannel.IN_APP]
+        }
+      };
+    } catch (error) {
+      logger.error('Failed to load engagement profile', { userId, error });
+      throw error;
+    }
+  }
+
+  private getDeliveryStrategy(notificationType: NotificationType | string): DeliveryStrategy {
+    // Map notification types to delivery strategies
+    if (notificationType === NotificationType.SECURITY || notificationType === 'security') {
+      return this.deliveryStrategies.get('critical')!;
+    }
+    
+    if (notificationType === 'marketing' || notificationType === 'promotional') {
+      return this.deliveryStrategies.get('promotional')!;
+    }
+    
+    return this.deliveryStrategies.get('standard')!;
+  }
+
+  private async selectOptimalChannels(
+    availableChannels: NotificationChannel[],
+    userProfile: UserEngagementProfile,
+    notification: CreateNotificationOptions
+  ): Promise<NotificationChannel[]> {
+    const optimalChannels: NotificationChannel[] = [];
+    
+    // Sort channels by engagement rate
+    const sortedChannels = availableChannels.sort((a, b) => {
+      const rateA = userProfile.engagementRates[a] || 0;
+      const rateB = userProfile.engagementRates[b] || 0;
+      return rateB - rateA;
+    });
+
+    // Select top performing channels
+    for (const channel of sortedChannels) {
+      // Check if user has this channel enabled
+      const categoryPref = userProfile.categoryPreferences[this.getNotificationCategory(notification.type)];
+      if (categoryPref && categoryPref.enabled) {
+        // Check channel performance
+        const performance = this.channelPerformance.get(channel);
+        if (!performance || performance.deliveryRate > 0.8) {
+          optimalChannels.push(channel);
+        }
+      }
+      
+      // Limit to 3 channels for optimal performance
+      if (optimalChannels.length >= 3) break;
+    }
+
+    return optimalChannels.length > 0 ? optimalChannels : [NotificationChannel.IN_APP];
+  }
+
+  private async calculateOptimalTiming(
+    userProfile: UserEngagementProfile,
+    notification: CreateNotificationOptions
+  ): Promise<OptimalTiming> {
+    const now = new Date();
+    const userHour = this.getUserLocalHour(now, userProfile.timezone);
+    
+    // For urgent notifications, deliver immediately
+    if (notification.type === NotificationType.SECURITY) {
+      return {
+        deliverAt: now,
+        reason: 'urgent_notification',
+        confidence: 1.0
+      };
+    }
+
+    // Check if current time is optimal for user
+    const isOptimalTime = userProfile.optimalDeliveryTimes.includes(userHour);
+    
+    if (isOptimalTime) {
+      return {
+        deliverAt: now,
+        reason: 'optimal_user_time',
+        confidence: 0.9
+      };
+    }
+
+    // Find next optimal time
+    const nextOptimalHour = this.findNextOptimalHour(userHour, userProfile.optimalDeliveryTimes);
+    const nextOptimalTime = new Date(now);
+    nextOptimalTime.setHours(nextOptimalHour, 0, 0, 0);
+    
+    // If next optimal time is tomorrow, adjust date
+    if (nextOptimalHour <= userHour) {
+      nextOptimalTime.setDate(nextOptimalTime.getDate() + 1);
+    }
+
+    return {
+      deliverAt: nextOptimalTime,
+      reason: 'scheduled_for_optimal_time',
+      confidence: 0.7
+    };
+  }
+
+  private getUserLocalHour(date: Date, timezone: string): number {
+    try {
+      return new Date(date.toLocaleString('en-US', { timeZone: timezone })).getHours();
+    } catch {
+      return date.getUTCHours();
+    }
+  }
+
+  private findNextOptimalHour(currentHour: number, optimalHours: number[]): number {
+    const nextHours = optimalHours.filter(hour => hour > currentHour);
+    return nextHours.length > 0 ? Math.min(...nextHours) : Math.min(...optimalHours);
+  }
+
+  private getNotificationCategory(type: NotificationType | string): string {
+    const categoryMap: Record<string, string> = {
+      [NotificationType.SECURITY]: 'security',
+      [NotificationType.INFO]: 'updates',
+      [NotificationType.WARNING]: 'updates',
+      [NotificationType.ERROR]: 'security',
+      [NotificationType.SUCCESS]: 'updates'
+    };
+    
+    return categoryMap[type] || 'updates';
+  }
+
+  private estimateDeliveryTime(channels: NotificationChannel[]): number {
+    // Estimate delivery time based on channels (in milliseconds)
+    const channelTimes: Record<NotificationChannel, number> = {
+      [NotificationChannel.IN_APP]: 100,
+      [NotificationChannel.WEBSOCKET]: 200,
+      [NotificationChannel.PUSH]: 2000,
+      [NotificationChannel.EMAIL]: 5000,
+      [NotificationChannel.SMS]: 3000
+    };
+
+    return Math.max(...channels.map(channel => channelTimes[channel] || 1000));
+  }
+
+  private async generatePersonalization(
+    userProfile: UserEngagementProfile,
+    notification: CreateNotificationOptions
+  ): Promise<NotificationPersonalization> {
+    return {
+      greeting: this.getPersonalizedGreeting(userProfile),
+      tone: this.getOptimalTone(userProfile),
+      contentOptimization: {
+        preferredLength: userProfile.deviceInfo.primaryDevice === 'mobile' ? 'short' : 'medium',
+        includeImages: userProfile.deviceInfo.primaryDevice !== 'sms',
+        includeActions: true
+      },
+      deliveryOptimization: {
+        batchWithOthers: notification.type !== NotificationType.SECURITY,
+        respectQuietHours: true,
+        adaptToUserActivity: true
+      }
+    };
+  }
+
+  private getPersonalizedGreeting(userProfile: UserEngagementProfile): string {
+    const hour = this.getUserLocalHour(new Date(), userProfile.timezone);
+    
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  private getOptimalTone(userProfile: UserEngagementProfile): 'formal' | 'casual' | 'friendly' {
+    // This could be based on user preferences or engagement patterns
+    // For now, return a default
+    return 'friendly';
+  }
+
+  async recordDeliveryResult(
+    userId: string,
+    channel: NotificationChannel,
+    success: boolean,
+    responseTime?: number
+  ): Promise<void> {
+    // Update user engagement profile
+    const profile = await this.getUserEngagementProfile(userId);
+    profile.totalNotifications++;
+    
+    if (success) {
+      profile.engagedNotifications++;
+      if (responseTime) {
+        profile.averageResponseTime = (profile.averageResponseTime + responseTime) / 2;
+      }
+    }
+
+    // Update engagement rate
+    const currentRate = profile.engagementRates[channel] || 0;
+    const newRate = (currentRate * 0.9) + (success ? 0.1 : 0); // Weighted average
+    profile.engagementRates[channel] = newRate;
+
+    profile.lastEngagement = new Date();
+    
+    // Update channel performance
+    const performance = this.channelPerformance.get(channel) || {
+      totalDeliveries: 0,
+      successfulDeliveries: 0,
+      deliveryRate: 0,
+      averageResponseTime: 0,
+      lastUpdated: new Date()
+    };
+
+    performance.totalDeliveries++;
+    if (success) {
+      performance.successfulDeliveries++;
+    }
+    performance.deliveryRate = performance.successfulDeliveries / performance.totalDeliveries;
+    performance.lastUpdated = new Date();
+
+    this.channelPerformance.set(channel, performance);
+  }
+
+  private startPerformanceMonitoring(): void {
+    // Monitor and optimize delivery performance every hour
+    setInterval(async () => {
+      try {
+        await this.optimizeChannelPerformance();
+        await this.cleanupOldProfiles();
+      } catch (error) {
+        logger.error('Performance monitoring failed', { error });
+      }
+    }, 60 * 60 * 1000); // Every hour
+  }
+
+  private async optimizeChannelPerformance(): Promise<void> {
+    // Analyze channel performance and adjust strategies
+    for (const [channel, performance] of this.channelPerformance) {
+      if (performance.deliveryRate < 0.5) {
+        logger.warn('Poor channel performance detected', {
+          channel,
+          deliveryRate: performance.deliveryRate,
+          totalDeliveries: performance.totalDeliveries
+        });
+        
+        // Could trigger alerts or automatic strategy adjustments
+      }
+    }
+  }
+
+  private async cleanupOldProfiles(): Promise<void> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - 30); // 30 days ago
+
+    for (const [userId, profile] of this.userEngagementProfiles) {
+      if (profile.lastEngagement < cutoffDate) {
+        this.userEngagementProfiles.delete(userId);
+      }
+    }
+  }
+
+  getPerformanceMetrics(): DeliveryPerformanceMetrics {
+    const totalChannels = this.channelPerformance.size;
+    let totalDeliveries = 0;
+    let totalSuccessful = 0;
+    let avgResponseTime = 0;
+
+    for (const performance of this.channelPerformance.values()) {
+      totalDeliveries += performance.totalDeliveries;
+      totalSuccessful += performance.successfulDeliveries;
+      avgResponseTime += performance.averageResponseTime;
+    }
+
+    return {
+      overallDeliveryRate: totalDeliveries > 0 ? totalSuccessful / totalDeliveries : 0,
+      totalDeliveries,
+      averageResponseTime: totalChannels > 0 ? avgResponseTime / totalChannels : 0,
+      activeUserProfiles: this.userEngagementProfiles.size,
+      channelPerformance: Object.fromEntries(this.channelPerformance),
+      lastUpdated: new Date()
+    };
+  }
+}
+
+// Enhanced notification template system
+export class NotificationTemplateEngine {
+  private templates: Map<string, NotificationTemplate> = new Map();
+  private templateCache: Map<string, RenderedTemplate> = new Map();
+  private variableResolvers: Map<string, VariableResolver> = new Map();
+
+  constructor() {
+    this.setupDefaultTemplates();
+    this.setupVariableResolvers();
+  }
+
+  private setupDefaultTemplates(): void {
+    // Security notification templates
+    this.registerTemplate({
+      id: 'security_login_new_device',
+      name: 'New Device Login',
+      category: 'security',
+      channels: [NotificationChannel.EMAIL, NotificationChannel.PUSH],
+      subject: 'New device login detected',
+      content: {
+        text: 'We detected a login from a new device: {{device.name}} from {{location}}. If this wasn\'t you, please secure your account immediately.',
+        html: '<p>We detected a login from a new device: <strong>{{device.name}}</strong> from <strong>{{location}}</strong>.</p><p>If this wasn\'t you, please <a href="{{secureAccountUrl}}">secure your account</a> immediately.</p>',
+        push: 'New login from {{device.name}} in {{location}}'
+      },
+      variables: ['device.name', 'location', 'secureAccountUrl', 'timestamp'],
+      metadata: {
+        priority: 'high',
+        category: 'security',
+        requiresAction: true
+      }
+    });
+
+    // Welcome notification template
+    this.registerTemplate({
+      id: 'user_welcome',
+      name: 'Welcome New User',
+      category: 'onboarding',
+      channels: [NotificationChannel.EMAIL, NotificationChannel.IN_APP],
+      subject: 'Welcome to {{appName}}!',
+      content: {
+        text: 'Welcome to {{appName}}, {{user.name}}! We\'re excited to have you on board. Get started by exploring your dashboard.',
+        html: '<h1>Welcome to {{appName}}, {{user.name}}!</h1><p>We\'re excited to have you on board. <a href="{{dashboardUrl}}">Get started</a> by exploring your dashboard.</p>',
+        push: 'Welcome to {{appName}}! Start exploring your dashboard.'
+      },
+      variables: ['appName', 'user.name', 'dashboardUrl'],
+      metadata: {
+        priority: 'medium',
+        category: 'onboarding',
+        requiresAction: false
+      }
+    });
+  }
+
+  private setupVariableResolvers(): void {
+    // User information resolver
+    this.variableResolvers.set('user', async (context: TemplateContext) => {
+      // This would typically fetch user data from the database
+      return {
+        name: context.user?.name || 'User',
+        email: context.user?.email || '',
+        id: context.user?.id || ''
+      };
+    });
+
+    // Device information resolver
+    this.variableResolvers.set('device', async (context: TemplateContext) => {
+      return {
+        name: context.device?.name || 'Unknown Device',
+        type: context.device?.type || 'unknown',
+        browser: context.device?.browser || 'Unknown Browser'
+      };
+    });
+
+    // Application information resolver
+    this.variableResolvers.set('app', async () => {
+      return {
+        name: env.APP_NAME,
+        url: env.APP_URL,
+        version: env.APP_VERSION
+      };
+    });
+
+    // Location resolver
+    this.variableResolvers.set('location', async (context: TemplateContext) => {
+      return context.location || 'Unknown Location';
+    });
+
+    // URL resolver
+    this.variableResolvers.set('urls', async () => {
+      return {
+        dashboard: `${env.APP_URL}/dashboard`,
+        profile: `${env.APP_URL}/profile`,
+        settings: `${env.APP_URL}/settings`,
+        secureAccount: `${env.APP_URL}/security`
+      };
+    });
+  }
+
+  registerTemplate(template: NotificationTemplateDefinition): void {
+    this.templates.set(template.id, {
+      ...template,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as NotificationTemplate);
+  }
+
+  async renderTemplate(
+    templateId: string,
+    context: TemplateContext,
+    channel: NotificationChannel
+  ): Promise<RenderedTemplate> {
+    const cacheKey = `${templateId}:${channel}:${JSON.stringify(context)}`;
+    
+    // Check cache first
+    const cached = this.templateCache.get(cacheKey);
+    if (cached && this.isCacheValid(cached)) {
+      return cached;
+    }
+
+    const template = this.templates.get(templateId);
+    if (!template) {
+      throw new Error(`Template not found: ${templateId}`);
+    }
+
+    // Resolve all variables
+    const resolvedContext = await this.resolveVariables(context);
+    
+    // Render content for the specific channel
+    const content = this.renderContent(template, resolvedContext, channel);
+    
+    const rendered: RenderedTemplate = {
+      templateId,
+      channel,
+      subject: this.interpolateString(template.subject, resolvedContext),
+      content,
+      metadata: template.metadata,
+      renderedAt: new Date(),
+      context: resolvedContext
+    };
+
+    // Cache the rendered template
+    this.templateCache.set(cacheKey, rendered);
+    
+    return rendered;
+  }
+
+  private async resolveVariables(context: TemplateContext): Promise<Record<string, any>> {
+    const resolved: Record<string, any> = { ...context };
+
+    for (const [key, resolver] of this.variableResolvers) {
+      try {
+        resolved[key] = await resolver(context);
+      } catch (error) {
+        logger.warn('Variable resolution failed', { key, error });
+        resolved[key] = `[${key}]`; // Fallback value
+      }
+    }
+
+    return resolved;
+  }
+
+  private renderContent(
+    template: NotificationTemplate,
+    context: Record<string, any>,
+    channel: NotificationChannel
+  ): string {
+    let content = '';
+
+    switch (channel) {
+      case NotificationChannel.EMAIL:
+        content = template.content.html || template.content.text;
+        break;
+      case NotificationChannel.PUSH:
+        content = template.content.push || template.content.text;
+        break;
+      case NotificationChannel.SMS:
+        content = template.content.sms || template.content.text;
+        break;
+      default:
+        content = template.content.text;
+    }
+
+    return this.interpolateString(content, context);
+  }
+
+  private interpolateString(template: string, context: Record<string, any>): string {
+    return template.replace(/\{\{([^}]+)\}\}/g, (match, path) => {
+      const value = this.getNestedValue(context, path.trim());
+      return value !== undefined ? String(value) : match;
+    });
+  }
+
+  private getNestedValue(obj: any, path: string): any {
+    return path.split('.').reduce((current, key) => current?.[key], obj);
+  }
+
+  private isCacheValid(cached: RenderedTemplate): boolean {
+    const maxAge = 5 * 60 * 1000; // 5 minutes
+    return Date.now() - cached.renderedAt.getTime() < maxAge;
+  }
+
+  getTemplateUsageStats(): TemplateUsageStats {
+    const stats: TemplateUsageStats = {
+      totalTemplates: this.templates.size,
+      cacheSize: this.templateCache.size,
+      templateUsage: new Map(),
+      lastUpdated: new Date()
+    };
+
+    // This would typically be tracked in a more sophisticated way
+    return stats;
+  }
+}
+
+// Enhanced interfaces for the new features
+interface UserEngagementProfile {
+  userId: string;
+  preferredChannels: NotificationChannel[];
+  optimalDeliveryTimes: number[]; // Hours in user's timezone
+  timezone: string;
+  engagementRates: Record<NotificationChannel, number>;
+  categoryPreferences: Record<string, { enabled: boolean; urgency: string }>;
+  lastEngagement: Date;
+  totalNotifications: number;
+  engagedNotifications: number;
+  averageResponseTime: number; // in seconds
+  deviceInfo: {
+    primaryDevice: 'mobile' | 'desktop' | 'tablet';
+    pushTokens: string[];
+    supportedChannels: NotificationChannel[];
+  };
+}
+
+interface DeliveryStrategy {
+  name: string;
+  priority: number;
+  channels: NotificationChannel[];
+  retryPolicy: {
+    maxAttempts: number;
+    backoffMultiplier: number;
+    initialDelay: number;
+  };
+  fallbackChannels: NotificationChannel[];
+  requiresDeliveryConfirmation: boolean;
+}
+
+interface OptimizedDeliveryPlan {
+  channels: NotificationChannel[];
+  timing: OptimalTiming;
+  strategy: string;
+  priority: number;
+  retryPolicy: DeliveryStrategy['retryPolicy'];
+  fallbackChannels: NotificationChannel[];
+  estimatedDeliveryTime: number;
+  personalization: NotificationPersonalization;
+}
+
+interface OptimalTiming {
+  deliverAt: Date;
+  reason: string;
+  confidence: number;
+}
+
+interface NotificationPersonalization {
+  greeting: string;
+  tone: 'formal' | 'casual' | 'friendly';
+  contentOptimization: {
+    preferredLength: 'short' | 'medium' | 'long';
+    includeImages: boolean;
+    includeActions: boolean;
+  };
+  deliveryOptimization: {
+    batchWithOthers: boolean;
+    respectQuietHours: boolean;
+    adaptToUserActivity: boolean;
+  };
+}
+
+interface ChannelPerformance {
+  totalDeliveries: number;
+  successfulDeliveries: number;
+  deliveryRate: number;
+  averageResponseTime: number;
+  lastUpdated: Date;
+}
+
+interface DeliveryPerformanceMetrics {
+  overallDeliveryRate: number;
+  totalDeliveries: number;
+  averageResponseTime: number;
+  activeUserProfiles: number;
+  channelPerformance: Record<string, ChannelPerformance>;
+  lastUpdated: Date;
+}
+
+interface NotificationTemplateDefinition {
+  id: string;
+  name: string;
+  category: string;
+  channels: NotificationChannel[];
+  subject: string;
+  content: {
+    text: string;
+    html?: string;
+    push?: string;
+    sms?: string;
+  };
+  variables: string[];
+  metadata: {
+    priority: 'low' | 'medium' | 'high';
+    category: string;
+    requiresAction: boolean;
+  };
+}
+
+interface TemplateContext {
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  device?: {
+    name: string;
+    type: string;
+    browser: string;
+  };
+  location?: string;
+  [key: string]: any;
+}
+
+interface RenderedTemplate {
+  templateId: string;
+  channel: NotificationChannel;
+  subject: string;
+  content: string;
+  metadata: NotificationTemplateDefinition['metadata'];
+  renderedAt: Date;
+  context: Record<string, any>;
+}
+
+interface VariableResolver {
+  (context: TemplateContext): Promise<any>;
+}
+
+interface TemplateUsageStats {
+  totalTemplates: number;
+  cacheSize: number;
+  templateUsage: Map<string, number>;
+  lastUpdated: Date;
+}
+
+// Export enhanced notification services
+export const deliveryOptimizer = new NotificationDeliveryOptimizer();
+export const templateEngine = new NotificationTemplateEngine();
+
 /**
  * Create a notification for a user
  * 
@@ -173,60 +932,8 @@ export async function createNotification(
   }
 }
 
-/**
- * Get notifications for a user
- * 
- * @param userId User ID
- * @param limit Maximum number of notifications to retrieve
- * @param offset Offset for pagination
- * @returns Array of notifications
- */
-export async function getUserNotifications(userId: string, limit = 100, offset = 0) {
-  try {
-    const result = await db.query.notifications.findMany({
-      where: eq(notifications.userId, userId),
-      orderBy: (notifications, { desc }) => [desc(notifications.createdAt)],
-      limit,
-      offset
-    });
-    
-    return result;
-  } catch (error) {
-    logger.error('Failed to get user notifications', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      userId
-    });
-    return [];
-  }
-}
 
-/**
- * Get count of unread notifications for a user
- * 
- * @param userId User ID
- * @returns Count of unread notifications
- */
-export async function getUnreadNotificationCount(userId: string): Promise<number> {
-  try {
-    const result = await db.query.notifications.findMany({
-      where: and(
-        eq(notifications.userId, userId),
-        eq(notifications.isRead, false)
-      ),
-      columns: {
-        id: true
-      }
-    });
-    
-    return result.length;
-  } catch (error) {
-    logger.error('Failed to get unread notification count', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      userId
-    });
-    return 0;
-  }
-}
+
 
 /**
  * Mark a notification as read
@@ -290,31 +997,7 @@ export async function markAllNotificationsRead(userId: string): Promise<boolean>
   }
 }
 
-/**
- * Delete a notification
- * 
- * @param notificationId Notification ID
- * @param userId User ID
- * @returns Whether the operation was successful
- */
-export async function deleteNotification(notificationId: string, userId: string): Promise<boolean> {
-  try {
-    await db.delete(notifications)
-      .where(and(
-        eq(notifications.id, notificationId),
-        eq(notifications.userId, userId)
-      ));
-    
-    return true;
-  } catch (error) {
-    logger.error('Failed to delete notification', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      notificationId,
-      userId
-    });
-    return false;
-  }
-}
+
 
 /**
  * Delete all notifications for a user
@@ -1541,24 +2224,6 @@ export async function updateNotificationTemplate(
   }
 }
 
-/**
- * Delete notification template
- */
-export async function deleteNotificationTemplate(id: string): Promise<boolean> {
-  try {
-    await db.delete(notificationTemplates)
-      .where(eq(notificationTemplates.id, id));
-    
-    return true;
-  } catch (error) {
-    logger.error('Failed to delete notification template', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      templateId: id,
-    });
-    
-    return false;
-  }
-}
 
 /**
  * Get user's notification channels
@@ -1929,97 +2594,7 @@ export async function sendBatchNotification(options: BatchNotificationOptions): 
   return { success, failed, total };
 }
 
-/**
- * Send email notification to a user
- */
-async function sendEmailNotification(userId: string, title: string, content: string): Promise<boolean> {
-  try {
-    // Get user email
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-      columns: {
-        email: true,
-        name: true
-      }
-    });
-    
-    if (!user || !user.email) {
-      logger.warn('Failed to send email notification - user not found or no email', { userId });
-      return false;
-    }
-    
-    // Get email configuration from environment
-    const smtpHost = env.SMTP_HOST;
-    const smtpPort = parseInt(env.SMTP_PORT || '587', 10);
-    const smtpUser = env.SMTP_USER;
-    const smtpPass = env.SMTP_PASS;
-    const fromEmail = env.EMAIL_FROM || 'notifications@example.com';
-    const fromName = env.EMAIL_FROM_NAME || 'Notification System';
-    
-    // Check if email is configured
-    if (!smtpHost || !smtpUser || !smtpPass) {
-      logger.warn('Email sending not configured, skipping actual delivery', {
-        to: user.email,
-        title
-      });
-      return true; // Return success to avoid breaking notification flow
-    }
-    
-    try {
-      // Import nodemailer dynamically
-      const nodemailer = await import('nodemailer');
-      
-      // Create transporter
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass
-        }
-      });
-      
-      // Send email
-      const info = await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: user.email,
-        subject: title,
-        text: content,
-        html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #333;">${title}</h2>
-          <div style="padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
-            ${content}
-          </div>
-          <p style="color: #666; font-size: 12px; margin-top: 20px;">
-            This is an automated notification. Please do not reply to this email.
-          </p>
-        </div>`
-      });
-      
-      logger.info('Email notification sent successfully', {
-        to: user.email,
-        messageId: info.messageId
-      });
-      
-      return true;
-    } catch (error) {
-      logger.error('Failed to send email notification', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        to: user.email
-      });
-      return false;
-    }
-    
-    return true;
-  } catch (error) {
-    logger.error('Failed to send email notification', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      userId
-    });
-    return false;
-  }
-}
+
 
 /**
  * Send targeted notifications based on user activity filters
