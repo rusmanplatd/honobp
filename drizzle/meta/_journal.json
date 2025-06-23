@@ -2,6 +2,12 @@
   "version": "0",
   "dialect": "pg",
   "entries": [
-    
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1750649081083,
+      "tag": "0000_motionless_microbe",
+      "breakpoints": true
+    }
   ]
 }

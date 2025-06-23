@@ -84,9 +84,13 @@ cp .env.example .env
 docker-compose -f docker-compose.dev.yml up -d
 ```
 
-5. Run migrations:
+5. Generate and run migrations:
 
 ```bash
+# Generate a new migration based on schema changes
+bun run db:generate-migration
+
+# Apply migrations to the database
 bun run db:migrate
 ```
 
@@ -181,6 +185,36 @@ Detailed documentation is available in the `docs` directory:
 
 - [Architecture](docs/architecture/routes-controllers.md)
 - [Caching System](docs/caching-system.md)
+
+## Database Migrations
+
+HonoBP uses Drizzle ORM for database operations and Drizzle Kit for migrations.
+
+### Generating Migrations
+
+When you make changes to the database schema (in `src/db/schema.ts`), you need to generate a new migration:
+
+```bash
+bun run db:generate-migration
+```
+
+This will create a new SQL migration file in the `drizzle` directory.
+
+### Running Migrations
+
+To apply pending migrations to your database:
+
+```bash
+bun run db:migrate
+```
+
+### Database Initialization
+
+For a fresh setup, you can initialize the database with:
+
+```bash
+bun run db:init
+```
 
 ## Examples
 
