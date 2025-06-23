@@ -2,7 +2,7 @@
  * Metrics Utility
  * 
  * Provides functionality for collecting and exposing application metrics
- * Enhanced with Mimir support for the LGTM stack and business metrics
+ * With Mimir support for the LGTM stack and business metrics
  */
 
 import { Counter, Gauge, Histogram, register } from 'prom-client';

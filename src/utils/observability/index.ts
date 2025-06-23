@@ -2,7 +2,7 @@
  * Observability Module
  * 
  * Exports all observability-related utilities (logging, metrics, tracing)
- * Enhanced with correlation between logs, metrics, and traces
+ * With correlation between logs, metrics, and traces
  */
 
 import logger, { LogLevel, withRequestId } from './logger';

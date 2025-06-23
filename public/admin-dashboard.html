@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.2rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .card h3 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+        }
+
+        .metric {
+            text-align: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #f7fafc, #edf2f7);
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            font-size: 0.85rem;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-connected {
+            background: #48bb78;
+            box-shadow: 0 0 6px rgba(72, 187, 120, 0.5);
+        }
+
+        .status-disconnected {
+            background: #f56565;
+            box-shadow: 0 0 6px rgba(245, 101, 101, 0.5);
+        }
+
+        .status-warning {
+            background: #ed8936;
+            box-shadow: 0 0 6px rgba(237, 137, 54, 0.5);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #48bb78, #38a169);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            margin: 5px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #ed8936, #dd6b20);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #fc8181, #f56565);
+            color: white;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .job-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .job-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            transition: background 0.2s ease;
+        }
+
+        .job-item:hover {
+            background: #f7fafc;
+        }
+
+        .job-info {
+            flex: 1;
+        }
+
+        .job-name {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 4px;
+        }
+
+        .job-status {
+            font-size: 0.85rem;
+            color: #718096;
+        }
+
+        .job-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .connection-list {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .connection-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.9rem;
+        }
+
+        .connection-info {
+            flex: 1;
+        }
+
+        .user-id {
+            font-weight: 500;
+            color: #2d3748;
+        }
+
+        .connection-time {
+            color: #718096;
+            font-size: 0.8rem;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+
+        .alert-error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #feb2b2;
+        }
+
+        .alert-warning {
+            background: #fefcbf;
+            color: #744210;
+            border: 1px solid #f6e05e;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        .tab.active {
+            border-bottom-color: #667eea;
+            color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .system-overview {
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+                    <h1>🚀 System Dashboard</h1>
+        <p>Monitor and manage your Hono backend system</p>
+        </div>
+
+        <div id="alerts"></div>
+
+        <!-- System Overview -->
+        <div class="card system-overview">
+            <h3>📊 System Overview</h3>
+            <div class="metric-grid">
+                <div class="metric">
+                    <div class="metric-value" id="system-status">
+                        <span class="status-indicator status-connected"></span>
+                        Online
+                    </div>
+                    <div class="metric-label">System Status</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="uptime">Loading...</div>
+                    <div class="metric-label">Uptime</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="memory-usage">Loading...</div>
+                    <div class="metric-label">Memory Usage</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="cpu-usage">Loading...</div>
+                    <div class="metric-label">CPU Usage</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- Cache Monitoring -->
+            <div class="card">
+                <h3>
+                    <span class="status-indicator" id="cache-status-indicator"></span>
+                    🗄️ Cache System
+                </h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="cache-hit-rate">0%</div>
+                        <div class="metric-label">Hit Rate</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="cache-hit-rate-progress"></div>
+                        </div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="cache-keys">0</div>
+                        <div class="metric-label">Total Keys</div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="refreshCacheStats()">Refresh</button>
+                    <button class="btn btn-warning" onclick="optimizeCache()">Optimize</button>
+                    <button class="btn btn-danger" onclick="flushCache()">Flush</button>
+                </div>
+            </div>
+
+            <!-- Job Scheduler -->
+            <div class="card">
+                <h3>⚙️ Job Scheduler</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="total-jobs">0</div>
+                        <div class="metric-label">Total Jobs</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="running-jobs">0</div>
+                        <div class="metric-label">Running</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="queued-jobs">0</div>
+                        <div class="metric-label">Queued</div>
+                    </div>
+                </div>
+                <div class="job-list" id="job-list">
+                    <div style="text-align: center; padding: 20px;">
+                        <div class="loading"></div>
+                        Loading jobs...
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="refreshJobs()">Refresh</button>
+                    <button class="btn btn-secondary" onclick="viewJobHistory()">View History</button>
+                </div>
+            </div>
+
+            <!-- WebSocket Connections -->
+            <div class="card">
+                <h3>
+                    <span class="status-indicator" id="ws-status-indicator"></span>
+                    🔌 WebSocket Connections
+                </h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="active-connections">0</div>
+                        <div class="metric-label">Active</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="peak-connections">0</div>
+                        <div class="metric-label">Peak</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="messages-per-sec">0</div>
+                        <div class="metric-label">Msg/sec</div>
+                    </div>
+                </div>
+                <div class="connection-list" id="connection-list">
+                    <div style="text-align: center; padding: 20px;">
+                        <div class="loading"></div>
+                        Loading connections...
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="refreshConnections()">Refresh</button>
+                    <button class="btn btn-secondary" onclick="viewConnectionHistory()">History</button>
+                </div>
+            </div>
+
+            <!-- Performance Metrics -->
+            <div class="card">
+                <h3>📈 Performance Metrics</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="avg-response-time">0ms</div>
+                        <div class="metric-label">Avg Response</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="requests-per-min">0</div>
+                        <div class="metric-label">Requests/min</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="error-rate">0%</div>
+                        <div class="metric-label">Error Rate</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="success-rate">100%</div>
+                        <div class="metric-label">Success Rate</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="success-rate-progress" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="refreshMetrics()">Refresh</button>
+                    <button class="btn btn-secondary" onclick="exportMetrics()">Export</button>
+                </div>
+            </div>
+
+            <!-- Security Monitoring -->
+            <div class="card">
+                <h3>🔒 Security Monitoring</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="auth-attempts">0</div>
+                        <div class="metric-label">Auth Attempts</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="failed-logins">0</div>
+                        <div class="metric-label">Failed Logins</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="rate-limited">0</div>
+                        <div class="metric-label">Rate Limited</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="suspicious-activity">0</div>
+                        <div class="metric-label">Suspicious</div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="refreshSecurity()">Refresh</button>
+                    <button class="btn btn-warning" onclick="viewSecurityAlerts()">View Alerts</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card">
+            <h3>⚡ Quick Actions</h3>
+            <div class="controls">
+                <button class="btn btn-success" onclick="refreshAllData()">🔄 Refresh All</button>
+                <button class="btn btn-primary" onclick="runHealthCheck()">🏥 Health Check</button>
+                <button class="btn btn-secondary" onclick="generateReport()">📊 Generate Report</button>
+                <a href="/docs" class="btn btn-secondary">📚 API Docs</a>
+                <a href="/notification-center.html" class="btn btn-secondary">🔔 Notifications</a>
+                <a href="/web-push-demo.html" class="btn btn-secondary">📱 Web Push</a>
+                <a href="/file-upload-demo.html" class="btn btn-secondary">📁 File Upload</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let refreshInterval;
+        const API_BASE = '/api';
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDashboard();
+            startAutoRefresh();
+        });
+
+        function initializeDashboard() {
+            refreshAllData();
+        }
+
+        function startAutoRefresh() {
+            // Refresh data every 30 seconds
+            refreshInterval = setInterval(refreshAllData, 30000);
+        }
+
+        async function refreshAllData() {
+            await Promise.all([
+                refreshSystemStats(),
+                refreshCacheStats(),
+                refreshJobs(),
+                refreshConnections(),
+                refreshMetrics(),
+                refreshSecurity()
+            ]);
+        }
+
+        async function refreshSystemStats() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('uptime').textContent = formatUptime(data.data.uptime || 0);
+                    document.getElementById('memory-usage').textContent = formatBytes(data.data.memoryUsage || 0);
+                    document.getElementById('cpu-usage').textContent = Math.round(data.data.cpuUsage || 0) + '%';
+                }
+            } catch (error) {
+                console.error('Error fetching system stats:', error);
+            }
+        }
+
+        async function refreshCacheStats() {
+            try {
+                const response = await fetch(`${API_BASE}/cache/stats`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const hitRate = Math.round((data.data.hitRate || 0) * 100);
+                    document.getElementById('cache-hit-rate').textContent = hitRate + '%';
+                    document.getElementById('cache-hit-rate-progress').style.width = hitRate + '%';
+                    document.getElementById('cache-keys').textContent = formatNumber(data.data.totalKeys || 0);
+                    
+                    const indicator = document.getElementById('cache-status-indicator');
+                    indicator.className = `status-indicator ${data.data.connected ? 'status-connected' : 'status-disconnected'}`;
+                }
+            } catch (error) {
+                console.error('Error fetching cache stats:', error);
+                const indicator = document.getElementById('cache-status-indicator');
+                indicator.className = 'status-indicator status-disconnected';
+            }
+        }
+
+        async function refreshJobs() {
+            try {
+                const response = await fetch(`${API_BASE}/observability/jobs/status`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const jobs = data.data.jobs || [];
+                    document.getElementById('total-jobs').textContent = jobs.length;
+                    document.getElementById('running-jobs').textContent = jobs.filter(job => job.isRunning).length;
+                    document.getElementById('queued-jobs').textContent = data.data.queuedJobs || 0;
+                    
+                    renderJobList(jobs);
+                }
+            } catch (error) {
+                console.error('Error fetching jobs:', error);
+                document.getElementById('job-list').innerHTML = '<div style="text-align: center; color: #f56565; padding: 20px;">Error loading jobs</div>';
+            }
+        }
+
+        async function refreshConnections() {
+            try {
+                const response = await fetch(`${API_BASE}/observability/websocket/status`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('active-connections').textContent = data.data.connections || 0;
+                    document.getElementById('peak-connections').textContent = data.data.peakConnections || 0;
+                    document.getElementById('messages-per-sec').textContent = data.data.messagesPerSecond || 0;
+                    
+                    const indicator = document.getElementById('ws-status-indicator');
+                    indicator.className = `status-indicator ${data.data.enabled ? 'status-connected' : 'status-disconnected'}`;
+                    
+                    // Render connection list (mock data for now)
+                    renderConnectionList([]);
+                }
+            } catch (error) {
+                console.error('Error fetching connections:', error);
+                const indicator = document.getElementById('ws-status-indicator');
+                indicator.className = 'status-indicator status-disconnected';
+            }
+        }
+
+        async function refreshMetrics() {
+            try {
+                const response = await fetch(`${API_BASE}/observability/metrics`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('avg-response-time').textContent = Math.round(data.data.avgResponseTime || 0) + 'ms';
+                    document.getElementById('requests-per-min').textContent = formatNumber(data.data.requestsPerMinute || 0);
+                    
+                    const errorRate = Math.round((data.data.errorRate || 0) * 100);
+                    const successRate = 100 - errorRate;
+                    
+                    document.getElementById('error-rate').textContent = errorRate + '%';
+                    document.getElementById('success-rate').textContent = successRate + '%';
+                    document.getElementById('success-rate-progress').style.width = successRate + '%';
+                }
+            } catch (error) {
+                console.error('Error fetching metrics:', error);
+            }
+        }
+
+        async function refreshSecurity() {
+            try {
+                // Mock security data - replace with actual API calls
+                document.getElementById('auth-attempts').textContent = Math.floor(Math.random() * 1000);
+                document.getElementById('failed-logins').textContent = Math.floor(Math.random() * 50);
+                document.getElementById('rate-limited').textContent = Math.floor(Math.random() * 20);
+                document.getElementById('suspicious-activity').textContent = Math.floor(Math.random() * 5);
+            } catch (error) {
+                console.error('Error fetching security stats:', error);
+            }
+        }
+
+        function renderJobList(jobs) {
+            const container = document.getElementById('job-list');
+            
+            if (jobs.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No jobs found</div>';
+                return;
+            }
+            
+            container.innerHTML = jobs.map(job => `
+                <div class="job-item">
+                    <div class="job-info">
+                        <div class="job-name">${job.name}</div>
+                        <div class="job-status">
+                            ${job.enabled ? '✅ Enabled' : '❌ Disabled'} • 
+                            ${job.isRunning ? '🔄 Running' : '⏸️ Idle'} • 
+                            Last run: ${job.lastRun ? formatDate(job.lastRun) : 'Never'}
+                        </div>
+                    </div>
+                    <div class="job-actions">
+                        <button class="btn btn-primary" onclick="runJob('${job.name}')">Run</button>
+                        <button class="btn btn-secondary" onclick="toggleJob('${job.name}', ${!job.enabled})">
+                            ${job.enabled ? 'Disable' : 'Enable'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderConnectionList(connections) {
+            const container = document.getElementById('connection-list');
+            
+            if (connections.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No active connections</div>';
+                return;
+            }
+            
+            container.innerHTML = connections.map(conn => `
+                <div class="connection-item">
+                    <div class="connection-info">
+                        <div class="user-id">${conn.userId}</div>
+                        <div class="connection-time">Connected: ${formatDate(conn.connectedAt)}</div>
+                    </div>
+                    <div>${conn.messageCount || 0} msgs</div>
+                </div>
+            `).join('');
+        }
+
+        // Action functions
+        async function optimizeCache() {
+            if (!confirm('This will optimize the cache by removing cold keys. Continue?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/cache/optimize`, { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert(`Cache optimized! Removed ${result.data.removedKeys} keys`, 'success');
+                    refreshCacheStats();
+                } else {
+                    showAlert('Error optimizing cache: ' + result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Error optimizing cache: ' + error.message, 'error');
+            }
+        }
+
+        async function flushCache() {
+            if (!confirm('This will delete ALL cache keys. Continue?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/cache/flush`, { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('Cache flushed successfully', 'success');
+                    refreshCacheStats();
+                } else {
+                    showAlert('Error flushing cache: ' + result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Error flushing cache: ' + error.message, 'error');
+            }
+        }
+
+        async function runJob(jobName) {
+            try {
+                const response = await fetch(`${API_BASE}/observability/jobs/run`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jobName })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert(`Job "${jobName}" started successfully`, 'success');
+                    refreshJobs();
+                } else {
+                    showAlert(`Error running job: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                showAlert(`Error running job: ${error.message}`, 'error');
+            }
+        }
+
+        async function runHealthCheck() {
+            showAlert('Running health check...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('Health check passed! All systems operational', 'success');
+                } else {
+                    showAlert('Health check failed: ' + result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Health check error: ' + error.message, 'error');
+            }
+        }
+
+        function generateReport() {
+            showAlert('Generating system report...', 'info');
+                            // Implementation would generate and download a system report
+            setTimeout(() => {
+                showAlert('Report generation feature coming soon!', 'warning');
+            }, 2000);
+        }
+
+        // Utility functions
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function formatUptime(seconds) {
+            const days = Math.floor(seconds / 86400);
+            const hours = Math.floor((seconds % 86400) / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            
+            if (days > 0) return `${days}d ${hours}h`;
+            if (hours > 0) return `${hours}h ${minutes}m`;
+            return `${minutes}m`;
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.round(diffMs / 60000);
+            
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return diffMins + 'm ago';
+            if (diffMins < 1440) return Math.round(diffMins / 60) + 'h ago';
+            return Math.round(diffMins / 1440) + 'd ago';
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertsContainer = document.getElementById('alerts');
+            const alertClass = type === 'error' ? 'alert-error' : 
+                              type === 'success' ? 'alert-success' : 
+                              type === 'warning' ? 'alert-warning' : 'alert-info';
+            
+            alertsContainer.innerHTML = `<div class="alert ${alertClass}">${message}</div>`;
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                alertsContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html> 

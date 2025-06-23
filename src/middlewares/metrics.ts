@@ -2,7 +2,7 @@
  * Metrics Middleware
  * 
  * Collects metrics for HTTP requests
- * Enhanced with correlation between logs, metrics, and traces
+ * With correlation between logs, metrics, and traces
  */
 
 import type { Context, Next } from 'hono';

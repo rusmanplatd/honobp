@@ -2,7 +2,7 @@
  * Tracing Utility
  * 
  * Provides functionality for distributed tracing using OpenTelemetry
- * Enhanced with Tempo support for the LGTM stack
+ * With Tempo support for the LGTM stack
  */
 
 import { env } from '../../config/env';

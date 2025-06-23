@@ -2,7 +2,7 @@
  * Tracing Middleware
  * 
  * Adds distributed tracing to requests using OpenTelemetry
- * Enhanced with correlation between logs, metrics, and traces
+ * With correlation between logs, metrics, and traces
  */
 
 import type { Context, Next } from 'hono';
