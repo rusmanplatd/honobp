@@ -2,23 +2,7 @@ import { db } from '../db';
 import { userPreferences } from '../db/schema';
 import { eq, and, or, isNull } from 'drizzle-orm';
 import { logger } from '../utils/observability/logger';
-
-export interface UserPreference {
-  id: string;
-  userId: string;
-  tenantId: string | null;
-  theme: string;
-  language: string;
-  timezone: string;
-  dateFormat: string;
-  timeFormat: string;
-  defaultTenantId: string | null;
-  notifications: Record<string, any>;
-  accessibility: Record<string, any>;
-  customSettings: Record<string, any>;
-  createdAt: Date;
-  updatedAt: Date;
-}
+import type { UserPreference, NewUserPreference } from '../db/schema';
 
 /**
  * Get user preferences
@@ -56,7 +40,7 @@ export async function getUserPreferences(userId: string, tenantId?: string): Pro
       return createDefaultPreferences(userId, tenantId || null);
     }
     
-    return preferences[0] as UserPreference;
+    return preferences[0];
   } catch (error) {
     logger.error('Error getting user preferences', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -73,23 +57,25 @@ export async function getUserPreferences(userId: string, tenantId?: string): Pro
  */
 export async function createDefaultPreferences(userId: string, tenantId: string | null = null): Promise<UserPreference | null> {
   try {
+    const newPreferences: NewUserPreference = {
+      userId,
+      tenantId,
+      theme: 'light',
+      language: 'en',
+      timezone: 'UTC',
+      dateFormat: 'YYYY-MM-DD',
+      timeFormat: 'HH:mm:ss',
+      notifications: {},
+      accessibility: {},
+      customSettings: {}
+    };
+    
     const [preferences] = await db
       .insert(userPreferences)
-      .values({
-        userId,
-        tenantId,
-        theme: 'light',
-        language: 'en',
-        timezone: 'UTC',
-        dateFormat: 'YYYY-MM-DD',
-        timeFormat: 'HH:mm:ss',
-        notifications: {},
-        accessibility: {},
-        customSettings: {}
-      })
+      .values(newPreferences)
       .returning();
     
-    return preferences as UserPreference || null;
+    return preferences || null;
   } catch (error) {
     logger.error('Error creating default user preferences', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -107,7 +93,7 @@ export async function createDefaultPreferences(userId: string, tenantId: string 
 export async function updateUserPreferences(
   userId: string, 
   data: Partial<Omit<UserPreference, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>,
-  tenantId?: number
+  tenantId?: string
 ): Promise<UserPreference | null> {
   try {
     let existingPreferences;
@@ -133,7 +119,7 @@ export async function updateUserPreferences(
     
     if (existingPreferences.length === 0) {
       // Create preferences with provided data
-      const defaultData = {
+      const defaultData: Partial<NewUserPreference> = {
         theme: 'light',
         language: 'en',
         timezone: 'UTC',
@@ -155,7 +141,7 @@ export async function updateUserPreferences(
         })
         .returning();
       
-      return preferences as UserPreference || null;
+      return preferences || null;
     }
     
     // Update existing preferences
@@ -186,7 +172,7 @@ export async function updateUserPreferences(
         .returning();
     }
     
-    return updateResult[0] as UserPreference || null;
+    return updateResult[0] || null;
   } catch (error) {
     logger.error('Error updating user preferences', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -250,10 +236,7 @@ export async function setDefaultTenant(userId: string, defaultTenantId: string |
       if (currentTenantId !== undefined) {
         await db
           .update(userPreferences)
-          .set({ 
-            defaultTenantId,
-            updatedAt: new Date()
-          })
+          .set({ defaultTenantId })
           .where(
             and(
               eq(userPreferences.userId, userId),
@@ -263,10 +246,7 @@ export async function setDefaultTenant(userId: string, defaultTenantId: string |
       } else {
         await db
           .update(userPreferences)
-          .set({ 
-            defaultTenantId,
-            updatedAt: new Date()
-          })
+          .set({ defaultTenantId })
           .where(eq(userPreferences.userId, userId));
       }
     }
@@ -287,54 +267,57 @@ export async function setDefaultTenant(userId: string, defaultTenantId: string |
 /**
  * Update theme
  */
-export async function updateTheme(userId: string, theme: string, tenantId?: number): Promise<boolean> {
+export async function updateTheme(userId: string, theme: string, tenantId?: string): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { theme }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
     logger.error('Error updating theme', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       userId,
+      theme,
       tenantId
     });
-    return false;
+    return null;
   }
 }
 
 /**
  * Update language
  */
-export async function updateLanguage(userId: string, language: string, tenantId?: number): Promise<boolean> {
+export async function updateLanguage(userId: string, language: string, tenantId?: string): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { language }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
     logger.error('Error updating language', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       userId,
+      language,
       tenantId
     });
-    return false;
+    return null;
   }
 }
 
 /**
  * Update timezone
  */
-export async function updateTimezone(userId: string, timezone: string, tenantId?: number): Promise<boolean> {
+export async function updateTimezone(userId: string, timezone: string, tenantId?: string): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { timezone }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
     logger.error('Error updating timezone', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       userId,
+      timezone,
       tenantId
     });
-    return false;
+    return null;
   }
 }
 
@@ -345,19 +328,21 @@ export async function updateDateTimeFormats(
   userId: string, 
   dateFormat: string, 
   timeFormat: string,
-  tenantId?: number
-): Promise<boolean> {
+  tenantId?: string
+): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { dateFormat, timeFormat }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
-    logger.error('Error updating date/time formats', {
+    logger.error('Error updating date and time formats', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       userId,
+      dateFormat,
+      timeFormat,
       tenantId
     });
-    return false;
+    return null;
   }
 }
 
@@ -367,11 +352,11 @@ export async function updateDateTimeFormats(
 export async function updateAccessibilitySettings(
   userId: string, 
   accessibilitySettings: Record<string, any>,
-  tenantId?: number
-): Promise<boolean> {
+  tenantId?: string
+): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { accessibility: accessibilitySettings }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
     logger.error('Error updating accessibility settings', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -379,7 +364,7 @@ export async function updateAccessibilitySettings(
       userId,
       tenantId
     });
-    return false;
+    return null;
   }
 }
 
@@ -389,11 +374,11 @@ export async function updateAccessibilitySettings(
 export async function updateCustomSettings(
   userId: string, 
   customSettings: Record<string, any>,
-  tenantId?: number
-): Promise<boolean> {
+  tenantId?: string
+): Promise<UserPreference | null> {
   try {
     const result = await updateUserPreferences(userId, { customSettings }, tenantId);
-    return !!result;
+    return result;
   } catch (error) {
     logger.error('Error updating custom settings', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -401,6 +386,6 @@ export async function updateCustomSettings(
       userId,
       tenantId
     });
-    return false;
+    return null;
   }
 } 

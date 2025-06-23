@@ -912,6 +912,10 @@ export const userPreferences = pgTable('user_preferences', {
   };
 });
 
+// Define User Preference type
+export type UserPreference = typeof userPreferences.$inferSelect;
+export type NewUserPreference = typeof userPreferences.$inferInsert;
+
 // Permission Group Hierarchy table
 export const permissionGroupHierarchy = pgTable('permission_group_hierarchy', {
   tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),

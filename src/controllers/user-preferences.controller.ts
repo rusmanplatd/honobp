@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import * as userPreferencesService from '../services/user-preferences.service';
 import { logger } from '../utils/observability/logger';
 import { getTenantId } from '../utils/tenantUtils';
+import type { UserPreference } from '../db/schema';
 
 // Validation schemas
 export const updatePreferencesSchema = z.object({
@@ -12,7 +13,7 @@ export const updatePreferencesSchema = z.object({
   timezone: z.string().optional(),
   dateFormat: z.string().optional(),
   timeFormat: z.string().optional(),
-  defaultTenantId: z.number().nullable().optional(),
+  defaultTenantId: z.string().nullable().optional(),
   notifications: z.record(z.any()).optional(),
   accessibility: z.record(z.any()).optional(),
   customSettings: z.record(z.any()).optional(),
@@ -44,21 +45,25 @@ export const updateCustomSettingsSchema = z.object({
 });
 
 export const setDefaultTenantSchema = z.object({
-  tenantId: z.number().nullable(),
+  tenantId: z.string().nullable(),
 });
 
 // Response schemas
 export const userPreferenceSchema = z.object({
-  id: z.number(),
+  id: z.string(),
+  userId: z.string(),
+  tenantId: z.string().nullable(),
   theme: z.string(),
   language: z.string(),
   timezone: z.string(),
   dateFormat: z.string(),
   timeFormat: z.string(),
-  defaultTenantId: z.number().nullable(),
+  defaultTenantId: z.string().nullable(),
   notifications: z.record(z.any()),
   accessibility: z.record(z.any()),
   customSettings: z.record(z.any()),
+  createdAt: z.date(),
+  updatedAt: z.date(),
 });
 
 export const userPreferenceResponseSchema = z.object({
