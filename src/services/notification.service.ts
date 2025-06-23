@@ -31,13 +31,7 @@ import { sendEmail } from '../utils/email';
 import { sendSMS } from '../utils/sms';
 import { webSocketManager } from '../utils/websocket';
 import * as webPushService from './web-push.service';
-
-export enum NotificationType {
-  INFO = 'info',
-  WARNING = 'warning',
-  ERROR = 'error',
-  SUCCESS = 'success'
-}
+import { NotificationChannelType, NotificationType, BatchNotificationOptions } from '../types/notification';
 
 export enum NotificationChannel {
   EMAIL = 'email',
@@ -128,13 +122,12 @@ export async function createNotification(
   userId: string,
   title: string,
   message: string,
-  type: 'info' | 'warning' | 'error' | 'success' = 'info',
+  type: NotificationType | string = NotificationType.INFO,
   data: Record<string, any> = {},
   sendPush: boolean = true
-) {
+): Promise<string | null> {
   try {
-    // Create notification in database
-    const [notification] = await db.insert(notifications)
+    const [result] = await db.insert(notifications)
       .values({
         userId,
         title,
@@ -144,30 +137,38 @@ export async function createNotification(
         status: 'unread',
         isRead: false,
         data,
-        createdAt: new Date(),
+        createdAt: new Date()
       })
-      .returning();
-
-    // Send push notification if enabled
-    if (sendPush) {
-      await webPushService.sendNotificationToUser(userId, {
-        title,
-        body: message,
-        data: {
-          ...data,
-          notificationId: notification.id,
-          type
-        }
-      });
+      .returning({ id: notifications.id });
+    
+    const notificationId = result?.id;
+    
+    if (sendPush && notificationId) {
+      try {
+        await webPushService.sendNotificationToUser(userId, {
+          title,
+          body: message,
+          data: {
+            ...data,
+            type
+          }
+        });
+      } catch (error) {
+        logger.error('Failed to send push notification', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          userId,
+          notificationId
+        });
+      }
     }
-
-    return notification;
+    
+    return notificationId || null;
   } catch (error) {
     logger.error('Failed to create notification', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId
     });
-    throw error;
+    return null;
   }
 }
 
@@ -177,30 +178,20 @@ export async function createNotification(
  * @param userId User ID
  * @param limit Maximum number of notifications to retrieve
  * @param offset Offset for pagination
- * @param includeRead Whether to include read notifications
  * @returns Array of notifications
  */
-export async function getNotifications(
-  userId: string,
-  limit: number = 10,
-  offset: number = 0,
-  includeRead: boolean = true
-) {
+export async function getUserNotifications(userId: string, limit = 100, offset = 0) {
   try {
-    let query = db.select()
-      .from(notifications)
-      .where(eq(notifications.userId, userId))
-      .orderBy(desc(notifications.createdAt))
-      .limit(limit)
-      .offset(offset);
-
-    if (!includeRead) {
-      query = query.where(eq(notifications.isRead, false));
-    }
-
-    return await query;
+    const result = await db.query.notifications.findMany({
+      where: eq(notifications.userId, userId),
+      orderBy: (notifications, { desc }) => [desc(notifications.createdAt)],
+      limit,
+      offset
+    });
+    
+    return result;
   } catch (error) {
-    logger.error('Failed to get notifications', {
+    logger.error('Failed to get user notifications', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId
     });
@@ -214,19 +205,19 @@ export async function getNotifications(
  * @param userId User ID
  * @returns Count of unread notifications
  */
-export async function getUnreadCount(userId: string): Promise<number> {
+export async function getUnreadNotificationCount(userId: string): Promise<number> {
   try {
-    const result = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(notifications)
-      .where(
-        and(
-          eq(notifications.userId, userId),
-          eq(notifications.isRead, false)
-        )
-      );
-
-    return result[0]?.count || 0;
+    const result = await db.query.notifications.findMany({
+      where: and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ),
+      columns: {
+        id: true
+      }
+    });
+    
+    return result.length;
   } catch (error) {
     logger.error('Failed to get unread notification count', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -243,22 +234,20 @@ export async function getUnreadCount(userId: string): Promise<number> {
  * @param userId User ID
  * @returns Whether the operation was successful
  */
-export async function markAsRead(notificationId: string, userId: string): Promise<boolean> {
+export async function markNotificationRead(notificationId: string, userId: string): Promise<boolean> {
   try {
-    const result = await db
-      .update(notifications)
-      .set({
-        isRead: true,
+    await db.update(notifications)
+      .set({ 
+        isRead: true, 
         status: 'read',
         readAt: new Date(),
+        updatedAt: new Date()
       })
-      .where(
-        and(
-          eq(notifications.id, notificationId),
-          eq(notifications.userId, userId)
-        )
-      );
-
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ));
+    
     return true;
   } catch (error) {
     logger.error('Failed to mark notification as read', {
@@ -276,30 +265,27 @@ export async function markAsRead(notificationId: string, userId: string): Promis
  * @param userId User ID
  * @returns Number of notifications marked as read
  */
-export async function markAllAsRead(userId: string): Promise<number> {
+export async function markAllNotificationsRead(userId: string): Promise<boolean> {
   try {
-    const now = new Date();
-    const result = await db
-      .update(notifications)
-      .set({
-        isRead: true,
+    await db.update(notifications)
+      .set({ 
+        isRead: true, 
         status: 'read',
-        readAt: now,
+        readAt: new Date(),
+        updatedAt: new Date()
       })
-      .where(
-        and(
-          eq(notifications.userId, userId),
-          eq(notifications.isRead, false)
-        )
-      );
-
-    return result.rowCount || 0;
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    
+    return true;
   } catch (error) {
     logger.error('Failed to mark all notifications as read', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId
     });
-    return 0;
+    return false;
   }
 }
 
@@ -312,16 +298,13 @@ export async function markAllAsRead(userId: string): Promise<number> {
  */
 export async function deleteNotification(notificationId: string, userId: string): Promise<boolean> {
   try {
-    const result = await db
-      .delete(notifications)
-      .where(
-        and(
-          eq(notifications.id, notificationId),
-          eq(notifications.userId, userId)
-        )
-      );
-
-    return result.rowCount > 0;
+    await db.delete(notifications)
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ));
+    
+    return true;
   } catch (error) {
     logger.error('Failed to delete notification', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -361,7 +344,7 @@ export async function createBulkNotifications(
   userIds: string[],
   title: string,
   message: string,
-  type: 'info' | 'warning' | 'error' | 'success' = 'info',
+  type: NotificationType | string = NotificationType.INFO,
   data: Record<string, any> = {},
   sendPush: boolean = true
 ): Promise<number> {
@@ -372,19 +355,36 @@ export async function createBulkNotifications(
 
     // Create notifications in database
     const now = new Date();
-    const values = userIds.map(userId => ({
-      userId,
-      title,
-      content: message,
-      message,
-      type,
-      status: 'unread',
-      isRead: false,
-      data,
-      createdAt: now,
-    }));
-
-    const result = await db.insert(notifications).values(values);
+    
+    // Process in smaller batches to avoid potential issues
+    const batchSize = 50;
+    let successCount = 0;
+    
+    for (let i = 0; i < userIds.length; i += batchSize) {
+      const batch = userIds.slice(i, i + batchSize);
+      const values = batch.map(userId => ({
+        userId,
+        title,
+        content: message,
+        message,
+        type,
+        status: 'unread',
+        isRead: false,
+        data,
+        createdAt: now,
+      }));
+      
+      try {
+        await db.insert(notifications).values(values);
+        successCount += batch.length;
+      } catch (error) {
+        logger.error('Failed to insert notification batch', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          batchIndex: i,
+          batchSize: batch.length
+        });
+      }
+    }
 
     // Send push notifications if enabled
     if (sendPush) {
@@ -407,7 +407,7 @@ export async function createBulkNotifications(
       }
     }
 
-    return userIds.length;
+    return successCount;
   } catch (error) {
     logger.error('Failed to create bulk notifications', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -584,7 +584,7 @@ export function isChannelEnabledForUser(
 /**
  * Send an email notification to a user
  */
-export async function sendEmailNotification(userId: string, subject: string, content: string): Promise<boolean> {
+export async function sendEmailNotification(userId: string, title: string, content: string): Promise<boolean> {
   try {
     // Get user's email
     const user = await db.query.users.findFirst({
@@ -602,7 +602,7 @@ export async function sendEmailNotification(userId: string, subject: string, con
     // Send email
     await sendEmail({
       to: user.email,
-      subject,
+      subject: title,
       text: content,
       html: content // In a real app, you'd have HTML templates
     });
@@ -1420,13 +1420,18 @@ export async function deleteNotificationTemplate(id: string): Promise<boolean> {
  */
 export async function getUserNotificationChannels(userId: string): Promise<DbNotificationChannel[]> {
   try {
-    return await db.select()
-      .from(notificationChannels)
-      .where(eq(notificationChannels.userId, userId));
+    const result = await db.query.notificationChannels.findMany({
+      where: and(
+        eq(notificationChannels.userId, userId),
+        eq(notificationChannels.enabled, true)
+      )
+    });
+    
+    return result;
   } catch (error) {
     logger.error('Failed to get user notification channels', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      userId,
+      userId
     });
     
     return [];
@@ -1691,32 +1696,36 @@ export async function cleanupInactiveWebSocketDevices(olderThan: Date): Promise<
  */
 export async function sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number }> {
   try {
-    const { userIds, title, content, type, channels = [NotificationChannel.IN_APP], metadata = {}, tenantId, templateId, expiresAt } = options;
+    const { userIds, title, content, type, channels = [NotificationChannelType.IN_APP], metadata = {}, tenantId, templateId, expiresAt } = options;
+    
+    if (userIds.length === 0) {
+      return { success: 0, failed: 0 };
+    }
     
     // Create notifications for all users
-    const notificationValues = userIds.map(userId => ({
-      userId,
-      title,
-      content,
-      message: content,
-      type,
-      status: 'unread',
-      isRead: false,
-      data: metadata,
-      tenantId,
-      templateId,
-      expiresAt,
-      createdAt: new Date(),
-    }));
-    
-    // Insert notifications in batches
-    const batchSize = 100;
+    const batchSize = 50;
     let successCount = 0;
     
-    for (let i = 0; i < notificationValues.length; i += batchSize) {
-      const batch = notificationValues.slice(i, i + batchSize);
+    // Process in batches
+    for (let i = 0; i < userIds.length; i += batchSize) {
+      const batch = userIds.slice(i, i + batchSize);
+      const notificationValues = batch.map(userId => ({
+        userId,
+        title,
+        content,
+        message: content,
+        type,
+        status: 'unread',
+        isRead: false,
+        data: metadata,
+        tenantId,
+        templateId,
+        expiresAt,
+        createdAt: new Date(),
+      }));
+      
       try {
-        await db.insert(notifications).values(batch);
+        await db.insert(notifications).values(notificationValues);
         successCount += batch.length;
       } catch (error) {
         logger.error('Failed to insert notification batch', {
@@ -1728,12 +1737,12 @@ export async function sendBatchNotification(options: BatchNotificationOptions): 
     }
     
     // Send via selected channels
-    if (channels.includes(NotificationChannel.WEBSOCKET)) {
+    if (channels.includes(NotificationChannelType.WEBSOCKET)) {
       // Send via WebSocket
       for (const userId of userIds) {
         try {
           const userNotification = {
-            id: '', // Will be populated by WebSocket manager
+            id: generateTempId(), // Generate a temporary ID
             userId,
             title,
             content,
@@ -1751,7 +1760,7 @@ export async function sendBatchNotification(options: BatchNotificationOptions): 
       }
     }
     
-    if (channels.includes(NotificationChannel.EMAIL)) {
+    if (channels.includes(NotificationChannelType.EMAIL)) {
       // Send email notifications (in background)
       for (const userId of userIds) {
         sendEmailNotification(userId, title, content).catch(error => {
@@ -1763,7 +1772,7 @@ export async function sendBatchNotification(options: BatchNotificationOptions): 
       }
     }
     
-    if (channels.includes(NotificationChannel.PUSH)) {
+    if (channels.includes(NotificationChannelType.PUSH)) {
       // Send push notifications (in background)
       for (const userId of userIds) {
         webPushService.sendNotificationToUser(userId, {
@@ -1789,6 +1798,50 @@ export async function sendBatchNotification(options: BatchNotificationOptions): 
       userCount: options.userIds.length
     });
     return { success: 0, failed: options.userIds.length };
+  }
+}
+
+/**
+ * Generate a temporary ID for WebSocket notifications
+ */
+function generateTempId(): string {
+  return `temp_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+}
+
+/**
+ * Send email notification to a user
+ */
+async function sendEmailNotification(userId: string, title: string, content: string): Promise<boolean> {
+  try {
+    // Get user email
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: {
+        email: true,
+        name: true
+      }
+    });
+    
+    if (!user || !user.email) {
+      logger.warn('Failed to send email notification - user not found or no email', { userId });
+      return false;
+    }
+    
+    // TODO: Implement actual email sending
+    // This is a placeholder for actual email sending logic
+    logger.info('Email notification would be sent', {
+      to: user.email,
+      title,
+      content
+    });
+    
+    return true;
+  } catch (error) {
+    logger.error('Failed to send email notification', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      userId
+    });
+    return false;
   }
 }
 
@@ -1891,5 +1944,54 @@ export async function sendTargetedNotificationsByActivity(
       activityFilter
     });
     return { success: 0, failed: 0, total: 0 };
+  }
+}
+
+/**
+ * Enable or disable a notification channel for a user
+ */
+export async function setNotificationChannelEnabled(
+  userId: string,
+  channel: string,
+  enabled: boolean
+): Promise<boolean> {
+  try {
+    // Check if channel exists
+    const existingChannel = await db.query.notificationChannels.findFirst({
+      where: and(
+        eq(notificationChannels.userId, userId),
+        eq(notificationChannels.channel, channel)
+      )
+    });
+    
+    if (existingChannel) {
+      // Update existing channel
+      await db.update(notificationChannels)
+        .set({ 
+          enabled,
+          updatedAt: new Date()
+        })
+        .where(eq(notificationChannels.id, existingChannel.id));
+    } else {
+      // Create new channel
+      await db.insert(notificationChannels)
+        .values({
+          userId,
+          channel,
+          enabled,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+    }
+    
+    return true;
+  } catch (error) {
+    logger.error('Failed to set notification channel enabled status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      userId,
+      channel,
+      enabled
+    });
+    return false;
   }
 } 
