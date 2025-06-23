@@ -1,8 +1,10 @@
 import { jobController } from '../controllers/job.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';
+import { contextPermissionMiddleware } from '../middlewares/contextPermission';
 import { JobStatus } from '../utils/queue';
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { checkResourceAccess } from '../utils/permissionUtils';
 
 // Create router
 const router = new OpenAPIHono();
@@ -10,41 +12,86 @@ const router = new OpenAPIHono();
 // Apply auth middleware to all routes
 router.use('*', authMiddleware);
 
-// Queue management routes (admin only)
+// Queue management routes with tenant-specific permissions
 router.get(
   '/', 
-  anyPermissionMiddleware(['admin.jobs.view']), 
+  contextPermissionMiddleware('admin.jobs.view', (c) => ({
+    tenantId: c.get('tenantId'),
+    action: 'view',
+    resource: 'jobs'
+  })), 
   jobController.getQueues.bind(jobController)
 );
 
 router.get(
   '/:queueName', 
-  anyPermissionMiddleware(['admin.jobs.view']), 
+  contextPermissionMiddleware('admin.jobs.view', (c) => ({
+    tenantId: c.get('tenantId'),
+    queueName: c.req.param('queueName'),
+    action: 'view',
+    resource: 'jobs'
+  })), 
   jobController.getQueueDetails.bind(jobController)
 );
 
 router.get(
   '/:queueName/jobs/:status', 
-  anyPermissionMiddleware(['admin.jobs.view']), 
+  contextPermissionMiddleware('admin.jobs.view', (c) => ({
+    tenantId: c.get('tenantId'),
+    queueName: c.req.param('queueName'),
+    status: c.req.param('status'),
+    action: 'view',
+    resource: 'jobs'
+  })), 
   jobController.getJobsByStatus.bind(jobController)
 );
 
 router.get(
   '/:queueName/jobs/:jobId/details', 
-  anyPermissionMiddleware(['admin.jobs.view']), 
+  contextPermissionMiddleware('admin.jobs.view', (c) => ({
+    tenantId: c.get('tenantId'),
+    queueName: c.req.param('queueName'),
+    jobId: c.req.param('jobId'),
+    action: 'view',
+    resource: 'jobs'
+  })), 
   jobController.getJobDetails.bind(jobController)
 );
 
 router.post(
   '/:queueName/jobs/:jobId/retry', 
-  anyPermissionMiddleware(['admin.jobs.manage']), 
+  contextPermissionMiddleware('admin.jobs.manage', (c) => ({
+    tenantId: c.get('tenantId'),
+    queueName: c.req.param('queueName'),
+    jobId: c.req.param('jobId'),
+    action: 'retry',
+    resource: 'jobs'
+  })), 
   jobController.retryJob.bind(jobController)
 );
 
 router.delete(
   '/:queueName/jobs/:jobId', 
-  anyPermissionMiddleware(['admin.jobs.manage']), 
+  contextPermissionMiddleware('admin.jobs.manage', (c) => ({
+    tenantId: c.get('tenantId'),
+    queueName: c.req.param('queueName'),
+    jobId: c.req.param('jobId'),
+    action: 'delete',
+    resource: 'jobs'
+  })), 
   jobController.deleteJob.bind(jobController)
+);
+
+// Add tenant-specific job management routes
+router.get(
+  '/tenant/:tenantId', 
+  contextPermissionMiddleware('tenant.jobs.view', (c) => ({
+    tenantId: parseInt(c.req.param('tenantId')),
+    userTenantId: c.get('tenantId'),
+    action: 'view',
+    resource: 'tenant-jobs'
+  })), 
+  jobController.getTenantJobs.bind(jobController)
 );
 
 // Export OpenAPI schema for documentation

@@ -113,6 +113,23 @@ export class FileController {
         return c.json({ error: 'Invalid file ID' }, 400);
       }
       
+      // Check if user has access to this specific file
+      const user = c.get('user');
+      const tenantId = c.get('tenantId');
+      
+      if (user?.id && id) {
+        const hasAccess = await fileService.checkFileAccess(
+          id,
+          user.id,
+          'files:read' as 'files:read' | 'files:write' | 'files:delete',
+          tenantId
+        );
+        
+        if (!hasAccess) {
+          return c.json({ error: 'Access denied to this file' }, 403);
+        }
+      }
+      
       // Get file
       const result = await fileService.getFile(id || '');
       
@@ -195,6 +212,23 @@ export class FileController {
       const validatedParams = fileIdSchema.safeParse({ id });
       if (!validatedParams.success) {
         return c.json({ error: 'Invalid file ID' }, 400);
+      }
+      
+      // Check if user has access to delete this specific file
+      const user = c.get('user');
+      const tenantId = c.get('tenantId');
+      
+      if (user?.id && id) {
+        const hasAccess = await fileService.checkFileAccess(
+          id,
+          user.id,
+          'files:delete' as 'files:read' | 'files:write' | 'files:delete',
+          tenantId
+        );
+        
+        if (!hasAccess) {
+          return c.json({ error: 'Access denied to delete this file' }, 403);
+        }
       }
       
       // Delete file

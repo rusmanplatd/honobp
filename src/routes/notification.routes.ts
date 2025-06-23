@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import * as notificationController from '../controllers/notification.controller';
-import { authenticate } from '../middlewares/auth';
+import { authenticate, hasPermission, hasAnyPermission } from '../middlewares/auth';
+import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 import {
   // Import schemas from controller
@@ -17,6 +18,11 @@ const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
 router.use('*', authenticate);
+
+// Admin routes - require specific permissions
+router.use('/templates/*', permissionMiddleware('notifications:manage-templates'));
+router.use('/admin/*', permissionMiddleware('notifications:admin'));
+router.use('/tenant/*', permissionMiddleware('notifications:tenant'));
 
 // Schema definitions
 // All schemas moved to controller
@@ -334,6 +340,186 @@ router.openapi(
   }),
   notificationController.validators.createNotification,
   notificationController.createNotification
+);
+
+// Create a notification (admin only)
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/admin/create',
+    tags: ['Notifications', 'Admin'],
+    summary: 'Create notification (Admin)',
+    description: 'Creates a new notification for a user or users',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: createNotificationSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Notification created successfully',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid request',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  permissionMiddleware('notifications:create'),
+  notificationController.validators.createNotification,
+  notificationController.createNotification
+);
+
+// Get notification templates (requires template management permission)
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/templates',
+    tags: ['Notifications', 'Templates'],
+    summary: 'Get notification templates',
+    description: 'Retrieves all notification templates',
+    responses: {
+      200: {
+        description: 'Templates retrieved successfully',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  permissionMiddleware('notifications:view-templates'),
+  notificationController.getNotificationTemplates
+);
+
+// Create notification template (requires template management permission)
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/templates',
+    tags: ['Notifications', 'Templates'],
+    summary: 'Create notification template',
+    description: 'Creates a new notification template',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: notificationController.createTemplateSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Template created successfully',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid request',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  permissionMiddleware('notifications:manage-templates'),
+  notificationController.validators.createTemplate,
+  notificationController.createNotificationTemplate
 );
 
 export default router; 

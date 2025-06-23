@@ -273,6 +273,91 @@ export class JobController {
       return c.json({ error: 'Failed to delete job' }, 500);
     }
   }
+
+  /**
+   * Get jobs for a specific tenant
+   */
+  async getTenantJobs(c: Context) {
+    try {
+      const tenantId = parseInt(c.req.param('tenantId'));
+      
+      if (isNaN(tenantId)) {
+        return c.json({ error: 'Invalid tenant ID' }, 400);
+      }
+      
+      // Validate query parameters
+      const queryValidationResult = paginationQuerySchema.safeParse({
+        page: c.req.query('page') || "1",
+        limit: c.req.query('limit') || "10"
+      });
+      
+      if (!queryValidationResult.success) {
+        return c.json({ 
+          error: queryValidationResult.error.errors.map(e => e.message).join(', ')
+        }, 400);
+      }
+      
+      const { page, limit } = queryValidationResult.data;
+      const offset = (page - 1) * limit;
+      
+      // Get tenant-specific jobs
+      // We'll filter jobs by tenant ID in their data payload
+      const allQueues = jobService.getAllQueues();
+      const tenantJobs = [];
+      
+      for (const queue of allQueues) {
+        // Get jobs from all statuses
+        const statuses = [
+          JobStatus.PENDING,
+          JobStatus.ACTIVE,
+          JobStatus.COMPLETED,
+          JobStatus.FAILED,
+          JobStatus.DELAYED
+        ];
+        
+        for (const status of statuses) {
+          const jobs = await queue.getJobsByStatus(status, 0, 100);
+          
+          // Filter jobs by tenant ID in data
+          const filteredJobs = jobs.filter(job => {
+            try {
+              const data = job.data || {};
+              return data.tenantId === tenantId || data.tenant_id === tenantId;
+            } catch (e) {
+              return false;
+            }
+          });
+          
+          tenantJobs.push(...filteredJobs.map(job => ({
+            ...job,
+            queueName: queue['queueName'] // Access using indexer to bypass private property check
+          })));
+        }
+      }
+      
+      // Sort by created date (newest first)
+      tenantJobs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      
+      // Apply pagination
+      const paginatedJobs = tenantJobs.slice(offset, offset + limit);
+      
+      return c.json({
+        jobs: paginatedJobs,
+        pagination: {
+          page,
+          limit,
+          total: tenantJobs.length,
+          pages: Math.ceil(tenantJobs.length / limit),
+        },
+      });
+    } catch (error) {
+      logger.error('Error getting tenant jobs', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        tenantId: c.req.param('tenantId'),
+      });
+      return c.json({ error: 'Failed to get tenant jobs' }, 500);
+    }
+  }
 }
 
 // Create singleton instance

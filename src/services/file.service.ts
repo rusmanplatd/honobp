@@ -5,6 +5,7 @@ import { fileConfig } from '../config/file';
 import { nanoid } from 'nanoid';
 import crypto from 'crypto';
 import { getStorageProvider } from './storage/storage-factory';
+import * as permissionService from './permission.service';
 
 /**
  * File metadata interface
@@ -507,6 +508,93 @@ export class FileService {
         fileId
       });
       return null;
+    }
+  }
+
+  /**
+   * Check if a user has access to a file based on roles and permissions
+   * @param fileId File ID
+   * @param userId User ID
+   * @param requiredPermission Permission required (read, write, delete)
+   * @param tenantId Optional tenant ID
+   * @returns Boolean indicating if user has access
+   */
+  public async checkFileAccess(
+    fileId: string,
+    userId: number,
+    requiredPermission: string,
+    tenantId?: number
+  ): Promise<boolean> {
+    try {
+      // Get file metadata
+      const metadata = await this.getFileMetadata(fileId);
+      
+      if (!metadata) {
+        logger.warn('File not found when checking access', { fileId });
+        return false;
+      }
+      
+      // Check if user has admin permissions
+      const isAdmin = await permissionService.userHasPermission(userId, 'files:admin', tenantId);
+      if (isAdmin) {
+        return true;
+      }
+      
+      // Check if user has the specific permission required
+      const hasPermission = await permissionService.userHasPermission(userId, requiredPermission, tenantId);
+      if (!hasPermission) {
+        return false;
+      }
+      
+      // If file belongs to a tenant, check tenant access
+      if (metadata.tenantId && tenantId) {
+        // If tenants don't match and user doesn't have cross-tenant access
+        if (metadata.tenantId !== String(tenantId) && 
+            !(await permissionService.userHasPermission(userId, 'files:cross-tenant', tenantId))) {
+          return false;
+        }
+      }
+      
+      // If file has a specific owner, check ownership or if user has access to other users' files
+      if (metadata.userId && metadata.userId !== String(userId)) {
+        const canAccessOthersFiles = await permissionService.userHasPermission(
+          userId, 
+          'files:access-others', 
+          tenantId
+        );
+        
+        if (!canAccessOthersFiles) {
+          return false;
+        }
+      }
+      
+      // Check if file has specific access control tags
+      if (metadata.tags && metadata.tags.length > 0) {
+        // If file has restricted tag, check if user has permission for that tag
+        const restrictedTags = metadata.tags.filter(tag => tag.startsWith('restricted:'));
+        
+        if (restrictedTags.length > 0) {
+          // Check if user has permission for any of the restricted tags
+          const tagPermissions = restrictedTags.map(tag => `files:access:${tag}`);
+          const hasTagAccess = await permissionService.userHasAnyPermission(userId, tagPermissions, tenantId);
+          
+          if (!hasTagAccess) {
+            return false;
+          }
+        }
+      }
+      
+      // All checks passed
+      return true;
+    } catch (error) {
+      logger.error('Error checking file access', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        fileId,
+        userId,
+        requiredPermission
+      });
+      return false;
     }
   }
 }
