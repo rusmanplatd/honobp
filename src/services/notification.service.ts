@@ -23,7 +23,8 @@ import {
   userTenants,
   userPermissions,
   permissions,
-  userRoles
+  userRoles,
+  smsDevices
 } from '../db/schema';
 import { logger } from '../utils/observability';
 import { sendEmail } from '../utils/email';
@@ -354,18 +355,10 @@ export async function deleteAllNotifications(userId: string): Promise<number> {
 }
 
 /**
- * Create notifications for multiple users
- * 
- * @param userIds Array of user IDs
- * @param title Notification title
- * @param message Notification message
- * @param type Notification type
- * @param data Additional data
- * @param sendPush Whether to send push notifications
- * @returns Number of notifications created
+ * Create bulk notifications for multiple users
  */
 export async function createBulkNotifications(
-  userIds: number[],
+  userIds: string[],
   title: string,
   message: string,
   type: 'info' | 'warning' | 'error' | 'success' = 'info',
@@ -387,7 +380,7 @@ export async function createBulkNotifications(
       type,
       status: 'unread',
       isRead: false,
-      data: JSON.stringify(data),
+      data,
       createdAt: now,
     }));
 
@@ -589,58 +582,67 @@ export function isChannelEnabledForUser(
 }
 
 /**
- * Send email notification
+ * Send an email notification to a user
  */
 export async function sendEmailNotification(userId: string, subject: string, content: string): Promise<boolean> {
   try {
-    // Get user email
+    // Get user's email
     const user = await db.query.users.findFirst({
-      where: eq(db.query.users.id, userId),
+      where: eq(users.id, userId),
+      columns: {
+        email: true
+      }
     });
     
     if (!user || !user.email) {
+      logger.error('Failed to send email notification: User not found or no email', { userId });
       return false;
     }
     
     // Send email
-    return await sendEmail({
+    await sendEmail({
       to: user.email,
       subject,
       text: content,
-      html: content, // In a real app, you'd have HTML templates
+      html: content // In a real app, you'd have HTML templates
     });
+    
+    return true;
   } catch (error) {
     logger.error('Failed to send email notification', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      userId,
+      userId
     });
     return false;
   }
 }
 
 /**
- * Send SMS notification
+ * Send an SMS notification to a user
  */
 export async function sendSMSNotification(userId: string, content: string): Promise<boolean> {
   try {
-    // Get user's SMS device
+    // Get user's verified SMS device
     const smsDevice = await db.query.smsDevices.findFirst({
       where: and(
-        eq(db.query.smsDevices.userId, userId),
-        eq(db.query.smsDevices.verified, true)
-      ),
+        eq(smsDevices.userId, userId),
+        eq(smsDevices.verified, true)
+      )
     });
     
     if (!smsDevice || !smsDevice.phoneNumber) {
+      logger.error('Failed to send SMS notification: No verified SMS device found', { userId });
       return false;
     }
     
     // Send SMS
-    return await sendSMS(smsDevice.phoneNumber, content);
+    await sendSMS(smsDevice.phoneNumber, content);
+    
+    return true;
   } catch (error) {
     logger.error('Failed to send SMS notification', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      userId,
+      userId
     });
     return false;
   }

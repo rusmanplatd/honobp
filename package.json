@@ -13,6 +13,7 @@
     "test:coverage": "bun scripts/run-tests-with-coverage.ts",
     "db:generate-migration": "bun run scripts/generate-migration.ts",
     "db:migrate": "bun run src/db/migrate.ts",
+    "db:update-schema": "bun run scripts/update-schema.ts",
     "db:seed": "bun run src/db/seed.ts",
     "db:init": "bun run scripts/init-db.sh",
     "format": "prettier --write \"src/**/*.{js,ts}\"",
