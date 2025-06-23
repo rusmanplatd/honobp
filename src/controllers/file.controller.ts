@@ -1,8 +1,10 @@
-import { Context } from 'hono';
-import { FileMetadata, FileUploadOptions, fileService } from '../services/file.service';
+import type { Context } from 'hono';
+import { fileService } from '../services/file.service';
+import type { FileMetadata, FileUploadOptions } from '../services/file.service';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
+import { fileConfig } from '../config/file';
 
 // Validation schemas
 const uploadOptionsSchema = z.object({
@@ -20,6 +22,10 @@ const fileIdSchema = z.object({
 
 const searchByTagsSchema = z.object({
   tags: z.array(z.string()).min(1),
+});
+
+const presignedUrlSchema = z.object({
+  expiresIn: z.number().optional(),
 });
 
 /**
@@ -64,11 +70,11 @@ export class FileController {
       const tenant = c.get('tenant');
       
       if (user?.id) {
-        options.userId = user.id;
+        options.userId = String(user.id);
       }
       
       if (tenant?.id) {
-        options.tenantId = tenant.id;
+        options.tenantId = String(tenant.id);
       }
       
       // Upload file
@@ -108,7 +114,7 @@ export class FileController {
       }
       
       // Get file
-      const result = await fileService.getFile(id);
+      const result = await fileService.getFile(id || '');
       
       if (!result) {
         return c.json({ error: 'File not found' }, 404);
@@ -155,7 +161,7 @@ export class FileController {
       }
       
       // Get file
-      const result = await fileService.getFile(id);
+      const result = await fileService.getFile(id || '');
       
       if (!result) {
         return c.json({ error: 'File not found' }, 404);
@@ -192,7 +198,7 @@ export class FileController {
       }
       
       // Delete file
-      const success = await fileService.deleteFile(id);
+      const success = await fileService.deleteFile(id || '');
       
       if (!success) {
         return c.json({ error: 'File not found or could not be deleted' }, 404);
@@ -236,11 +242,11 @@ export class FileController {
       const options: { userId?: string; tenantId?: string } = {};
       
       if (user?.id) {
-        options.userId = user.id;
+        options.userId = String(user.id);
       }
       
       if (tenant?.id) {
-        options.tenantId = tenant.id;
+        options.tenantId = String(tenant.id);
       }
       
       // Search files
@@ -261,7 +267,102 @@ export class FileController {
       }, 500);
     }
   }
+  
+  /**
+   * Generate a presigned URL for direct file access
+   */
+  async getPresignedUrl(c: Context): Promise<Response> {
+    try {
+      // Only available for S3 storage
+      if (fileConfig.storageType !== 's3') {
+        return c.json({ 
+          error: 'Presigned URLs are only available with S3 storage' 
+        }, 400);
+      }
+      
+      const { id } = c.req.param();
+      
+      // Validate ID
+      const validatedParams = fileIdSchema.safeParse({ id });
+      if (!validatedParams.success) {
+        return c.json({ error: 'Invalid file ID' }, 400);
+      }
+      
+      // Get request body for expiration time
+      let expiresIn = 3600; // Default: 1 hour
+      
+      try {
+        const body = await c.req.json();
+        const validatedBody = presignedUrlSchema.safeParse(body);
+        
+        if (validatedBody.success && validatedBody.data.expiresIn) {
+          expiresIn = validatedBody.data.expiresIn;
+        }
+      } catch (e) {
+        // Use default if body parsing fails
+      }
+      
+      // Generate presigned URL
+      const url = await fileService.getPresignedUrl(id || '', expiresIn);
+      
+      if (!url) {
+        return c.json({ error: 'Failed to generate presigned URL' }, 500);
+      }
+      
+      return c.json({ 
+        success: true, 
+        url,
+        expiresIn
+      });
+    } catch (error) {
+      logger.error('Presigned URL generation error', { 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      });
+      
+      return c.json({ 
+        error: 'Failed to generate presigned URL',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
+  
+  /**
+   * Get storage information
+   */
+  async getStorageInfo(c: Context): Promise<Response> {
+    try {
+      // Get total files and size from cache
+      const keys = await fileService.getAllFileKeys();
+      let totalSize = 0;
+      
+      // Calculate total size
+      for (const key of keys) {
+        const metadata = await fileService.getFileMetadata(key);
+        if (metadata) {
+          totalSize += metadata.size;
+        }
+      }
+      
+      // Return storage information
+      return c.json({
+        success: true,
+        storageType: fileConfig.storageType,
+        totalFiles: keys.length,
+        totalSize,
+        ...(fileConfig.storageType === 's3' ? { bucket: fileConfig.s3.bucket } : {})
+      });
+    } catch (error) {
+      logger.error('Storage info error', { 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      });
+      
+      return c.json({ 
+        error: 'Failed to get storage information',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      }, 500);
+    }
+  }
 }
 
-// Export singleton instance
+// Export controller instance
 export const fileController = new FileController(); 

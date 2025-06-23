@@ -2839,7 +2839,10 @@
                     },
                     "required": [
                       "id",
-                      "name"
+                      "name",
+                      "description",
+                      "createdAt",
+                      "updatedAt"
                     ]
                   }
                 }
@@ -2903,7 +2906,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 2,
+                    "minLength": 3,
                     "maxLength": 100
                   },
                   "description": {
@@ -2946,7 +2949,10 @@
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "description",
+                    "createdAt",
+                    "updatedAt"
                   ]
                 }
               }
@@ -3060,7 +3066,10 @@
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "description",
+                    "createdAt",
+                    "updatedAt"
                   ]
                 }
               }
@@ -3169,7 +3178,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 2,
+                    "minLength": 3,
                     "maxLength": 100
                   },
                   "description": {
@@ -3210,7 +3219,10 @@
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "description",
+                    "createdAt",
+                    "updatedAt"
                   ]
                 }
               }
@@ -3300,7 +3312,7 @@
           }
         ],
         "summary": "Delete a permission",
-        "description": "Deletes a permission by its ID",
+        "description": "Deletes an existing permission",
         "parameters": [
           {
             "schema": {
@@ -3321,14 +3333,10 @@
                   "properties": {
                     "message": {
                       "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "message",
-                    "success"
+                    "message"
                   ]
                 }
               }
@@ -3481,7 +3489,7 @@
         }
       }
     },
-    "/api/email-verification/resend": {
+    "/api/email-verification/resend/resend": {
       "post": {
         "tags": [
           "Email Verification"
@@ -3541,7 +3549,123 @@
         }
       }
     },
-    "/api/email-verification/status": {
+    "/api/email-verification/resend/status": {
+      "get": {
+        "tags": [
+          "Email Verification"
+        ],
+        "summary": "Check email verification status",
+        "description": "Check if current user's email is verified",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Email verification status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "verified"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/email-verification/status/resend": {
+      "post": {
+        "tags": [
+          "Email Verification"
+        ],
+        "summary": "Resend verification email",
+        "description": "Resend verification email to current user",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification email sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/email-verification/status/status": {
       "get": {
         "tags": [
           "Email Verification"
@@ -4181,7 +4305,9 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
                   },
                   "description": {
                     "type": "string"
@@ -5179,6 +5305,28 @@
         "responses": {
           "200": {
             "description": "Tenant deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid tenant ID",
             "content": {
               "application/json": {
                 "schema": {
@@ -6995,315 +7143,6 @@
         }
       }
     },
-    "/api/tenant-role-templates/{id}/apply/{tenantId}": {
-      "post": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Apply role template to tenant",
-        "description": "Applies a role template to a specific tenant",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role template applied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role template or tenant not found"
-          }
-        }
-      }
-    },
-    "/api/tenant-role-templates/{id}/apply-recursive/{tenantId}": {
-      "post": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Apply role template recursively",
-        "description": "Applies a role template to a tenant and all its child tenants",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role template applied recursively",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role template or tenant not found"
-          }
-        }
-      }
-    },
-    "/api/tenant-role-templates/inheritable": {
-      "get": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Get inheritable role templates",
-        "description": "Returns a list of role templates that can be inherited by child tenants",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of inheritable role templates",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "permissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "isDefault": {
-                            "type": "boolean"
-                          },
-                          "isInheritable": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "permissions",
-                          "isDefault",
-                          "isInheritable",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          }
-        }
-      }
-    },
-    "/api/tenant-role-templates/tenant/{tenantId}/inherited": {
-      "get": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Get inherited role templates",
-        "description": "Returns a list of role templates inherited from parent tenants",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of inherited role templates",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "permissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "isDefault": {
-                            "type": "boolean"
-                          },
-                          "isInheritable": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "permissions",
-                          "isDefault",
-                          "isInheritable",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Tenant not found"
-          }
-        }
-      }
-    },
     "/api/profile/": {
       "get": {
         "tags": [
@@ -7330,75 +7169,43 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "user": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "number"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "email": {
-                              "type": "string",
-                              "format": "email"
-                            },
-                            "tenantId": {
-                              "type": "number",
-                              "nullable": true
-                            },
-                            "externalId": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "externalProvider": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "createdAt": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "updatedAt": {
-                              "type": "string",
-                              "format": "date-time"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name",
-                            "email",
-                            "tenantId",
-                            "externalId",
-                            "externalProvider",
-                            "createdAt",
-                            "updatedAt"
-                          ]
+                        "id": {
+                          "type": "number"
                         },
-                        "roles": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "number"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string",
-                                "nullable": true
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "description"
-                            ]
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        },
+                        "avatarUrl": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bio": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "phone": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "socialLinks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
                           }
                         },
-                        "permissions": {
+                        "skills": {
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -7406,9 +7213,9 @@
                         }
                       },
                       "required": [
-                        "user",
-                        "roles",
-                        "permissions"
+                        "id",
+                        "name",
+                        "email"
                       ]
                     }
                   },
@@ -7422,6 +7229,28 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7463,20 +7292,45 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 3,
-                    "maxLength": 255
+                    "minLength": 2,
+                    "maxLength": 100
                   },
                   "email": {
                     "type": "string",
                     "format": "email"
                   },
-                  "currentPassword": {
+                  "avatarUrl": {
                     "type": "string",
-                    "minLength": 6
+                    "format": "uri"
                   },
-                  "newPassword": {
+                  "title": {
                     "type": "string",
-                    "minLength": 6
+                    "maxLength": 100
+                  },
+                  "bio": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "socialLinks": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -7497,75 +7351,43 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "user": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "number"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "email": {
-                              "type": "string",
-                              "format": "email"
-                            },
-                            "tenantId": {
-                              "type": "number",
-                              "nullable": true
-                            },
-                            "externalId": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "externalProvider": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "createdAt": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "updatedAt": {
-                              "type": "string",
-                              "format": "date-time"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name",
-                            "email",
-                            "tenantId",
-                            "externalId",
-                            "externalProvider",
-                            "createdAt",
-                            "updatedAt"
-                          ]
+                        "id": {
+                          "type": "number"
                         },
-                        "roles": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "number"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string",
-                                "nullable": true
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "description"
-                            ]
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        },
+                        "avatarUrl": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bio": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "phone": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "socialLinks": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
                           }
                         },
-                        "permissions": {
+                        "skills": {
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -7573,9 +7395,9 @@
                         }
                       },
                       "required": [
-                        "user",
-                        "roles",
-                        "permissions"
+                        "id",
+                        "name",
+                        "email"
                       ]
                     }
                   },
@@ -7621,6 +7443,658 @@
                     },
                     "message": {
                       "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile/picture": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Update profile picture",
+        "description": "Update user profile picture",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avatarUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "avatarUrl"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile picture updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "avatarUrl": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "avatarUrl"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/request-reset": {
+      "post": {
+        "tags": [
+          "Password"
+        ],
+        "summary": "Request password reset",
+        "description": "Sends a password reset email to the user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset email sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/verify-token": {
+      "post": {
+        "tags": [
+          "Password"
+        ],
+        "summary": "Verify reset token",
+        "description": "Verify if a password reset token is valid",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token is valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/reset": {
+      "post": {
+        "tags": [
+          "Password"
+        ],
+        "summary": "Reset password",
+        "description": "Reset password using token from email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8
+                  },
+                  "confirmPassword": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "token",
+                  "password",
+                  "confirmPassword"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/change": {
+      "post": {
+        "tags": [
+          "Password"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change password",
+        "description": "Change password for authenticated user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8
+                  },
+                  "confirmPassword": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword",
+                  "confirmPassword"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -7816,7 +8290,8 @@
                     "minLength": 6
                   },
                   "rememberDevice": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -7838,7 +8313,13 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "message": {
+                      "type": "string"
+                    },
                     "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
                       "type": "string"
                     },
                     "user": {
@@ -7861,8 +8342,27 @@
                         "email"
                       ]
                     },
-                    "message": {
+                    "rememberDeviceToken": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "requireMFA": {
+                      "type": "boolean"
+                    },
+                    "mfaMethods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mfaToken": {
                       "type": "string"
+                    },
+                    "riskFactors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
                     }
                   },
                   "required": [
@@ -7972,13 +8472,11 @@
                         "refreshToken",
                         "expiresAt"
                       ]
-                    },
-                    "message": {
-                      "type": "string"
                     }
                   },
                   "required": [
-                    "success"
+                    "success",
+                    "data"
                   ]
                 }
               }
@@ -8149,7 +8647,14 @@
                 "type": "object",
                 "properties": {
                   "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "totp",
+                      "sms",
+                      "backup",
+                      "email",
+                      "webauthn"
+                    ]
                   },
                   "code": {
                     "type": "string"
@@ -8292,7 +8797,7 @@
       }
     },
     "/api/auth/oauth/:provider": {
-      "post": {
+      "get": {
         "tags": [
           "Authentication"
         ],
@@ -8320,13 +8825,13 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "url": {
+                    "redirectUrl": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "url"
+                    "redirectUrl"
                   ]
                 }
               }
@@ -8432,39 +8937,10 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "user": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "number"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "email": {
-                              "type": "string",
-                              "format": "email"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name",
-                            "email"
-                          ]
-                        },
-                        "token": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "user",
-                        "token"
-                      ]
-                    },
                     "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
                       "type": "string"
                     },
                     "user": {
@@ -8487,6 +8963,103 @@
                         "email"
                       ]
                     },
+                    "isNewUser": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accessToken",
+                    "refreshToken",
+                    "user"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid OAuth callback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/webauthn/login/options": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get WebAuthn login options",
+        "description": "Get WebAuthn authentication options for passwordless login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "WebAuthn login options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "nullable": true
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -8498,8 +9071,124 @@
               }
             }
           },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/webauthn/login/verify": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Verify WebAuthn login",
+        "description": "Verify WebAuthn authentication for passwordless login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "authenticationResponse": {
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "WebAuthn login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accessToken",
+                    "refreshToken",
+                    "user"
+                  ]
+                }
+              }
+            }
+          },
           "400": {
-            "description": "Invalid OAuth callback",
+            "description": "Invalid authentication response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -8867,7 +9556,7 @@
                     "minLength": 1,
                     "maxLength": 255
                   },
-                  "message": {
+                  "content": {
                     "type": "string",
                     "minLength": 1
                   },
@@ -8878,25 +9567,35 @@
                       "warning",
                       "error",
                       "success"
-                    ],
-                    "default": "info"
+                    ]
                   },
-                  "data": {
+                  "channels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "sms",
+                        "push",
+                        "in-app"
+                      ]
+                    }
+                  },
+                  "metadata": {
                     "type": "object",
                     "additionalProperties": {
                       "nullable": true
                     }
                   },
-                  "sendPush": {
-                    "type": "boolean",
-                    "default": true
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
                   "title",
-                  "message",
-                  "type",
-                  "sendPush"
+                  "content",
+                  "type"
                 ]
               }
             }
@@ -9879,12 +10578,16 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "credentialId": {
+                    "type": "number"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1
                   }
                 },
                 "required": [
+                  "credentialId",
                   "name"
                 ]
               }
@@ -9893,7 +10596,7 @@
         },
         "responses": {
           "200": {
-            "description": "Credential updated",
+            "description": "Credential name updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -10275,13 +10978,67 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "message": {
-                      "type": "string"
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "theme": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "dateFormat": {
+                          "type": "string"
+                        },
+                        "timeFormat": {
+                          "type": "string"
+                        },
+                        "defaultTenantId": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "notifications": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "accessibility": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "customSettings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "theme",
+                        "language",
+                        "timezone",
+                        "dateFormat",
+                        "timeFormat",
+                        "defaultTenantId",
+                        "notifications",
+                        "accessibility",
+                        "customSettings"
+                      ]
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -10374,13 +11131,67 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "message": {
-                      "type": "string"
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "theme": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "dateFormat": {
+                          "type": "string"
+                        },
+                        "timeFormat": {
+                          "type": "string"
+                        },
+                        "defaultTenantId": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "notifications": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "accessibility": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "customSettings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "theme",
+                        "language",
+                        "timezone",
+                        "dateFormat",
+                        "timeFormat",
+                        "defaultTenantId",
+                        "notifications",
+                        "accessibility",
+                        "customSettings"
+                      ]
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -10473,13 +11284,67 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "message": {
-                      "type": "string"
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "theme": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "dateFormat": {
+                          "type": "string"
+                        },
+                        "timeFormat": {
+                          "type": "string"
+                        },
+                        "defaultTenantId": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "notifications": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "accessibility": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "customSettings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "theme",
+                        "language",
+                        "timezone",
+                        "dateFormat",
+                        "timeFormat",
+                        "defaultTenantId",
+                        "notifications",
+                        "accessibility",
+                        "customSettings"
+                      ]
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -10576,13 +11441,67 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "message": {
-                      "type": "string"
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "number"
+                        },
+                        "theme": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "dateFormat": {
+                          "type": "string"
+                        },
+                        "timeFormat": {
+                          "type": "string"
+                        },
+                        "defaultTenantId": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "notifications": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "accessibility": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "customSettings": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "theme",
+                        "language",
+                        "timezone",
+                        "dateFormat",
+                        "timeFormat",
+                        "defaultTenantId",
+                        "notifications",
+                        "accessibility",
+                        "customSettings"
+                      ]
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -10635,311 +11554,7 @@
         }
       }
     },
-    "/api/preferences/default-tenant": {
-      "put": {
-        "tags": [
-          "User Preferences"
-        ],
-        "summary": "Set default tenant",
-        "description": "Sets the default tenant for the authenticated user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "tenantId": {
-                    "type": "number",
-                    "nullable": true
-                  }
-                },
-                "required": [
-                  "tenantId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default tenant updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/preferences/accessibility": {
-      "put": {
-        "tags": [
-          "User Preferences"
-        ],
-        "summary": "Update accessibility settings",
-        "description": "Updates the accessibility settings of the authenticated user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "accessibility": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  }
-                },
-                "required": [
-                  "accessibility"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Accessibility settings updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/preferences/custom-settings": {
-      "put": {
-        "tags": [
-          "User Preferences"
-        ],
-        "summary": "Update custom settings",
-        "description": "Updates the custom settings of the authenticated user",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "customSettings": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    }
-                  }
-                },
-                "required": [
-                  "customSettings"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Custom settings updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/tenant-features/{tenantId}/features": {
+    "/api/tenant-features/:tenantId/features": {
       "get": {
         "tags": [
           "Tenant Features"
@@ -11137,13 +11752,16 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "message": {
-                      "type": "string"
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -11218,7 +11836,7 @@
         }
       }
     },
-    "/api/tenant-features/{tenantId}/features/{featureKey}": {
+    "/api/tenant-features/:tenantId/features/:featureKey": {
       "get": {
         "tags": [
           "Tenant Features"
@@ -11539,106 +12157,6 @@
         "responses": {
           "200": {
             "description": "Feature flag deleted successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/tenant-features/{tenantId}/features/copy/{sourceTenantId}": {
-      "post": {
-        "tags": [
-          "Tenant Features"
-        ],
-        "summary": "Copy feature flags",
-        "description": "Copies feature flags from one tenant to another",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "sourceTenantId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Feature flags copied successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -12042,7 +12560,7 @@
           "Permission Groups"
         ],
         "summary": "Get permission group by ID",
-        "description": "Returns a single permission group by ID",
+        "description": "Returns a specific permission group by ID",
         "security": [
           {
             "bearerAuth": []
@@ -12103,23 +12621,12 @@
                           "description": {
                             "type": "string",
                             "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "nullable": true,
-                            "format": "date-time"
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "description",
-                          "createdAt",
-                          "updatedAt"
+                          "description"
                         ]
                       }
                     }
@@ -12132,24 +12639,6 @@
                     "createdAt",
                     "updatedAt",
                     "permissions"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
                   ]
                 }
               }

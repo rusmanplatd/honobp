@@ -3,8 +3,8 @@ import { cacheEvents, CacheEventType } from '../utils/cache';
 import { getCache } from '../utils/cache';
 import { fileConfig } from '../config/file';
 import { nanoid } from 'nanoid';
-import path from 'path';
 import crypto from 'crypto';
+import { getStorageProvider } from './storage/storage-factory';
 
 /**
  * File metadata interface
@@ -20,6 +20,7 @@ export interface FileMetadata {
   userId?: string;
   tags?: string[];
   metadata?: Record<string, any>;
+  storageType?: string;
 }
 
 /**
@@ -41,17 +42,11 @@ export interface FileUploadOptions {
  */
 export class FileService {
   private static instance: FileService;
-  private baseStoragePath: string;
   private cache = getCache(fileConfig.cacheNamespace);
+  private storageProvider = getStorageProvider();
   
   private constructor() {
-    // Use the file storage path from file config
-    this.baseStoragePath = fileConfig.storagePath;
-    
-    // Ensure storage directory exists
-    this.ensureStorageDirectory();
-    
-    logger.info('File service initialized', { storagePath: this.baseStoragePath });
+    logger.info('File service initialized', { storageType: fileConfig.storageType });
   }
   
   /**
@@ -62,30 +57,6 @@ export class FileService {
       FileService.instance = new FileService();
     }
     return FileService.instance;
-  }
-  
-  /**
-   * Ensure storage directory exists
-   */
-  private async ensureStorageDirectory(): Promise<void> {
-    try {
-      // Check if directory exists
-      const file = Bun.file(this.baseStoragePath);
-      const exists = await file.exists();
-      
-      if (!exists) {
-        // Create directory using Node's fs.mkdir
-        await import('fs/promises').then(fs => 
-          fs.mkdir(this.baseStoragePath, { recursive: true })
-        );
-        logger.info('Created storage directory', { path: this.baseStoragePath });
-      }
-    } catch (error) {
-      logger.error('Failed to ensure storage directory exists', { 
-        error: error instanceof Error ? error.message : 'Unknown error',
-        path: this.baseStoragePath
-      });
-    }
   }
   
   /**
@@ -119,9 +90,6 @@ export class FileService {
         }
       }
       
-      // Determine file path
-      const filePath = this.getFilePath(fileId);
-      
       // Get file size and mime type
       const size = file instanceof Blob ? file.size : file.length;
       const mimeType = file instanceof Blob ? file.type : this.getMimeTypeFromFilename(filename);
@@ -137,11 +105,19 @@ export class FileService {
         tenantId: options.tenantId,
         userId: options.userId,
         tags: options.tags,
-        metadata: options.metadata
+        metadata: options.metadata,
+        storageType: fileConfig.storageType
       };
       
-      // Write file to disk
-      await Bun.write(filePath, file);
+      // Store file using storage provider
+      const success = await this.storageProvider.storeFile(fileId, file, {
+        contentType: mimeType,
+        ...metadata
+      });
+      
+      if (!success) {
+        throw new Error('Failed to store file');
+      }
       
       // Store metadata in cache
       await this.cache.set(`file:${fileId}`, metadata, options.ttl);
@@ -188,20 +164,13 @@ export class FileService {
         return null;
       }
       
-      // Get file path
-      const filePath = this.getFilePath(fileId);
+      // Retrieve file using storage provider
+      const data = await this.storageProvider.retrieveFile(fileId);
       
-      // Read file
-      const file = Bun.file(filePath);
-      const exists = await file.exists();
-      
-      if (!exists) {
-        logger.warn('File not found on disk', { fileId, path: filePath });
+      if (!data) {
+        logger.warn('File not found in storage', { fileId });
         return null;
       }
-      
-      // Read file data
-      const data = await file.arrayBuffer().then(buffer => new Blob([buffer], { type: metadata.mimeType }));
       
       // Emit event
       cacheEvents.emit(CacheEventType.HIT, { 
@@ -234,20 +203,12 @@ export class FileService {
         return false;
       }
       
-      // Get file path
-      const filePath = this.getFilePath(fileId);
+      // Delete file using storage provider
+      const success = await this.storageProvider.deleteFile(fileId);
       
-      // Delete file from disk using Node's fs.unlink
-      try {
-        await import('fs/promises').then(fs => 
-          fs.unlink(filePath)
-        );
-      } catch (e) {
-        logger.warn('Failed to delete file from disk', { 
-          fileId, 
-          path: filePath,
-          error: e instanceof Error ? e.message : 'Unknown error'
-        });
+      if (!success) {
+        logger.warn('Failed to delete file from storage', { fileId });
+        return false;
       }
       
       // Delete metadata from cache
@@ -277,21 +238,69 @@ export class FileService {
   }
   
   /**
+   * Generate a presigned URL for direct file access (S3 only)
+   * @param fileId File ID
+   * @param expiresInSeconds URL expiration time in seconds
+   * @returns Presigned URL or null if not supported
+   */
+  public async getPresignedUrl(fileId: string, expiresInSeconds = 3600): Promise<string | null> {
+    try {
+      // Check if storage provider supports presigned URLs
+      if (!this.storageProvider.getPresignedUrl) {
+        logger.info('Presigned URLs not supported by current storage provider', { 
+          storageType: fileConfig.storageType 
+        });
+        return null;
+      }
+      
+      // Get metadata from cache to verify file exists
+      const metadata = await this.cache.get<FileMetadata>(`file:${fileId}`);
+      
+      if (!metadata) {
+        logger.warn('File metadata not found for presigned URL', { fileId });
+        return null;
+      }
+      
+      // Generate presigned URL
+      const url = await this.storageProvider.getPresignedUrl(fileId, expiresInSeconds);
+      
+      if (!url) {
+        logger.warn('Failed to generate presigned URL', { fileId });
+        return null;
+      }
+      
+      logger.info('Generated presigned URL', { fileId, expiresIn: expiresInSeconds });
+      
+      return url;
+    } catch (error) {
+      logger.error('Failed to generate presigned URL', { 
+        error: error instanceof Error ? error.message : 'Unknown error',
+        fileId
+      });
+      return null;
+    }
+  }
+
+  /**
    * Find a file by hash
    * @param hash File hash
-   * @returns File metadata if found
+   * @returns File metadata or null if not found
    */
   public async findFileByHash(hash: string): Promise<FileMetadata | null> {
     try {
-      // Get file ID from hash
       const fileId = await this.cache.get<string>(`file:hash:${hash}`);
       
       if (!fileId) {
         return null;
       }
       
-      // Get metadata from cache
       const metadata = await this.cache.get<FileMetadata>(`file:${fileId}`);
+      
+      if (!metadata) {
+        // Clean up orphaned hash reference
+        await this.cache.del(`file:hash:${hash}`);
+        return null;
+      }
       
       return metadata;
     } catch (error) {
@@ -315,11 +324,41 @@ export class FileService {
   ): Promise<FileMetadata[]> {
     try {
       // This is a simplified implementation
-      // In a real-world scenario, you would use a database for this
+      // In a real application, you would use a database or search engine
+      // to find files by tags more efficiently
+      
+      // For now, we'll just scan all keys with the 'files' prefix
+      const keys = await this.cache.keys('file:*');
       const results: FileMetadata[] = [];
       
-      // For now, we'll return an empty array
-      // In a real implementation, you would query your database
+      for (const key of keys) {
+        if (!key.startsWith('file:') || key.includes('hash:')) {
+          continue;
+        }
+        
+        const metadata = await this.cache.get<FileMetadata>(key);
+        
+        if (!metadata) {
+          continue;
+        }
+        
+        // Check if file has all the requested tags
+        if (!metadata.tags || !tags.every(tag => metadata.tags?.includes(tag))) {
+          continue;
+        }
+        
+        // Filter by tenant if specified
+        if (options.tenantId && metadata.tenantId !== options.tenantId) {
+          continue;
+        }
+        
+        // Filter by user if specified
+        if (options.userId && metadata.userId !== options.userId) {
+          continue;
+        }
+        
+        results.push(metadata);
+      }
       
       return results;
     } catch (error) {
@@ -332,24 +371,21 @@ export class FileService {
   }
   
   /**
-   * Get file path
-   * @param fileId File ID
-   * @returns Full file path
-   */
-  private getFilePath(fileId: string): string {
-    return path.join(this.baseStoragePath, fileId);
-  }
-  
-  /**
-   * Calculate file hash
+   * Calculate hash of file content
    * @param file File data
    * @returns SHA-256 hash
    */
   private async calculateHash(file: Blob | Buffer): Promise<string> {
     try {
-      const data = file instanceof Blob ? Buffer.from(await file.arrayBuffer()) : file;
       const hash = crypto.createHash('sha256');
-      hash.update(data);
+      
+      if (file instanceof Blob) {
+        const buffer = Buffer.from(await file.arrayBuffer());
+        hash.update(buffer);
+      } else {
+        hash.update(file);
+      }
+      
       return hash.digest('hex');
     } catch (error) {
       logger.error('Failed to calculate file hash', { 
@@ -366,21 +402,28 @@ export class FileService {
    * @param options Upload options
    */
   private validateFile(file: Blob | Buffer, filename: string, options: FileUploadOptions): void {
-    // Check file size
+    // Validate file size
     const size = file instanceof Blob ? file.size : file.length;
+    const maxSize = options.maxSizeBytes || fileConfig.maxSize;
     
-    if (options.maxSizeBytes && size > options.maxSizeBytes) {
-      throw new Error(`File size exceeds maximum allowed size (${options.maxSizeBytes} bytes)`);
+    if (size > maxSize) {
+      throw new Error(`File size exceeds maximum allowed size (${size} > ${maxSize})`);
     }
     
-    // Check MIME type
+    // Validate MIME type if specified
     if (options.validateMimeType && options.validateMimeType.length > 0) {
-      const mimeType = file instanceof Blob 
-        ? file.type 
-        : this.getMimeTypeFromFilename(filename);
+      const mimeType = file instanceof Blob ? file.type : this.getMimeTypeFromFilename(filename);
       
       if (!options.validateMimeType.includes(mimeType)) {
-        throw new Error(`Invalid file type: ${mimeType}. Allowed types: ${options.validateMimeType.join(', ')}`);
+        throw new Error(`File type ${mimeType} is not allowed`);
+      }
+    } else if (fileConfig.allowedTypes !== '*') {
+      // Check against global allowed types
+      const mimeType = file instanceof Blob ? file.type : this.getMimeTypeFromFilename(filename);
+      const allowedTypes = Array.isArray(fileConfig.allowedTypes) ? fileConfig.allowedTypes : [];
+      
+      if (!allowedTypes.includes(mimeType)) {
+        throw new Error(`File type ${mimeType} is not allowed`);
       }
     }
   }
@@ -391,39 +434,80 @@ export class FileService {
    * @returns MIME type
    */
   private getMimeTypeFromFilename(filename: string): string {
-    const extension = path.extname(filename).toLowerCase();
+    const extension = filename.split('.').pop()?.toLowerCase();
     
-    // Basic MIME type mapping
+    // Simple MIME type mapping
     const mimeTypes: Record<string, string> = {
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.png': 'image/png',
-      '.gif': 'image/gif',
-      '.webp': 'image/webp',
-      '.svg': 'image/svg+xml',
-      '.pdf': 'application/pdf',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.xls': 'application/vnd.ms-excel',
-      '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      '.ppt': 'application/vnd.ms-powerpoint',
-      '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      '.txt': 'text/plain',
-      '.csv': 'text/csv',
-      '.html': 'text/html',
-      '.css': 'text/css',
-      '.js': 'application/javascript',
-      '.json': 'application/json',
-      '.xml': 'application/xml',
-      '.zip': 'application/zip',
-      '.mp3': 'audio/mpeg',
-      '.mp4': 'video/mp4',
-      '.webm': 'video/webm',
-      '.avi': 'video/x-msvideo',
-      '.mov': 'video/quicktime',
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'gif': 'image/gif',
+      'webp': 'image/webp',
+      'svg': 'image/svg+xml',
+      'pdf': 'application/pdf',
+      'doc': 'application/msword',
+      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls': 'application/vnd.ms-excel',
+      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ppt': 'application/vnd.ms-powerpoint',
+      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'txt': 'text/plain',
+      'csv': 'text/csv',
+      'html': 'text/html',
+      'css': 'text/css',
+      'js': 'application/javascript',
+      'json': 'application/json',
+      'xml': 'application/xml',
+      'zip': 'application/zip',
+      'tar': 'application/x-tar',
+      'gz': 'application/gzip',
+      'mp3': 'audio/mpeg',
+      'mp4': 'video/mp4',
+      'webm': 'video/webm',
+      'ogg': 'audio/ogg',
+      'wav': 'audio/wav',
     };
     
-    return mimeTypes[extension] || 'application/octet-stream';
+    return extension && mimeTypes[extension] 
+      ? mimeTypes[extension] 
+      : 'application/octet-stream';
+  }
+
+  /**
+   * Get all file keys from cache
+   * @returns Array of file IDs
+   */
+  public async getAllFileKeys(): Promise<string[]> {
+    try {
+      const keys = await this.cache.keys('file:*');
+      
+      // Filter out hash keys and extract file IDs
+      return keys
+        .filter(key => key.startsWith('file:') && !key.includes('hash:'))
+        .map(key => key.replace('file:', ''));
+    } catch (error) {
+      logger.error('Failed to get all file keys', { 
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      return [];
+    }
+  }
+
+  /**
+   * Get file metadata by ID
+   * @param fileId File ID
+   * @returns File metadata or null if not found
+   */
+  public async getFileMetadata(fileId: string): Promise<FileMetadata | null> {
+    try {
+      return await this.cache.get<FileMetadata>(`file:${fileId}`);
+    } catch (error) {
+      logger.error('Failed to get file metadata', { 
+        error: error instanceof Error ? error.message : 'Unknown error',
+        fileId
+      });
+      return null;
+    }
   }
 }
 

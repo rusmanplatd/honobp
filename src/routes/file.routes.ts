@@ -34,6 +34,21 @@ router.get(
   fileController.getFileMetadata.bind(fileController)
 );
 
+// Get presigned URL for direct access (S3 only) - requires 'files:read' permission
+router.post(
+  '/:id/presigned-url',
+  permissionMiddleware(fileConfig.permissions.read),
+  fileController.getPresignedUrl.bind(fileController)
+);
+
+// Get storage information - requires 'files:read' permission
+router.get(
+  '/info',
+  permissionMiddleware(fileConfig.permissions.read),
+  cacheMiddleware({ ttl: 60, prefix: 'file:storage:info:' }),
+  fileController.getStorageInfo.bind(fileController)
+);
+
 // Delete file - requires 'files:delete' permission
 router.delete(
   '/:id',

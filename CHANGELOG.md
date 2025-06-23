@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Enhanced file storage system with multiple storage backends:
+  - Added S3-compatible storage support
+  - Storage provider abstraction for easy switching between providers
+  - Presigned URL generation for direct S3 file access
+  - Storage information API endpoint
+  - Updated file upload demo with S3 features
+  - Improved file metadata handling
 - File storage system with Bun's native file APIs:
   - Secure file upload and download with metadata
   - File deduplication using content hashing
@@ -101,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expanded documentation with comprehensive OAuth flow examples
 - Improved WebSocket manager with better connection handling and monitoring
 - Enhanced notification service with more delivery options and targeting capabilities
+- Refactored file service to use storage provider abstraction
+- Updated file-related documentation with S3 storage information
 
 ## [1.5.1] - 2025-06-22
 

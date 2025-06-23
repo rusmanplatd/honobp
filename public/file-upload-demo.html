@@ -210,6 +210,13 @@
         <p>Loading files...</p>
       </div>
     </div>
+    
+    <div class="card">
+      <h2>Storage Information</h2>
+      <div id="storageInfo">
+        <p>Loading storage information...</p>
+      </div>
+    </div>
   </div>
   
   <script>
@@ -249,6 +256,9 @@
         
         // Load files
         await loadFiles();
+        
+        // Load storage information
+        await getStorageInfo();
       } catch (error) {
         console.error('Initialization error:', error);
       }
@@ -425,52 +435,90 @@
       fileList.innerHTML = '';
       
       files.forEach(file => {
-        const fileItem = document.createElement('div');
-        fileItem.classList.add('file-item');
-        
-        const fileInfo = document.createElement('div');
-        fileInfo.innerHTML = `
-          <strong>${file.originalName}</strong>
-          <div>${formatFileSize(file.size)} - ${file.mimeType}</div>
-          <div>
-            ${file.tags ? file.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : ''}
-          </div>
-        `;
-        
-        const fileActions = document.createElement('div');
-        fileActions.classList.add('file-actions');
-        
-        const viewBtn = document.createElement('button');
-        viewBtn.classList.add('btn-view');
-        viewBtn.textContent = 'View';
-        viewBtn.onclick = () => {
-          window.open(`/api/files/${file.id}?inline=true`, '_blank');
-        };
-        
-        const downloadBtn = document.createElement('button');
-        downloadBtn.textContent = 'Download';
-        downloadBtn.onclick = () => {
-          window.open(`/api/files/${file.id}`, '_blank');
-        };
-        
-        const deleteBtn = document.createElement('button');
-        deleteBtn.classList.add('btn-delete');
-        deleteBtn.textContent = 'Delete';
-        deleteBtn.onclick = async () => {
-          if (confirm('Are you sure you want to delete this file?')) {
-            await deleteFile(file.id);
-          }
-        };
-        
-        fileActions.appendChild(viewBtn);
-        fileActions.appendChild(downloadBtn);
-        fileActions.appendChild(deleteBtn);
-        
-        fileItem.appendChild(fileInfo);
-        fileItem.appendChild(fileActions);
-        
+        const fileItem = renderFileItem(file);
         fileList.appendChild(fileItem);
       });
+    }
+    
+    // Function to render a file item
+    function renderFileItem(file) {
+      const fileItem = document.createElement('div');
+      fileItem.className = 'file-item';
+      
+      const fileInfo = document.createElement('div');
+      fileInfo.className = 'file-info';
+      
+      const fileName = document.createElement('h3');
+      fileName.textContent = file.originalName;
+      
+      const fileDetails = document.createElement('p');
+      fileDetails.innerHTML = `
+        Size: ${formatFileSize(file.size)}<br>
+        Type: ${file.mimeType}<br>
+        Storage: ${file.storageType || 'local'}<br>
+        Uploaded: ${new Date(file.createdAt).toLocaleString()}
+      `;
+      
+      const fileTags = document.createElement('div');
+      fileTags.className = 'tags-container';
+      
+      if (file.tags && file.tags.length > 0) {
+        file.tags.forEach(tag => {
+          const tagElement = document.createElement('span');
+          tagElement.className = 'tag';
+          tagElement.textContent = tag;
+          fileTags.appendChild(tagElement);
+        });
+      }
+      
+      fileInfo.appendChild(fileName);
+      fileInfo.appendChild(fileDetails);
+      fileInfo.appendChild(fileTags);
+      
+      const fileActions = document.createElement('div');
+      fileActions.className = 'file-actions';
+      
+      const viewBtn = document.createElement('button');
+      viewBtn.className = 'btn-view';
+      viewBtn.textContent = 'View';
+      viewBtn.addEventListener('click', () => {
+        window.open(`/api/files/${file.id}?inline=true`, '_blank');
+      });
+      
+      const downloadBtn = document.createElement('button');
+      downloadBtn.className = 'btn-view';
+      downloadBtn.textContent = 'Download';
+      downloadBtn.addEventListener('click', () => {
+        window.location.href = `/api/files/${file.id}`;
+      });
+      
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'btn-delete';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.addEventListener('click', () => {
+        deleteFile(file.id);
+      });
+      
+      fileActions.appendChild(viewBtn);
+      fileActions.appendChild(downloadBtn);
+      
+      // Add presigned URL button for S3 storage
+      if (file.storageType === 's3') {
+        const presignedBtn = document.createElement('button');
+        presignedBtn.className = 'btn-view';
+        presignedBtn.textContent = 'Get URL';
+        presignedBtn.addEventListener('click', () => {
+          getPresignedUrl(file.id);
+        });
+        fileActions.appendChild(presignedBtn);
+      }
+      
+      fileActions.appendChild(deleteBtn);
+      
+      fileItem.appendChild(fileInfo);
+      fileItem.appendChild(fileActions);
+      
+      return fileItem;
     }
     
     // Format file size
@@ -503,6 +551,69 @@
         }
       } catch (error) {
         showStatus(`Delete error: ${error.message}`, 'error');
+      }
+    }
+    
+    // Function to get a presigned URL
+    async function getPresignedUrl(fileId) {
+      try {
+        const response = await fetch(`/api/files/${fileId}/presigned-url`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ expiresIn: 3600 }) // 1 hour
+        });
+        
+        const data = await response.json();
+        
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to generate presigned URL');
+        }
+        
+        // Show the URL in a prompt so it can be copied
+        const urlInput = document.createElement('input');
+        urlInput.value = data.url;
+        document.body.appendChild(urlInput);
+        urlInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(urlInput);
+        
+        alert(`Presigned URL copied to clipboard! URL expires in ${data.expiresIn} seconds.`);
+      } catch (error) {
+        console.error('Error getting presigned URL:', error);
+        alert(`Error: ${error.message}`);
+      }
+    }
+    
+    // Function to get storage information
+    async function getStorageInfo() {
+      try {
+        const response = await fetch('/api/files/info', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+        
+        if (!response.ok) {
+          throw new Error('Failed to get storage information');
+        }
+        
+        const data = await response.json();
+        
+        const storageInfo = document.getElementById('storageInfo');
+        storageInfo.innerHTML = `
+          <p><strong>Storage Type:</strong> ${data.storageType}</p>
+          <p><strong>Total Files:</strong> ${data.totalFiles}</p>
+          <p><strong>Total Size:</strong> ${formatFileSize(data.totalSize)}</p>
+          ${data.storageType === 's3' ? `<p><strong>S3 Bucket:</strong> ${data.bucket}</p>` : ''}
+        `;
+      } catch (error) {
+        console.error('Error getting storage information:', error);
+        const storageInfo = document.getElementById('storageInfo');
+        storageInfo.innerHTML = `<p class="error">Error loading storage information: ${error.message}</p>`;
       }
     }
     

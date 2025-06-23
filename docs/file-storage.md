@@ -12,6 +12,8 @@ The file storage system provides a secure and efficient way to store and manage 
 - **MIME type detection and validation**: Automatically detect and validate file types.
 - **File size validation**: Enforce maximum file size limits.
 - **Permission-based access control**: Control access to files using the permission system.
+- **Multiple storage backends**: Support for local file system and S3-compatible storage.
+- **Presigned URLs**: Generate temporary URLs for direct access to files in S3 storage.
 - **RESTful API**: Simple API for file operations.
 
 ## Configuration
@@ -27,7 +29,7 @@ FILE_DEDUPLICATE=true
 FILE_STORAGE_TYPE=local
 ```
 
-For S3 storage (not yet implemented):
+For S3 storage:
 
 ```
 FILE_STORAGE_TYPE=s3
@@ -37,6 +39,8 @@ FILE_S3_ACCESS_KEY=your-access-key
 FILE_S3_SECRET_KEY=your-secret-key
 FILE_S3_ENDPOINT=https://s3.amazonaws.com
 ```
+
+The S3 endpoint can be customized for compatibility with S3-compatible services like MinIO, DigitalOcean Spaces, etc.
 
 ## API Endpoints
 
@@ -115,8 +119,31 @@ GET /api/files/:id/metadata
     "tags": ["profile", "avatar"],
     "metadata": {
       "description": "User profile picture"
-    }
+    },
+    "storageType": "s3"
   }
+}
+```
+
+### Get Presigned URL (S3 only)
+
+```
+POST /api/files/:id/presigned-url
+```
+
+**Request**:
+```json
+{
+  "expiresIn": 3600
+}
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "url": "https://your-bucket.s3.amazonaws.com/abc123?AWSAccessKeyId=...",
+  "expiresIn": 3600
 }
 ```
 
@@ -189,6 +216,9 @@ const metadata = await fileService.uploadFile(
 // Get a file
 const file = await fileService.getFile('abc123');
 
+// Generate a presigned URL (S3 only)
+const url = await fileService.getPresignedUrl('abc123', 3600); // Expires in 1 hour
+
 // Delete a file
 await fileService.deleteFile('abc123');
 
@@ -202,7 +232,7 @@ A demo page is available at `/file-upload-demo` to test the file storage system.
 
 ## Future Improvements
 
-- Implement S3 storage support
+- ~~Implement S3 storage support~~ ✅
 - Add file versioning
 - Implement file streaming for large files
 - Add image processing capabilities
