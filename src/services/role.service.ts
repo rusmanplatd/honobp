@@ -835,7 +835,7 @@ export async function getAllRolePermissions(roleId: string): Promise<Permission[
 /**
  * Create role from template
  */
-export async function createRoleFromTemplate(template: RoleTemplate, tenantId?: number): Promise<Role | null> {
+export async function createRoleFromTemplate(template: RoleTemplate, tenantId?: string): Promise<Role | null> {
   try {
     const roleName = tenantId ? `${template.name}-tenant-${tenantId}` : template.name;
     

@@ -502,20 +502,23 @@ export const getCurrentTenant = async (c: Context) => {
  */
 export const getTenantAnalytics = async (c: Context) => {
   try {
-    const tenantId = c.req.param('id');
+    const id = c.req.param('id');
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
     
-    const analytics = await tenantService.getTenantAnalytics(tenantId);
+    const analytics = await tenantService.getTenantAnalytics(id);
     
     if (!analytics) {
       return c.json({ error: 'Tenant not found or analytics unavailable' }, 404);
     }
     
-    return c.json({ analytics });
+    return c.json({
+      success: true,
+      data: analytics
+    });
   } catch (error) {
     logger.error('Error getting tenant analytics', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -533,19 +536,18 @@ export const bulkCreateTenants = async (c: Context) => {
   try {
     const data = await c.req.json();
     
-    if (!data.tenants || !Array.isArray(data.tenants)) {
-      return c.json({ error: 'Invalid request: tenants array is required' }, 400);
+    if (!Array.isArray(data.tenants)) {
+      return c.json({ error: 'Expected array of tenants' }, 400);
     }
     
     const result = await tenantService.bulkCreateTenants(data.tenants);
     
     return c.json({
-      success: result.success,
-      failed: result.failed,
-      summary: {
-        total: data.tenants.length,
-        successful: result.success.length,
-        failed: result.failed.length
+      success: true,
+      data: {
+        created: result.success.length,
+        failed: result.failed.length,
+        results: result
       }
     });
   } catch (error) {
@@ -558,28 +560,29 @@ export const bulkCreateTenants = async (c: Context) => {
 };
 
 /**
- * Archive a tenant
+ * Archive tenant
  */
 export const archiveTenant = async (c: Context) => {
   try {
-    const tenantId = c.req.param('id');
-    const data = await c.req.json().catch(() => ({}));
+    const id = c.req.param('id');
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
     
-    const success = await tenantService.archiveTenant(tenantId, data.reason);
+    const body = await c.req.json().catch(() => ({}));
+    const archiveReason = body.reason;
+    
+    const success = await tenantService.archiveTenant(id, archiveReason);
     
     if (!success) {
       return c.json({ error: 'Failed to archive tenant or tenant not found' }, 404);
     }
     
-    return c.json({ 
-      message: 'Tenant archived successfully',
-      tenantId,
-      reason: data.reason || 'Manual archive'
+    return c.json({
+      success: true,
+      message: 'Tenant archived successfully'
     });
   } catch (error) {
     logger.error('Error archiving tenant', {
@@ -592,26 +595,26 @@ export const archiveTenant = async (c: Context) => {
 };
 
 /**
- * Restore an archived tenant
+ * Restore tenant
  */
 export const restoreTenant = async (c: Context) => {
   try {
-    const tenantId = c.req.param('id');
+    const id = c.req.param('id');
     
     // Validate ULID format
-    if (!isValidUlid(tenantId)) {
+    if (!isValidUlid(id)) {
       return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
     
-    const success = await tenantService.restoreTenant(tenantId);
+    const success = await tenantService.restoreTenant(id);
     
     if (!success) {
-      return c.json({ error: 'Failed to restore tenant or tenant not found/not archived' }, 404);
+      return c.json({ error: 'Failed to restore tenant or tenant not found' }, 404);
     }
     
-    return c.json({ 
-      message: 'Tenant restored successfully',
-      tenantId
+    return c.json({
+      success: true,
+      message: 'Tenant restored successfully'
     });
   } catch (error) {
     logger.error('Error restoring tenant', {

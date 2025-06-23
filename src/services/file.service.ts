@@ -584,7 +584,7 @@ export async function checkFileAccess(
   fileId: string,
   userId: string,
   requiredPermission: string,
-  tenantId?: number
+  tenantId?: string
 ): Promise<boolean> {
   try {
     const metadata = await getFileMetadata(fileId);

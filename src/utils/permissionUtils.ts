@@ -25,7 +25,7 @@ export async function checkResourceAccess(
   resource: string,
   action: string,
   context: Record<string, any> = {},
-  tenantId?: number
+  tenantId?: string
 ): Promise<PermissionCheckResult> {
   try {
     // Build permission strings to check

@@ -7,7 +7,7 @@ import { env } from '../config/env';
 // Define the WebSocket data type
 export interface WebSocketData {
   userId: string;
-  tenantId?: number;
+  tenantId?: string;
   clientId: string;
   token: string;
   permissions?: string[];
@@ -600,7 +600,7 @@ class WebSocketManager {
   /**
    * Send notification to users with a specific permission
    */
-  sendNotificationByPermission(permission: string, notification: any, tenantId?: number): number {
+  sendNotificationByPermission(permission: string, notification: any, tenantId?: string): number {
     let sentCount = 0;
     
     for (const [clientId, client] of this.clients.entries()) {

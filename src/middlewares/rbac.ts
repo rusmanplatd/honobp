@@ -1,436 +1,695 @@
 /**
- * RBAC Middleware
+ * Enhanced RBAC (Role-Based Access Control) Middleware
  * 
- * Provides advanced role-based access control with audit logging,
- * conditional permissions, and security monitoring.
+ * Provides advanced permission checking with conditional logic,
+ * comprehensive audit logging, rate limiting, and security monitoring.
  */
 
 import type { Context, Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import * as permissionService from '../services/permission.service';
-import { logger } from '../utils/observability';
 import { db } from '../db';
-import { userRoles, rolePermissions, permissions, conditionalPermissions } from '../db/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { 
+  users, 
+  roles, 
+  permissions, 
+  rolePermissions, 
+  userRoles, 
+  userPermissions,
+  conditionalPermissions,
+  permissionPolicies
+} from '../db/schema';
+import { eq, and, or, inArray, sql } from 'drizzle-orm';
+import { logger } from '../utils/observability';
+import { cache } from '../config/cache';
 
+// Rate limiting for permission checks
+const permissionCheckLimiter = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
+const RATE_LIMIT_MAX_CHECKS = 100; // Max permission checks per minute per user
+
+// Audit log types
+export interface PermissionAuditLog {
+  userId: string;
+  tenantId?: string;
+  permission: string;
+  resource?: string;
+  action: string;
+  granted: boolean;
+  reason: string;
+  context: Record<string, any>;
+  timestamp: Date;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+// Permission check context
 export interface PermissionContext {
   userId: string;
   tenantId?: string;
   resource?: string;
-  action?: string;
+  resourceId?: string;
+  action: string;
   conditions?: Record<string, any>;
+  metadata?: Record<string, any>;
 }
 
-export interface AuditLog {
-  userId: string;
-  tenantId?: string;
-  action: string;
-  resource: string;
-  permission: string;
+// Permission check result
+export interface PermissionResult {
   granted: boolean;
-  timestamp: Date;
-  ipAddress?: string;
-  userAgent?: string;
-  conditions?: Record<string, any>;
+  reason: string;
+  effectivePermissions: string[];
+  conditionalChecks?: Array<{
+    condition: string;
+    passed: boolean;
+    reason: string;
+  }>;
+  cacheHit: boolean;
+  checkDuration: number;
 }
 
 /**
- * Enhanced permission middleware with audit logging
+ * Enhanced RBAC middleware factory
  */
-export const enhancedPermissionMiddleware = (
-  permission: string,
+export function rbacMiddleware(
+  requiredPermission: string,
   options: {
     resource?: string;
+    action?: string;
+    allowConditional?: boolean;
+    skipCache?: boolean;
     auditLog?: boolean;
-    conditions?: (ctx: Context) => Record<string, any>;
+    rateLimitBypass?: boolean;
   } = {}
-) => {
+) {
   return async (c: Context, next: Next) => {
     const startTime = Date.now();
     
     try {
-      const userId = c.get('userId');
-      const tenantId = c.get('tenantId');
+      // Extract user and tenant info
+      const userId = c.get('userId') as string;
+      const tenantId = c.get('tenantId') as string | undefined;
       
       if (!userId) {
-        throw new HTTPException(401, { message: 'Unauthorized' });
+        throw new HTTPException(401, { message: 'Authentication required' });
       }
-
+      
+      // Rate limiting check
+      if (!options.rateLimitBypass && !checkRateLimit(userId)) {
+        await logSecurityEvent(c, 'RATE_LIMIT_EXCEEDED', {
+          userId,
+          permission: requiredPermission,
+          attempts: permissionCheckLimiter.get(userId)?.count || 0
+        });
+        throw new HTTPException(429, { message: 'Too many permission checks' });
+      }
+      
+      // Build permission context
       const context: PermissionContext = {
         userId,
         tenantId,
         resource: options.resource,
-        action: permission,
-        conditions: options.conditions ? options.conditions(c) : undefined
-      };
-
-      // Check permission with enhanced logic
-      const hasPermission = await checkEnhancedPermission(context, permission);
-      
-      // Audit logging if enabled
-      if (options.auditLog !== false) {
-        await logPermissionCheck({
-          userId,
-          tenantId,
-          action: permission,
-          resource: options.resource || 'unknown',
-          permission,
-          granted: hasPermission,
-          timestamp: new Date(),
-          ipAddress: c.req.header('x-forwarded-for') || c.req.header('x-real-ip'),
+        action: options.action || 'access',
+        conditions: extractConditions(c),
+        metadata: {
+          route: c.req.path,
+          method: c.req.method,
           userAgent: c.req.header('user-agent'),
-          conditions: context.conditions
-        });
+          ipAddress: getClientIP(c),
+        }
+      };
+      
+      // Check permission
+      const result = await checkPermission(requiredPermission, context, options);
+      
+      // Audit logging
+      if (options.auditLog !== false) {
+        await logPermissionCheck(context, requiredPermission, result);
       }
-
-      if (!hasPermission) {
+      
+      // Security monitoring
+      await monitorSecurityEvents(context, result);
+      
+      if (!result.granted) {
         throw new HTTPException(403, { 
-          message: `Permission denied: ${permission} required`
+          message: 'Access denied',
+          cause: result.reason 
         });
       }
-
-      // Add performance tracking
-      const duration = Date.now() - startTime;
-      if (duration > 1000) {
-        logger.warn('Slow permission check detected', {
-          permission,
-          userId,
-          tenantId,
-          duration
-        });
-      }
-
+      
+      // Add permission info to context for downstream use
+      c.set('permissionResult', result);
+      c.set('effectivePermissions', result.effectivePermissions);
+      
       await next();
     } catch (error) {
       if (error instanceof HTTPException) {
         throw error;
       }
-      logger.error('Enhanced permission middleware error:', {
+      
+      logger.error('RBAC middleware error:', {
         error: error instanceof Error ? error.message : 'Unknown error',
-        permission,
-        userId: c.get('userId')
+        stack: error instanceof Error ? error.stack : undefined,
+        userId: c.get('userId'),
+        permission: requiredPermission,
+        path: c.req.path
       });
-      throw new HTTPException(500, { message: 'Internal server error' });
+      
+      throw new HTTPException(500, { message: 'Permission check failed' });
     }
   };
-};
+}
 
 /**
- * Check permission with conditional logic and inheritance
+ * Check if user has permission with advanced logic
  */
-async function checkEnhancedPermission(
+export async function checkPermission(
+  permission: string,
   context: PermissionContext,
-  permissionName: string
-): Promise<boolean> {
+  options: {
+    allowConditional?: boolean;
+    skipCache?: boolean;
+  } = {}
+): Promise<PermissionResult> {
+  const startTime = Date.now();
+  
   try {
-    // First check basic permission
-    const hasBasicPermission = await permissionService.userHasPermission(
-      context.userId,
-      permissionName,
+    // Check cache first
+    if (!options.skipCache) {
+      const cached = await getCachedPermission(context.userId, permission, context.tenantId);
+      if (cached) {
+        return {
+          ...cached,
+          cacheHit: true,
+          checkDuration: Date.now() - startTime
+        };
+      }
+    }
+    
+    // Get user's effective permissions
+    const effectivePermissions = await getUserEffectivePermissions(
+      context.userId, 
       context.tenantId
     );
-
-    if (!hasBasicPermission) {
-      return false;
+    
+    // Direct permission check
+    if (effectivePermissions.includes(permission) || effectivePermissions.includes('*')) {
+      const result: PermissionResult = {
+        granted: true,
+        reason: 'Direct permission granted',
+        effectivePermissions,
+        cacheHit: false,
+        checkDuration: Date.now() - startTime
+      };
+      
+      await cachePermissionResult(context.userId, permission, context.tenantId, result);
+      return result;
     }
-
-    // Check conditional permissions if conditions are provided
-    if (context.conditions) {
-      const hasConditionalPermission = await checkConditionalPermissions(
-        context.userId,
-        permissionName,
-        context.conditions,
-        context.tenantId
+    
+    // Pattern matching for hierarchical permissions
+    const matchedPermission = findMatchingPermission(permission, effectivePermissions);
+    if (matchedPermission) {
+      const result: PermissionResult = {
+        granted: true,
+        reason: `Pattern matched: ${matchedPermission}`,
+        effectivePermissions,
+        cacheHit: false,
+        checkDuration: Date.now() - startTime
+      };
+      
+      await cachePermissionResult(context.userId, permission, context.tenantId, result);
+      return result;
+    }
+    
+    // Conditional permission check
+    if (options.allowConditional) {
+      const conditionalResult = await checkConditionalPermissions(
+        permission,
+        context,
+        effectivePermissions
       );
       
-      if (!hasConditionalPermission) {
-        return false;
+      if (conditionalResult.granted) {
+        await cachePermissionResult(context.userId, permission, context.tenantId, conditionalResult);
+        return {
+          ...conditionalResult,
+          checkDuration: Date.now() - startTime
+        };
       }
     }
-
-    return true;
+    
+    // Permission denied
+    const result: PermissionResult = {
+      granted: false,
+      reason: 'Permission not found',
+      effectivePermissions,
+      cacheHit: false,
+      checkDuration: Date.now() - startTime
+    };
+    
+    await cachePermissionResult(context.userId, permission, context.tenantId, result);
+    return result;
+    
   } catch (error) {
-    logger.error('Error in enhanced permission check:', {
+    logger.error('Permission check error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      permission,
       context
     });
-    return false;
+    
+    return {
+      granted: false,
+      reason: 'Permission check failed',
+      effectivePermissions: [],
+      cacheHit: false,
+      checkDuration: Date.now() - startTime
+    };
   }
 }
 
 /**
- * Check conditional permissions based on context
+ * Get user's effective permissions from all sources
+ */
+async function getUserEffectivePermissions(
+  userId: string,
+  tenantId?: string
+): Promise<string[]> {
+  const permissions = new Set<string>();
+  
+  // Get direct user permissions
+  const directPermissions = await db
+    .select({ permission: permissions })
+    .from(userPermissions)
+    .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
+    .where(
+      and(
+        eq(userPermissions.userId, userId),
+        tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
+      )
+    );
+  
+  directPermissions.forEach(dp => permissions.add(dp.permission.name));
+  
+  // Get role-based permissions
+  const rolePermissionsList = await db
+    .select({ permission: permissions })
+    .from(userRoles)
+    .innerJoin(rolePermissions, eq(userRoles.roleId, rolePermissions.roleId))
+    .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+    .where(
+      and(
+        eq(userRoles.userId, userId),
+        tenantId ? eq(userRoles.tenantId, tenantId) : undefined
+      )
+    );
+  
+  rolePermissionsList.forEach(rp => permissions.add(rp.permission.name));
+  
+  return Array.from(permissions);
+}
+
+/**
+ * Check conditional permissions
  */
 async function checkConditionalPermissions(
-  userId: string,
-  permissionName: string,
-  conditions: Record<string, any>,
-  tenantId?: string
-): Promise<boolean> {
-  try {
-    // Get user's roles
-    const userRolesList = await db
-      .select({ roleId: userRoles.roleId })
-      .from(userRoles)
-      .where(
-        and(
-          eq(userRoles.userId, userId),
-          tenantId ? eq(userRoles.tenantId, tenantId) : undefined
-        )
-      );
-
-    const roleIds = userRolesList.map(ur => ur.roleId);
-    
-    if (roleIds.length === 0) {
-      return true; // No conditional restrictions
-    }
-
-    // Get conditional permissions for the user's roles
-    const conditionalPermissionsList = await db
-      .select()
-      .from(conditionalPermissions)
-      .innerJoin(permissions, eq(conditionalPermissions.permissionId, permissions.id))
-      .where(
-        and(
-          eq(permissions.name, permissionName),
-          sql`${conditionalPermissions.roleId} = ANY(${roleIds})`,
-          eq(conditionalPermissions.active, true)
-        )
-      );
-
-    // If no conditional permissions found, allow access
-    if (conditionalPermissionsList.length === 0) {
-      return true;
-    }
-
-    // Evaluate each conditional permission
-    for (const condPerm of conditionalPermissionsList) {
-      const condition = condPerm.conditional_permissions.condition;
-      
-      if (evaluateCondition(condition, conditions)) {
-        return true;
-      }
-    }
-
-    return false;
-  } catch (error) {
-    logger.error('Error checking conditional permissions:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      userId,
-      permissionName,
-      conditions
-    });
-    return false;
-  }
-}
-
-/**
- * Evaluate a condition against provided context
- */
-function evaluateCondition(
-  condition: any,
-  context: Record<string, any>
-): boolean {
-  try {
-    if (!condition || typeof condition !== 'object') {
-      return true;
-    }
-
-    const { type, field, operator, value, conditions: subConditions } = condition;
-
-    switch (type) {
-      case 'simple':
-        return evaluateSimpleCondition(field, operator, value, context);
-      
-      case 'and':
-        return subConditions?.every((cond: any) => evaluateCondition(cond, context)) ?? true;
-      
-      case 'or':
-        return subConditions?.some((cond: any) => evaluateCondition(cond, context)) ?? true;
-      
-      case 'not':
-        return !evaluateCondition(subConditions?.[0], context);
-      
-      default:
-        logger.warn('Unknown condition type:', { type, condition });
-        return true;
-    }
-  } catch (error) {
-    logger.error('Error evaluating condition:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      condition,
-      context
-    });
-    return false;
-  }
-}
-
-/**
- * Evaluate a simple condition
- */
-function evaluateSimpleCondition(
-  field: string,
-  operator: string,
-  expectedValue: any,
-  context: Record<string, any>
-): boolean {
-  const actualValue = context[field];
-
-  switch (operator) {
-    case 'equals':
-    case '==':
-      return actualValue === expectedValue;
-    
-    case 'not_equals':
-    case '!=':
-      return actualValue !== expectedValue;
-    
-    case 'greater_than':
-    case '>':
-      return actualValue > expectedValue;
-    
-    case 'less_than':
-    case '<':
-      return actualValue < expectedValue;
-    
-    case 'greater_or_equal':
-    case '>=':
-      return actualValue >= expectedValue;
-    
-    case 'less_or_equal':
-    case '<=':
-      return actualValue <= expectedValue;
-    
-    case 'in':
-      return Array.isArray(expectedValue) && expectedValue.includes(actualValue);
-    
-    case 'not_in':
-      return Array.isArray(expectedValue) && !expectedValue.includes(actualValue);
-    
-    case 'contains':
-      return typeof actualValue === 'string' && actualValue.includes(expectedValue);
-    
-    case 'starts_with':
-      return typeof actualValue === 'string' && actualValue.startsWith(expectedValue);
-    
-    case 'ends_with':
-      return typeof actualValue === 'string' && actualValue.endsWith(expectedValue);
-    
-    case 'regex':
-      return typeof actualValue === 'string' && new RegExp(expectedValue).test(actualValue);
-    
-    default:
-      logger.warn('Unknown operator:', { operator, field, expectedValue, actualValue });
-      return true;
-  }
-}
-
-/**
- * Log permission check for audit purposes
- */
-async function logPermissionCheck(auditLog: AuditLog): Promise<void> {
-  try {
-    // In a real implementation, you would store this in an audit table
-    // For now, we'll use structured logging
-    logger.info('Permission check audit', {
-      type: 'permission_audit',
-      userId: auditLog.userId,
-      tenantId: auditLog.tenantId,
-      action: auditLog.action,
-      resource: auditLog.resource,
-      permission: auditLog.permission,
-      granted: auditLog.granted,
-      timestamp: auditLog.timestamp,
-      ipAddress: auditLog.ipAddress,
-      userAgent: auditLog.userAgent,
-      conditions: auditLog.conditions
-    });
-
-    // You could also increment metrics here
-    // metrics.increment('rbac.permission_checks.total', {
-    //   granted: auditLog.granted.toString(),
-    //   permission: auditLog.permission
-    // });
-  } catch (error) {
-    logger.error('Error logging permission check:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      auditLog
-    });
-  }
-}
-
-/**
- * Middleware for rate limiting permission checks per user
- */
-export const permissionRateLimitMiddleware = (
-  maxChecksPerMinute: number = 60
-) => {
-  const userChecks = new Map<string, { count: number; resetTime: number }>();
+  permission: string,
+  context: PermissionContext,
+  effectivePermissions: string[]
+): Promise<PermissionResult> {
+  const conditionalChecks: PermissionResult['conditionalChecks'] = [];
   
-  return async (c: Context, next: Next) => {
-    const userId = c.get('userId');
+  // Get conditional permissions for this user/permission
+  const conditionalPerms = await db
+    .select()
+    .from(conditionalPermissions)
+    .where(
+      and(
+        eq(conditionalPermissions.userId, context.userId),
+        eq(conditionalPermissions.permission, permission),
+        context.tenantId ? eq(conditionalPermissions.tenantId, context.tenantId) : undefined
+      )
+    );
+  
+  for (const condPerm of conditionalPerms) {
+    const condition = JSON.parse(condPerm.condition);
+    const passed = evaluateCondition(condition, context);
     
-    if (!userId) {
-      await next();
-      return;
+    conditionalChecks.push({
+      condition: condPerm.condition,
+      passed,
+      reason: passed ? 'Condition met' : 'Condition not met'
+    });
+    
+    if (passed) {
+      return {
+        granted: true,
+        reason: 'Conditional permission granted',
+        effectivePermissions,
+        conditionalChecks,
+        cacheHit: false,
+        checkDuration: 0
+      };
     }
-
-    const now = Date.now();
-    const userKey = `${userId}:${c.get('tenantId') || 'global'}`;
-    const userCheck = userChecks.get(userKey);
-    
-    if (!userCheck || now > userCheck.resetTime) {
-      userChecks.set(userKey, {
-        count: 1,
-        resetTime: now + 60000 // 1 minute
-      });
-    } else {
-      userCheck.count++;
-      
-      if (userCheck.count > maxChecksPerMinute) {
-        logger.warn('Permission check rate limit exceeded', {
-          userId,
-          tenantId: c.get('tenantId'),
-          count: userCheck.count,
-          limit: maxChecksPerMinute
-        });
-        
-        throw new HTTPException(429, { 
-          message: 'Rate limit exceeded for permission checks' 
-        });
-      }
-    }
-    
-    await next();
+  }
+  
+  return {
+    granted: false,
+    reason: 'No conditional permissions matched',
+    effectivePermissions,
+    conditionalChecks,
+    cacheHit: false,
+    checkDuration: 0
   };
-};
+}
 
 /**
- * Middleware to check for suspicious permission patterns
+ * Evaluate a condition against the context
  */
-export const securityMonitoringMiddleware = async (c: Context, next: Next) => {
-  const userId = c.get('userId');
-  const tenantId = c.get('tenantId');
-  const path = c.req.path;
-  const method = c.req.method;
-  
+function evaluateCondition(condition: any, context: PermissionContext): boolean {
   try {
-    await next();
+    // Simple condition evaluation
+    // In a real implementation, this would be more sophisticated
+    
+    if (condition.type === 'time_range') {
+      const now = new Date();
+      const start = new Date(condition.start);
+      const end = new Date(condition.end);
+      return now >= start && now <= end;
+    }
+    
+    if (condition.type === 'resource_owner') {
+      return context.conditions?.resourceOwnerId === context.userId;
+    }
+    
+    if (condition.type === 'ip_range') {
+      const userIP = context.metadata?.ipAddress;
+      return userIP && condition.allowedIPs.includes(userIP);
+    }
+    
+    if (condition.type === 'custom') {
+      // Evaluate custom JavaScript condition (be very careful with this)
+      // This is a simplified example - real implementation would need sandboxing
+      const func = new Function('context', `return ${condition.expression}`);
+      return func(context);
+    }
+    
+    return false;
   } catch (error) {
-    // Log security events for failed permission checks
-    if (error instanceof HTTPException && error.status === 403) {
-      logger.warn('Permission denied - potential security event', {
-        type: 'security_event',
-        userId,
-        tenantId,
-        path,
-        method,
-        timestamp: new Date(),
-        ipAddress: c.req.header('x-forwarded-for') || c.req.header('x-real-ip'),
-        userAgent: c.req.header('user-agent')
+    logger.error('Condition evaluation error:', { error, condition, context });
+    return false;
+  }
+}
+
+/**
+ * Find matching permission using pattern matching
+ */
+function findMatchingPermission(
+  requested: string,
+  available: string[]
+): string | null {
+  // Exact match
+  if (available.includes(requested)) {
+    return requested;
+  }
+  
+  // Wildcard patterns
+  for (const perm of available) {
+    if (perm.endsWith('*')) {
+      const prefix = perm.slice(0, -1);
+      if (requested.startsWith(prefix)) {
+        return perm;
+      }
+    }
+    
+    if (perm.includes('*')) {
+      const regex = new RegExp(perm.replace(/\*/g, '.*'));
+      if (regex.test(requested)) {
+        return perm;
+      }
+    }
+  }
+  
+  return null;
+}
+
+/**
+ * Rate limiting check
+ */
+function checkRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const userLimit = permissionCheckLimiter.get(userId);
+  
+  if (!userLimit || now > userLimit.resetTime) {
+    permissionCheckLimiter.set(userId, {
+      count: 1,
+      resetTime: now + RATE_LIMIT_WINDOW
+    });
+    return true;
+  }
+  
+  if (userLimit.count >= RATE_LIMIT_MAX_CHECKS) {
+    return false;
+  }
+  
+  userLimit.count++;
+  return true;
+}
+
+/**
+ * Cache permission result
+ */
+async function cachePermissionResult(
+  userId: string,
+  permission: string,
+  tenantId: string | undefined,
+  result: PermissionResult
+): Promise<void> {
+  try {
+    const key = `perm:${userId}:${permission}:${tenantId || 'global'}`;
+    await cache.set(key, JSON.stringify(result), 300); // 5 minutes TTL
+  } catch (error) {
+    logger.error('Permission cache error:', { error, userId, permission });
+  }
+}
+
+/**
+ * Get cached permission result
+ */
+async function getCachedPermission(
+  userId: string,
+  permission: string,
+  tenantId: string | undefined
+): Promise<PermissionResult | null> {
+  try {
+    const key = `perm:${userId}:${permission}:${tenantId || 'global'}`;
+    const cached = await cache.get(key);
+    return cached ? JSON.parse(cached) : null;
+  } catch (error) {
+    logger.error('Permission cache retrieval error:', { error, userId, permission });
+    return null;
+  }
+}
+
+/**
+ * Log permission check for audit
+ */
+async function logPermissionCheck(
+  context: PermissionContext,
+  permission: string,
+  result: PermissionResult
+): Promise<void> {
+  try {
+    const auditLog: PermissionAuditLog = {
+      userId: context.userId,
+      tenantId: context.tenantId,
+      permission,
+      resource: context.resource,
+      action: context.action,
+      granted: result.granted,
+      reason: result.reason,
+      context: {
+        effectivePermissions: result.effectivePermissions,
+        conditionalChecks: result.conditionalChecks,
+        cacheHit: result.cacheHit,
+        checkDuration: result.checkDuration,
+        ...context.metadata
+      },
+      timestamp: new Date(),
+      ipAddress: context.metadata?.ipAddress,
+      userAgent: context.metadata?.userAgent
+    };
+    
+    // In a real implementation, this would go to a dedicated audit log system
+    logger.info('Permission check audit', auditLog);
+    
+    // Store in database for compliance
+    // await storeAuditLog(auditLog);
+    
+  } catch (error) {
+    logger.error('Audit logging error:', { error, context, permission });
+  }
+}
+
+/**
+ * Monitor for security events
+ */
+async function monitorSecurityEvents(
+  context: PermissionContext,
+  result: PermissionResult
+): Promise<void> {
+  try {
+    // Monitor for suspicious patterns
+    if (!result.granted) {
+      await checkForSuspiciousActivity(context);
+    }
+    
+    // Monitor for privilege escalation attempts
+    if (context.action === 'admin' || context.resource === 'admin') {
+      await logSecurityEvent(null, 'ADMIN_ACCESS_ATTEMPT', {
+        userId: context.userId,
+        granted: result.granted,
+        resource: context.resource,
+        action: context.action
       });
     }
     
-    throw error;
+  } catch (error) {
+    logger.error('Security monitoring error:', { error, context });
   }
-}; 
+}
+
+/**
+ * Check for suspicious activity patterns
+ */
+async function checkForSuspiciousActivity(context: PermissionContext): Promise<void> {
+  const userId = context.userId;
+  const timeWindow = 5 * 60 * 1000; // 5 minutes
+  
+  // This would typically query a more sophisticated audit log system
+  // For now, we'll use a simple in-memory counter
+  const key = `failed_perms:${userId}`;
+  const current = await cache.get(key);
+  const count = current ? parseInt(current) + 1 : 1;
+  
+  await cache.set(key, count.toString(), timeWindow / 1000);
+  
+  if (count > 10) { // Threshold for suspicious activity
+    await logSecurityEvent(null, 'SUSPICIOUS_PERMISSION_ACTIVITY', {
+      userId,
+      failedAttempts: count,
+      timeWindow: timeWindow / 1000,
+      lastAttempt: {
+        permission: context.resource,
+        action: context.action,
+        ipAddress: context.metadata?.ipAddress
+      }
+    });
+  }
+}
+
+/**
+ * Log security events
+ */
+async function logSecurityEvent(
+  c: Context | null,
+  eventType: string,
+  details: Record<string, any>
+): Promise<void> {
+  try {
+    const securityEvent = {
+      type: eventType,
+      timestamp: new Date(),
+      details,
+      severity: getSeverityLevel(eventType),
+      source: 'rbac_middleware'
+    };
+    
+    logger.warn(`Security event: ${eventType}`, securityEvent);
+    
+    // TODO: In production, this would integrate with security monitoring systems
+    // await sendToSecurityMonitoring(securityEvent);
+    
+  } catch (error) {
+    logger.error('Security event logging error:', { error, eventType, details });
+  }
+}
+
+/**
+ * Get severity level for security events
+ */
+function getSeverityLevel(eventType: string): 'low' | 'medium' | 'high' | 'critical' {
+  const severityMap: Record<string, 'low' | 'medium' | 'high' | 'critical'> = {
+    'RATE_LIMIT_EXCEEDED': 'medium',
+    'SUSPICIOUS_PERMISSION_ACTIVITY': 'high',
+    'ADMIN_ACCESS_ATTEMPT': 'medium',
+    'PRIVILEGE_ESCALATION': 'critical'
+  };
+  
+  return severityMap[eventType] || 'low';
+}
+
+/**
+ * Extract conditions from request context
+ */
+function extractConditions(c: Context): Record<string, any> {
+  return {
+    resourceOwnerId: c.req.query('resourceOwnerId'),
+    departmentId: c.req.query('departmentId'),
+    projectId: c.req.query('projectId'),
+    // Add more context extraction as needed
+  };
+}
+
+/**
+ * Get client IP address
+ */
+function getClientIP(c: Context): string {
+  return (
+    c.req.header('x-forwarded-for') ||
+    c.req.header('x-real-ip') ||
+    c.req.header('cf-connecting-ip') ||
+    'unknown'
+  );
+}
+
+/**
+ * Bulk permission check for multiple permissions
+ */
+export async function checkMultiplePermissions(
+  permissions: string[],
+  context: PermissionContext,
+  options: { requireAll?: boolean } = {}
+): Promise<{
+  granted: boolean;
+  results: Record<string, PermissionResult>;
+  summary: {
+    total: number;
+    granted: number;
+    denied: number;
+  };
+}> {
+  const results: Record<string, PermissionResult> = {};
+  let grantedCount = 0;
+  
+  for (const permission of permissions) {
+    const result = await checkPermission(permission, context);
+    results[permission] = result;
+    
+    if (result.granted) {
+      grantedCount++;
+    }
+  }
+  
+  const granted = options.requireAll 
+    ? grantedCount === permissions.length
+    : grantedCount > 0;
+  
+  return {
+    granted,
+    results,
+    summary: {
+      total: permissions.length,
+      granted: grantedCount,
+      denied: permissions.length - grantedCount
+    }
+  };
+} 
