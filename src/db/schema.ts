@@ -22,6 +22,12 @@ export const tenants = pgTable('tenants', {
   parentId: varchar('parent_id', { length: 26 }), // Reference added later
   inheritSettings: boolean('inherit_settings').default(true),
   lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  tier: varchar('tier', { length: 50 }).default('free'),
+  plan: varchar('plan', { length: 50 }),
+  industry: varchar('industry', { length: 100 }),
+  size: varchar('size', { length: 50 }),
+  region: varchar('region', { length: 100 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: char('created_by', { length: 26 }),
@@ -33,6 +39,12 @@ export const tenants = pgTable('tenants', {
     statusIdx: index('idx_tenants_status').on(table.status),
     parentIdIdx: index('idx_tenants_parent_id').on(table.parentId),
     lastActivityAtIdx: index('idx_tenants_last_activity_at').on(table.lastActivityAt),
+    expiresAtIdx: index('idx_tenants_expires_at').on(table.expiresAt),
+    tierIdx: index('idx_tenants_tier').on(table.tier),
+    planIdx: index('idx_tenants_plan').on(table.plan),
+    industryIdx: index('idx_tenants_industry').on(table.industry),
+    regionIdx: index('idx_tenants_region').on(table.region),
+    createdByIdx: index('idx_tenants_created_by').on(table.createdBy),
   };
 });
 
@@ -64,6 +76,8 @@ export const users = pgTable('users', {
   socialLinks: jsonb('social_links').default('{}'),
   skills: jsonb('skills').default('[]'),
   lastWebsocketConnection: timestamp('last_websocket_connection', { withTimezone: true }),
+  preferredLanguage: varchar('preferred_language', { length: 10 }).default('en'),
+  preferredTimezone: varchar('preferred_timezone', { length: 50 }).default('UTC'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: char('created_by', { length: 26 }),
@@ -78,6 +92,12 @@ export const users = pgTable('users', {
     lastLoginAtIdx: index('idx_users_last_login_at').on(table.lastLoginAt),
     emailVerificationTokenIdx: index('idx_users_email_verification_token').on(table.emailVerificationToken),
     lockedUntilIdx: index('idx_users_locked_until').on(table.lockedUntil),
+    phoneIdx: index('idx_users_phone').on(table.phone),
+    locationIdx: index('idx_users_location').on(table.location),
+    titleIdx: index('idx_users_title').on(table.title),
+    createdAtIdx: index('idx_users_created_at').on(table.createdAt),
+    preferredLanguageIdx: index('idx_users_preferred_language').on(table.preferredLanguage),
+    lastWebsocketConnectionIdx: index('idx_users_last_websocket_connection').on(table.lastWebsocketConnection),
   };
 });
 
@@ -95,7 +115,11 @@ const addAuditFields = () => {
 // This is done separately to avoid circular reference issues
 sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES ${tenants} (id) ON DELETE SET NULL`;
 
-
+// Add foreign key constraints for audit fields
+sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_created_by_fkey FOREIGN KEY (created_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
+sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
+sql`ALTER TABLE ${users} ADD CONSTRAINT users_created_by_fkey FOREIGN KEY (created_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
+sql`ALTER TABLE ${users} ADD CONSTRAINT users_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
 
 // Define Tenant type
 export type Tenant = typeof tenants.$inferSelect;
@@ -683,6 +707,11 @@ export const tokenBlacklist = pgTable('token_blacklist', {
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
   tokenType: varchar('token_type', { length: 20 }).default('access'),
+  reason: varchar('reason', { length: 100 }),
+  revokedByIp: varchar('revoked_by_ip', { length: 45 }),
+  issuedAt: timestamp('issued_at'),
+  audience: varchar('audience', { length: 255 }),
+  scope: varchar('scope', { length: 255 }),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -692,6 +721,9 @@ export const tokenBlacklist = pgTable('token_blacklist', {
     tenantIdIdx: index('idx_token_blacklist_tenant_id').on(table.tenantId),
     userIdIdx: index('idx_token_blacklist_user_id').on(table.userId),
     tokenTypeIdx: index('idx_token_blacklist_token_type').on(table.tokenType),
+    issuedAtIdx: index('idx_token_blacklist_issued_at').on(table.issuedAt),
+    audienceIdx: index('idx_token_blacklist_audience').on(table.audience),
+    scopeIdx: index('idx_token_blacklist_scope').on(table.scope),
   };
 });
 
@@ -728,6 +760,8 @@ export const notificationTemplates = pgTable('notification_templates', {
   variables: jsonb('variables').default('[]'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   isSystem: boolean('is_system').default(false),
+  active: boolean('active').default(true),
+  category: varchar('category', { length: 100 }),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -735,6 +769,9 @@ export const notificationTemplates = pgTable('notification_templates', {
     typeIdx: index('idx_notification_templates_type').on(table.type),
     tenantIdIdx: index('idx_notification_templates_tenant_id').on(table.tenantId),
     isSystemIdx: index('idx_notification_templates_is_system').on(table.isSystem),
+    activeIdx: index('idx_notification_templates_active').on(table.active),
+    categoryIdx: index('idx_notification_templates_category').on(table.category),
+    uniqueNameTenantIdx: uniqueIndex('idx_notification_templates_name_tenant').on(table.name, table.tenantId),
   };
 });
 
@@ -807,6 +844,10 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   error: text('error'),
   sentAt: timestamp('sent_at'),
   deliveredAt: timestamp('delivered_at'),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
+  externalId: varchar('external_id', { length: 255 }),
+  provider: varchar('provider', { length: 50 }),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -815,6 +856,10 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
     statusIdx: index('idx_notification_deliveries_status').on(table.status),
     sentAtIdx: index('idx_notification_deliveries_sent_at').on(table.sentAt),
     deliveredAtIdx: index('idx_notification_deliveries_delivered_at').on(table.deliveredAt),
+    tenantIdIdx: index('idx_notification_deliveries_tenant_id').on(table.tenantId),
+    userIdIdx: index('idx_notification_deliveries_user_id').on(table.userId),
+    externalIdIdx: index('idx_notification_deliveries_external_id').on(table.externalId),
+    providerIdx: index('idx_notification_deliveries_provider').on(table.provider),
   };
 });
 
@@ -887,7 +932,11 @@ export const userPreferences = pgTable('user_preferences', {
   return {
     userIdIdx: index('idx_user_preferences_user_id').on(table.userId),
     tenantIdIdx: index('idx_user_preferences_tenant_id').on(table.tenantId),
-    uniqueUserTenantIdx: uniqueIndex('idx_user_preferences_user_tenant').on(table.userId),
+    uniqueUserTenantIdx: uniqueIndex('idx_user_preferences_user_tenant').on(table.userId, table.tenantId),
+    themeIdx: index('idx_user_preferences_theme').on(table.theme),
+    languageIdx: index('idx_user_preferences_language').on(table.language),
+    timezoneIdx: index('idx_user_preferences_timezone').on(table.timezone),
+    defaultTenantIdIdx: index('idx_user_preferences_default_tenant_id').on(table.defaultTenantId),
   };
 });
 
@@ -921,6 +970,10 @@ export const roleTimeConstraints = pgTable('role_time_constraints', {
   timeOfDayStart: varchar('time_of_day_start', { length: 10 }), // e.g., "09:00"
   timeOfDayEnd: varchar('time_of_day_end', { length: 10 }), // e.g., "17:00"
   description: text('description'),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  active: boolean('active').default(true),
+  priority: integer('priority').default(0),
+  timezone: varchar('timezone', { length: 50 }).default('UTC'),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -928,6 +981,10 @@ export const roleTimeConstraints = pgTable('role_time_constraints', {
     userIdIdx: index('idx_role_time_constraints_user_id').on(table.userId),
     startTimeIdx: index('idx_role_time_constraints_start_time').on(table.startTime),
     endTimeIdx: index('idx_role_time_constraints_end_time').on(table.endTime),
+    tenantIdIdx: index('idx_role_time_constraints_tenant_id').on(table.tenantId),
+    activeIdx: index('idx_role_time_constraints_active').on(table.active),
+    priorityIdx: index('idx_role_time_constraints_priority').on(table.priority),
+    daysOfWeekIdx: index('idx_role_time_constraints_days_of_week').on(table.daysOfWeek),
   };
 });
 
@@ -946,6 +1003,9 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
   timestamp: timestamp('timestamp').defaultNow(),
   ipAddress: varchar('ip_address', { length: 50 }),
   userAgent: varchar('user_agent', { length: 255 }),
+  permissionId: varchar('permission_id', { length: 26 }).references(() => permissions.id, { onDelete: 'set null' }),
+  roleId: varchar('role_id', { length: 26 }).references(() => roles.id, { onDelete: 'set null' }),
+  targetUserId: varchar('target_user_id', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -954,6 +1014,11 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
     actionIdx: index('idx_permission_audit_log_action').on(table.action),
     timestampIdx: index('idx_permission_audit_log_timestamp').on(table.timestamp),
     successIdx: index('idx_permission_audit_log_success').on(table.success),
+    permissionIdIdx: index('idx_permission_audit_log_permission_id').on(table.permissionId),
+    roleIdIdx: index('idx_permission_audit_log_role_id').on(table.roleId),
+    targetUserIdIdx: index('idx_permission_audit_log_target_user_id').on(table.targetUserId),
+    resourceIdIdx: index('idx_permission_audit_log_resource_id').on(table.resourceId),
+    resourceTypeIdx: index('idx_permission_audit_log_resource_type').on(table.resourceType),
   };
 });
 
