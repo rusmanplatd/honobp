@@ -1,15 +1,38 @@
-import { Hono } from 'hono';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { fileController } from '../controllers/file.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { cacheMiddleware } from '../middlewares/cache';
 import { fileConfig } from '../config/file';
+import { z } from 'zod';
 
 // Create router
-const router = new Hono();
+const router = new OpenAPIHono();
 
 // Apply middleware
 router.use('*', authMiddleware);
+
+// Define response schemas for reuse
+const fileMetadataSchema = z.object({
+  id: z.string(),
+  filename: z.string(),
+  path: z.string(),
+  size: z.number(),
+  mimeType: z.string(),
+  metadata: z.record(z.any()).optional(),
+  createdAt: z.string()
+});
+
+const successResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
+
+const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  error: z.string().optional()
+});
 
 // File upload - requires 'files:upload' permission
 router.post(
