@@ -445,24 +445,46 @@ export const setUserPrimaryTenant = async (c: Context) => {
  */
 export const getCurrentTenant = async (c: Context) => {
   try {
-    const tenantId = c.get('currentTenantId') || c.get('tenantId');
+    // Get user from context
+    const user = c.get('user');
+    
+    if (!user) {
+      return c.json({ success: false, message: 'Authentication required' }, 401);
+    }
+    
+    // Get current tenant ID from user object
+    const tenantId = user.currentTenantId;
+    
+    logger.debug('Current tenant ID from user object', { 
+      tenantId, 
+      user: JSON.stringify(user),
+      isValidUlid: tenantId ? isValidUlid(tenantId) : false 
+    });
     
     if (!tenantId) {
       return c.json({ success: false, message: 'No current tenant found' }, 404);
     }
     
-    // Validate ULID format
-    if (!isValidUlid(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
+    try {
+      // Get tenant details
+      const tenant = await tenantService.getTenantById(tenantId);
+      
+      logger.debug('Tenant from database', { 
+        tenant: tenant ? JSON.stringify(tenant) : null 
+      });
+      
+      if (!tenant) {
+        return c.json({ success: false, message: 'Tenant not found' }, 404);
+      }
+      
+      return c.json({ success: true, data: tenant });
+    } catch (error) {
+      logger.error('Error retrieving tenant', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        tenantId
+      });
+      return c.json({ success: false, message: 'Failed to retrieve tenant' }, 500);
     }
-    
-    const tenant = await tenantService.getTenantById(tenantId);
-    
-    if (!tenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
-    }
-    
-    return c.json({ success: true, data: tenant });
   } catch (error) {
     logger.error('Error getting current tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',

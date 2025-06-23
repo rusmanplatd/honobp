@@ -23,24 +23,39 @@ export async function getAllTenants(includeInactive = false): Promise<Tenant[]> 
  * Get tenant by ID
  */
 export async function getTenantById(id: string): Promise<Tenant | null> {
-  // Check cache first
-  const cachedTenant = tenantCache.get(id);
-  if (cachedTenant && cachedTenant.timestamp > Date.now() - CACHE_TTL) {
-    return cachedTenant.data;
-  }
+  try {
+    // Check if ID is valid
+    if (!id || typeof id !== 'string' || id.length !== 26) {
+      logger.error('Invalid tenant ID format', { id });
+      return null;
+    }
+    
+    // Check cache first
+    const cachedTenant = tenantCache.get(id);
+    if (cachedTenant && cachedTenant.timestamp > Date.now() - CACHE_TTL) {
+      return cachedTenant.data;
+    }
 
-  const result = await db.select().from(tenants).where(eq(tenants.id, id));
-  const tenant = result[0] || null;
-  
-  if (tenant) {
-    // Update cache
-    tenantCache.set(id, {
-      data: tenant,
-      timestamp: Date.now()
+    const result = await db.select().from(tenants).where(eq(tenants.id, id));
+    const tenant = result[0] || null;
+    
+    if (tenant) {
+      // Update cache
+      tenantCache.set(id, {
+        data: tenant,
+        timestamp: Date.now()
+      });
+    }
+    
+    return tenant;
+  } catch (error) {
+    logger.error('Error getting tenant by ID', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      id
     });
+    return null;
   }
-  
-  return tenant;
 }
 
 /**
