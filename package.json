@@ -12,7 +12,7 @@
     "build:production": "NODE_ENV=production bun run scripts/optimize-build.ts",
     "test:coverage": "bun scripts/run-tests-with-coverage.ts",
     "db:generate-migration": "bun run scripts/generate-migration.ts",
-    "db:migrate": "bun run src/db/migrate.ts",
+    "db:migrate": "bun run db:generate-migration && bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/seed.ts",
     "db:init": "bun run scripts/init-db.sh",
     "format": "prettier --write \"src/**/*.{js,ts}\"",
