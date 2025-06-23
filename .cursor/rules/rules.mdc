@@ -24,9 +24,10 @@ Default to using Bun instead of Node.js.
 - Prefer `fetch` over `axios`
 - Bun.$`ls` instead of execa.
 
-## global
+## Global
 
 - dont use "enhanced", "advanced", "comprehensive" etc in file name/variable/function name etc, just direct naming
+- dont remove features when simplifying
 
 ## Frontend
 

@@ -526,4 +526,14 @@ router.openapi(
   tenantController.getCurrentTenant
 );
 
+// Get tenant analytics
+router.get('/:id/analytics', permissionMiddleware('tenant:view-analytics'), tenantController.getTenantAnalytics);
+
+// Bulk operations
+router.post('/bulk', permissionMiddleware('tenant:bulk-create'), tenantController.bulkCreateTenants);
+
+// Archive and restore operations
+router.patch('/:id/archive', permissionMiddleware('tenant:archive'), tenantController.archiveTenant);
+router.patch('/:id/restore', permissionMiddleware('tenant:restore'), tenantController.restoreTenant);
+
 export default router; 

@@ -5,6 +5,9 @@ import { isValidUlid } from '../utils/ulid';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { TenantSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
+import { db } from '../db';
+import { eq, sql } from 'drizzle-orm';
+import { userTenants, roles, permissions, tenants } from '../db/schema';
 
 // OpenAPI schemas
 export const tenantSchema = TenantSchema;
@@ -491,5 +494,131 @@ export const getCurrentTenant = async (c: Context) => {
       stack: error instanceof Error ? error.stack : undefined,
     });
     throw new HTTPException(500, { message: 'Failed to retrieve current tenant' });
+  }
+};
+
+/**
+ * Get tenant analytics
+ */
+export const getTenantAnalytics = async (c: Context) => {
+  try {
+    const tenantId = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
+    }
+    
+    const analytics = await tenantService.getTenantAnalytics(tenantId);
+    
+    if (!analytics) {
+      return c.json({ error: 'Tenant not found or analytics unavailable' }, 404);
+    }
+    
+    return c.json({ analytics });
+  } catch (error) {
+    logger.error('Error getting tenant analytics', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenant analytics' });
+  }
+};
+
+/**
+ * Bulk create tenants
+ */
+export const bulkCreateTenants = async (c: Context) => {
+  try {
+    const data = await c.req.json();
+    
+    if (!data.tenants || !Array.isArray(data.tenants)) {
+      return c.json({ error: 'Invalid request: tenants array is required' }, 400);
+    }
+    
+    const result = await tenantService.bulkCreateTenants(data.tenants);
+    
+    return c.json({
+      success: result.success,
+      failed: result.failed,
+      summary: {
+        total: data.tenants.length,
+        successful: result.success.length,
+        failed: result.failed.length
+      }
+    });
+  } catch (error) {
+    logger.error('Error bulk creating tenants', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new HTTPException(500, { message: 'Failed to bulk create tenants' });
+  }
+};
+
+/**
+ * Archive a tenant
+ */
+export const archiveTenant = async (c: Context) => {
+  try {
+    const tenantId = c.req.param('id');
+    const data = await c.req.json().catch(() => ({}));
+    
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
+    }
+    
+    const success = await tenantService.archiveTenant(tenantId, data.reason);
+    
+    if (!success) {
+      return c.json({ error: 'Failed to archive tenant or tenant not found' }, 404);
+    }
+    
+    return c.json({ 
+      message: 'Tenant archived successfully',
+      tenantId,
+      reason: data.reason || 'Manual archive'
+    });
+  } catch (error) {
+    logger.error('Error archiving tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to archive tenant' });
+  }
+};
+
+/**
+ * Restore an archived tenant
+ */
+export const restoreTenant = async (c: Context) => {
+  try {
+    const tenantId = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
+    }
+    
+    const success = await tenantService.restoreTenant(tenantId);
+    
+    if (!success) {
+      return c.json({ error: 'Failed to restore tenant or tenant not found/not archived' }, 404);
+    }
+    
+    return c.json({ 
+      message: 'Tenant restored successfully',
+      tenantId
+    });
+  } catch (error) {
+    logger.error('Error restoring tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to restore tenant' });
   }
 }; 

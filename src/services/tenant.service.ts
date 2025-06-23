@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions, userTenants, tenantFeatureFlags, tenantRoleTemplateMappings } from '../db/schema';
-import { eq, and, ne, sql, isNull, inArray, or } from 'drizzle-orm';
+import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions, userTenants, tenantFeatureFlags, tenantRoleTemplateMappings, users } from '../db/schema';
+import { eq, and, ne, sql, isNull, inArray, or, gte } from 'drizzle-orm';
 import type { Tenant, NewTenant, TenantRoleTemplate, NewTenantRoleTemplate } from '../db/schema';
 import { logger } from '../utils/observability';
 
@@ -553,7 +553,7 @@ export async function applyRoleTemplateRecursively(tenantId: string, templateId:
   // Apply to each child tenant
   for (const child of children) {
     // Only apply to children that inherit from parent
-    if (child.inheritRoles) {
+    if (child.inheritSettings) {
       await applyRoleTemplateRecursively(child.id, templateId);
     }
   }
@@ -564,25 +564,25 @@ export async function applyRoleTemplateRecursively(tenantId: string, templateId:
 /**
  * Get inheritable role templates
  */
-export async function getInheritableRoleTemplates() {
+export async function getInheritableRoleTemplates(): Promise<TenantRoleTemplate[]> {
   return await db
     .select()
     .from(tenantRoleTemplates)
-    .where(eq(tenantRoleTemplates.inheritable, true));
+    .where(eq(tenantRoleTemplates.isInheritable, true));
 }
 
 /**
  * Get inherited role templates for a tenant
  */
-export async function getInheritedRoleTemplates(tenantId: string) {
+export async function getInheritedRoleTemplates(tenantId: string): Promise<TenantRoleTemplate[]> {
   // Get tenant
   const tenant = await getTenantById(tenantId);
   if (!tenant) {
     return [];
   }
   
-  // If tenant doesn't inherit roles or has no parent, return empty array
-  if (!tenant.inheritRoles || !tenant.parentId) {
+  // If tenant doesn't inherit settings or has no parent, return empty array
+  if (!tenant.inheritSettings || !tenant.parentId) {
     return [];
   }
   
@@ -610,12 +610,7 @@ export async function applyDefaultRoleTemplates(tenantId: string): Promise<void>
     const defaultTemplates = await db
       .select()
       .from(tenantRoleTemplates)
-      .where(
-        and(
-          eq(tenantRoleTemplates.isDefault, true),
-          eq(tenantRoleTemplates.active, true)
-        )
-      );
+      .where(eq(tenantRoleTemplates.isDefault, true));
     
     if (defaultTemplates.length === 0) {
       return;
@@ -639,9 +634,7 @@ export async function applyDefaultRoleTemplates(tenantId: string): Promise<void>
         // Apply template
         await db.insert(tenantRoleTemplateMappings).values({
           tenantId,
-          templateId: template.id,
-          appliedAt: new Date(),
-          status: 'active'
+          templateId: template.id
         });
         
         // Create roles from template
@@ -846,5 +839,499 @@ export async function setUserPrimaryTenant(userId: string, tenantId: string): Pr
       tenantId
     });
     return false;
+  }
+}
+
+/**
+ * Get comprehensive tenant analytics
+ */
+export async function getTenantAnalytics(tenantId: string): Promise<{
+  userCount: number;
+  activeUserCount: number;
+  roleCount: number;
+  permissionCount: number;
+  usageStats: {
+    dailyActiveUsers: number;
+    weeklyActiveUsers: number;
+    monthlyActiveUsers: number;
+    totalRequests: number;
+    averageResponseTime: number;
+  };
+  featureUsage: Record<string, number>;
+  hierarchyStats: {
+    childTenants: number;
+    totalDescendants: number;
+    inheritanceEnabled: boolean;
+  };
+  securityMetrics: {
+    failedLoginAttempts: number;
+    lockedUsers: number;
+    mfaEnabledUsers: number;
+    lastSecurityIncident?: Date;
+  };
+  resourceUsage: {
+    storageUsed: number;
+    apiCallsThisMonth: number;
+    bandwidthUsed: number;
+    quotaUtilization: number;
+  };
+} | null> {
+  try {
+    const tenant = await getTenantById(tenantId);
+    if (!tenant) {
+      return null;
+    }
+
+    // Get basic counts
+    const [userCountResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(userTenants)
+      .where(eq(userTenants.tenantId, tenantId));
+
+    const [activeUserCountResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(
+        and(
+          eq(userTenants.tenantId, tenantId),
+          eq(users.active, true)
+        )
+      );
+
+    const [roleCountResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(roles)
+      .where(eq(roles.tenantId, tenantId));
+
+    const [permissionCountResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(permissions)
+      .where(eq(permissions.tenantId, tenantId));
+
+    // Get activity metrics
+    const now = new Date();
+    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    const [dailyActiveResult] = await db
+      .select({ count: sql<number>`count(distinct ${userTenants.userId})` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(
+        and(
+          eq(userTenants.tenantId, tenantId),
+          gte(users.lastActiveAt, oneDayAgo)
+        )
+      );
+
+    const [weeklyActiveResult] = await db
+      .select({ count: sql<number>`count(distinct ${userTenants.userId})` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(
+        and(
+          eq(userTenants.tenantId, tenantId),
+          gte(users.lastActiveAt, oneWeekAgo)
+        )
+      );
+
+    const [monthlyActiveResult] = await db
+      .select({ count: sql<number>`count(distinct ${userTenants.userId})` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(
+        and(
+          eq(userTenants.tenantId, tenantId),
+          gte(users.lastActiveAt, oneMonthAgo)
+        )
+      );
+
+    // Get feature usage
+    const featureFlags = await db
+      .select()
+      .from(tenantFeatureFlags)
+      .where(eq(tenantFeatureFlags.tenantId, tenantId));
+
+    const featureUsage: Record<string, number> = {};
+    featureFlags.forEach(flag => {
+      featureUsage[flag.featureKey] = flag.enabled ? 1 : 0;
+    });
+
+    // Get hierarchy stats
+    const childTenants = await getChildTenants(tenantId);
+    const descendants = await getTenantDescendants(tenantId);
+
+    // Get security metrics
+    const [failedLoginResult] = await db
+      .select({ count: sql<number>`sum(${users.failedLoginAttempts})` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(eq(userTenants.tenantId, tenantId));
+
+    const [lockedUsersResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(userTenants)
+      .innerJoin(users, eq(userTenants.userId, users.id))
+      .where(
+        and(
+          eq(userTenants.tenantId, tenantId),
+          sql`${users.lockedUntil} > NOW()`
+        )
+      );
+
+    return {
+      userCount: userCountResult?.count || 0,
+      activeUserCount: activeUserCountResult?.count || 0,
+      roleCount: roleCountResult?.count || 0,
+      permissionCount: permissionCountResult?.count || 0,
+      usageStats: {
+        dailyActiveUsers: dailyActiveResult?.count || 0,
+        weeklyActiveUsers: weeklyActiveResult?.count || 0,
+        monthlyActiveUsers: monthlyActiveResult?.count || 0,
+        totalRequests: tenant?.usageCount || 0,
+        averageResponseTime: 0, // Would need to implement metrics collection
+      },
+      featureUsage,
+      hierarchyStats: {
+        childTenants: childTenants.length,
+        totalDescendants: descendants.length,
+        inheritanceEnabled: tenant?.inheritSettings || false,
+      },
+      securityMetrics: {
+        failedLoginAttempts: failedLoginResult?.count || 0,
+        lockedUsers: lockedUsersResult?.count || 0,
+        mfaEnabledUsers: 0, // Would need MFA implementation
+      },
+      resourceUsage: {
+        storageUsed: 0, // Would need storage tracking
+        apiCallsThisMonth: tenant?.usageCount || 0,
+        bandwidthUsed: 0, // Would need bandwidth tracking
+        quotaUtilization: tenant?.usageQuota ? 
+          ((tenant?.usageCount || 0) / tenant.usageQuota) * 100 : 0,
+      },
+    };
+  } catch (error) {
+    logger.error('Error getting tenant analytics:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId
+    });
+    return null;
+  }
+}
+
+/**
+ * Bulk create tenants with validation and error handling
+ */
+export async function bulkCreateTenants(
+  tenantsData: Array<Omit<NewTenant, 'id' | 'createdAt' | 'updatedAt'>>
+): Promise<{
+  success: Tenant[];
+  failed: Array<{ data: any; error: string }>;
+}> {
+  const success: Tenant[] = [];
+  const failed: Array<{ data: any; error: string }> = [];
+
+  for (const tenantData of tenantsData) {
+    try {
+      // Validate required fields
+      if (!tenantData.name || !tenantData.domain) {
+        failed.push({
+          data: tenantData,
+          error: 'Name and domain are required'
+        });
+        continue;
+      }
+
+      // Check if domain already exists
+      const existingTenant = await getTenantByDomain(tenantData.domain);
+      if (existingTenant) {
+        failed.push({
+          data: tenantData,
+          error: `Domain ${tenantData.domain} already exists`
+        });
+        continue;
+      }
+
+      const tenant = await createTenant(tenantData);
+      if (tenant) {
+        success.push(tenant);
+      } else {
+        failed.push({
+          data: tenantData,
+          error: 'Failed to create tenant'
+        });
+      }
+    } catch (error) {
+      failed.push({
+        data: tenantData,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  return { success, failed };
+}
+
+/**
+ * Archive a tenant (soft delete with data preservation)
+ */
+export async function archiveTenant(tenantId: string, archiveReason?: string): Promise<boolean> {
+  try {
+    const tenant = await getTenantById(tenantId);
+    if (!tenant) {
+      return false;
+    }
+
+    // Update tenant status to archived
+    const updatedTenant = await updateTenant(tenantId, {
+      status: 'archived',
+      metadata: {
+        ...tenant.metadata,
+        archivedAt: new Date().toISOString(),
+        archiveReason: archiveReason || 'Manual archive',
+        originalStatus: tenant.status
+      }
+    });
+
+    if (updatedTenant) {
+      // Deactivate all users in this tenant
+      const tenantUsers = await db
+        .select({ userId: userTenants.userId })
+        .from(userTenants)
+        .where(eq(userTenants.tenantId, tenantId));
+
+      for (const { userId } of tenantUsers) {
+        await db
+          .update(users)
+          .set({ 
+            active: false,
+            updatedAt: new Date()
+          })
+          .where(eq(users.id, userId));
+      }
+
+      logger.info('Tenant archived successfully', {
+        tenantId,
+        archiveReason,
+        userCount: tenantUsers.length
+      });
+
+      return true;
+    }
+
+    return false;
+  } catch (error) {
+    logger.error('Error archiving tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId,
+      archiveReason
+    });
+    return false;
+  }
+}
+
+/**
+ * Restore an archived tenant
+ */
+export async function restoreTenant(tenantId: string): Promise<boolean> {
+  try {
+    const tenant = await getTenantById(tenantId);
+    if (!tenant || tenant.status !== 'archived') {
+      return false;
+    }
+
+    // Get original status from metadata
+    const originalStatus = (tenant.metadata as any)?.['originalStatus'] || 'active';
+
+    // Restore tenant status
+    const updatedTenant = await updateTenant(tenantId, {
+      status: originalStatus,
+      metadata: {
+        ...tenant.metadata,
+        restoredAt: new Date().toISOString(),
+        archivedAt: undefined,
+        archiveReason: undefined,
+        originalStatus: undefined
+      }
+    });
+
+    if (updatedTenant) {
+      // Reactivate users in this tenant (they can choose to deactivate individually)
+      const tenantUsers = await db
+        .select({ userId: userTenants.userId })
+        .from(userTenants)
+        .where(eq(userTenants.tenantId, tenantId));
+
+      for (const { userId } of tenantUsers) {
+        await db
+          .update(users)
+          .set({ 
+            active: true,
+            updatedAt: new Date()
+          })
+          .where(eq(users.id, userId));
+      }
+
+      logger.info('Tenant restored successfully', {
+        tenantId,
+        originalStatus,
+        userCount: tenantUsers.length
+      });
+
+      return true;
+    }
+
+    return false;
+  } catch (error) {
+    logger.error('Error restoring tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId
+    });
+    return false;
+  }
+}
+
+/**
+ * Clone a tenant with all its configurations
+ */
+export async function cloneTenant(
+  sourceTenantId: string,
+  newTenantData: { name: string; domain: string; settings?: string }
+): Promise<Tenant | null> {
+  try {
+    const sourceTenant = await getTenantById(sourceTenantId);
+    if (!sourceTenant) {
+      throw new Error('Source tenant not found');
+    }
+
+    // Check if new domain already exists
+    const existingTenant = await getTenantByDomain(newTenantData.domain);
+    if (existingTenant) {
+      throw new Error('Domain already exists');
+    }
+
+    // Create new tenant with source tenant's configuration
+    const newTenant = await createTenant({
+      name: newTenantData.name,
+      domain: newTenantData.domain,
+      settings: newTenantData.settings || sourceTenant.settings,
+      metadata: {
+        ...sourceTenant.metadata,
+        clonedFrom: sourceTenantId,
+        clonedAt: new Date().toISOString()
+      },
+      branding: sourceTenant.branding,
+      usageQuota: sourceTenant.usageQuota,
+      tier: sourceTenant.tier,
+      plan: sourceTenant.plan,
+      industry: sourceTenant.industry,
+      size: sourceTenant.size,
+      region: sourceTenant.region
+    });
+
+    if (!newTenant) {
+      throw new Error('Failed to create cloned tenant');
+    }
+
+    // Clone roles
+    const sourceRoles = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.tenantId, sourceTenantId));
+
+    const roleMapping: Record<string, string> = {};
+
+    for (const sourceRole of sourceRoles) {
+      const newRole = await db
+        .insert(roles)
+        .values({
+          name: sourceRole.name,
+          description: sourceRole.description,
+          tenantId: newTenant.id
+        })
+        .returning();
+
+      if (newRole.length > 0) {
+        roleMapping[sourceRole.id] = newRole[0].id;
+      }
+    }
+
+    // Clone permissions
+    const sourcePermissions = await db
+      .select()
+      .from(permissions)
+      .where(eq(permissions.tenantId, sourceTenantId));
+
+    const permissionMapping: Record<string, string> = {};
+
+    for (const sourcePermission of sourcePermissions) {
+      const newPermission = await db
+        .insert(permissions)
+        .values({
+          name: sourcePermission.name,
+          description: sourcePermission.description,
+          tenantId: newTenant.id
+        })
+        .returning();
+
+      if (newPermission.length > 0) {
+        permissionMapping[sourcePermission.id] = newPermission[0].id;
+      }
+    }
+
+    // Clone role-permission assignments
+    const sourceRolePermissions = await db
+      .select()
+      .from(rolePermissions)
+      .where(eq(rolePermissions.tenantId, sourceTenantId));
+
+    for (const rolePermission of sourceRolePermissions) {
+      const newRoleId = roleMapping[rolePermission.roleId];
+      const newPermissionId = permissionMapping[rolePermission.permissionId];
+
+      if (newRoleId && newPermissionId) {
+        await db.insert(rolePermissions).values({
+          tenantId: newTenant.id,
+          roleId: newRoleId,
+          permissionId: newPermissionId
+        });
+      }
+    }
+
+    // Clone feature flags
+    const sourceFeatureFlags = await db
+      .select()
+      .from(tenantFeatureFlags)
+      .where(eq(tenantFeatureFlags.tenantId, sourceTenantId));
+
+    for (const featureFlag of sourceFeatureFlags) {
+      await db.insert(tenantFeatureFlags).values({
+        tenantId: newTenant.id,
+        featureKey: featureFlag.featureKey,
+        enabled: featureFlag.enabled,
+        config: featureFlag.config
+      });
+    }
+
+    logger.info('Tenant cloned successfully', {
+      sourceTenantId,
+      newTenantId: newTenant.id,
+      newTenantName: newTenant.name
+    });
+
+    return newTenant;
+  } catch (error) {
+    logger.error('Error cloning tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      sourceTenantId,
+      newTenantData
+    });
+    return null;
   }
 } 

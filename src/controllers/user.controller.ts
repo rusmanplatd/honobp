@@ -7,9 +7,10 @@ import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import type { User } from '../db/schema';
 import { db } from '../db';
-import { roles } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { roles, userRoles, tenants, userTenants, users } from '../db/schema';
+import { eq, and, gte, or, isNull, lt } from 'drizzle-orm';
 import { UserSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
+import { sql } from 'drizzle-orm';
 
 const userServiceInstance = new userServiceModule.UserService();
 
@@ -447,5 +448,321 @@ export async function getUsersByRole(c: Context) {
       stack: error instanceof Error ? error.stack : undefined
     });
     throw new HTTPException(500, { message: 'Failed to get users by role' });
+  }
+}
+
+/**
+ * Get user analytics
+ */
+export async function getUserAnalytics(c: Context) {
+  try {
+    const userId = c.req.param('id');
+    const tenantId = c.get('tenantId') as string | undefined;
+    
+    // Get basic user info
+    const user = await userServiceInstance.getUserById(userId);
+    if (!user) {
+      throw new HTTPException(404, { message: 'User not found' });
+    }
+
+    // Get user activity metrics
+    const now = new Date();
+    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    // Get user's tenants
+    const userTenantsList = await db
+      .select({
+        tenant: tenants,
+        userTenant: userTenants,
+      })
+      .from(userTenants)
+      .innerJoin(tenants, eq(userTenants.tenantId, tenants.id))
+      .where(eq(userTenants.userId, userId));
+
+    // Get user's roles across all tenants
+    const userRolesList = await db
+      .select({
+        role: roles,
+        userRole: userRoles,
+        tenant: tenants,
+      })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .leftJoin(tenants, eq(userRoles.tenantId, tenants.id))
+      .where(eq(userRoles.userId, userId));
+
+    // Calculate activity scores
+    const activityScore = calculateUserActivityScore(user);
+    
+    const analytics = {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        active: user.active,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt,
+        lastActiveAt: user.lastActiveAt,
+      },
+      tenantMembership: {
+        totalTenants: userTenantsList.length,
+        primaryTenant: userTenantsList.find(ut => ut.userTenant.isPrimary)?.tenant || null,
+        tenants: userTenantsList.map(ut => ({
+          id: ut.tenant.id,
+          name: ut.tenant.name,
+          domain: ut.tenant.domain,
+          isPrimary: ut.userTenant.isPrimary,
+          status: ut.userTenant.status,
+          joinedAt: ut.userTenant.createdAt,
+        })),
+      },
+      roleAssignments: {
+        totalRoles: userRolesList.length,
+        roles: userRolesList.map(ur => ({
+          id: ur.role.id,
+          name: ur.role.name,
+          description: ur.role.description,
+          tenant: ur.tenant ? {
+            id: ur.tenant.id,
+            name: ur.tenant.name,
+            domain: ur.tenant.domain,
+          } : null,
+          assignedAt: ur.userRole.createdAt,
+        })),
+      },
+      activityMetrics: {
+        activityScore,
+        lastLogin: user.lastLoginAt,
+        lastActivity: user.lastActiveAt,
+        failedLoginAttempts: user.failedLoginAttempts,
+        isLocked: user.lockedUntil ? new Date(user.lockedUntil) > now : false,
+      },
+      securityProfile: {
+        emailVerified: user.emailVerified,
+        mfaEnabled: false, // Would need MFA implementation
+        failedLogins: user.failedLoginAttempts || 0,
+        accountLocked: user.lockedUntil ? new Date(user.lockedUntil) > now : false,
+        passwordLastChanged: user.passwordChangedAt,
+        recoveryCodesCount: user.recoveryCodesCount || 0,
+      },
+    };
+
+    return c.json({ analytics });
+  } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    logger.error('Error getting user analytics:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to get user analytics' });
+  }
+}
+
+/**
+ * Calculate user activity score based on various factors
+ */
+function calculateUserActivityScore(user: any): number {
+  let score = 0;
+  const now = new Date();
+  
+  // Base score for active account
+  if (user.active) score += 20;
+  
+  // Email verification bonus
+  if (user.emailVerified) score += 10;
+  
+  // Recent login bonus
+  if (user.lastLoginAt) {
+    const daysSinceLogin = (now.getTime() - new Date(user.lastLoginAt).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSinceLogin <= 1) score += 30;
+    else if (daysSinceLogin <= 7) score += 20;
+    else if (daysSinceLogin <= 30) score += 10;
+  }
+  
+  // Recent activity bonus
+  if (user.lastActiveAt) {
+    const daysSinceActivity = (now.getTime() - new Date(user.lastActiveAt).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSinceActivity <= 1) score += 25;
+    else if (daysSinceActivity <= 7) score += 15;
+    else if (daysSinceActivity <= 30) score += 5;
+  }
+  
+  // Security penalties
+  if (user.failedLoginAttempts > 0) score -= user.failedLoginAttempts * 2;
+  if (user.lockedUntil && new Date(user.lockedUntil) > now) score -= 20;
+  
+  return Math.max(0, Math.min(100, score));
+}
+
+/**
+ * Get users with activity filtering
+ */
+export async function getUsersWithActivity(c: Context) {
+  try {
+    const tenantId = c.get('tenantId') as string | undefined;
+    const activityLevel = c.req.query('activity') as 'high' | 'medium' | 'low' | 'inactive';
+    const page = parseInt(c.req.query('page') || '1', 10);
+    const limit = parseInt(c.req.query('limit') || '20', 10);
+    
+    const now = new Date();
+    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    
+    let activityFilter;
+    
+    switch (activityLevel) {
+      case 'high':
+        activityFilter = gte(users.lastActiveAt, oneDayAgo);
+        break;
+      case 'medium':
+        activityFilter = and(
+          gte(users.lastActiveAt, oneWeekAgo),
+          lt(users.lastActiveAt, oneDayAgo)
+        );
+        break;
+      case 'low':
+        activityFilter = and(
+          gte(users.lastActiveAt, oneMonthAgo),
+          lt(users.lastActiveAt, oneWeekAgo)
+        );
+        break;
+      case 'inactive':
+        activityFilter = or(
+          lt(users.lastActiveAt, oneMonthAgo),
+          isNull(users.lastActiveAt)
+        );
+        break;
+      default:
+        activityFilter = undefined;
+    }
+    
+    // Build query
+    let queryResults;
+    
+    if (tenantId) {
+      queryResults = await db
+        .select({
+          user: users,
+          userTenant: userTenants,
+        })
+        .from(users)
+        .innerJoin(userTenants, eq(users.id, userTenants.userId))
+        .where(
+          and(
+            eq(userTenants.tenantId, tenantId),
+            activityFilter || sql`true`
+          )
+        )
+        .limit(limit)
+        .offset((page - 1) * limit);
+    } else {
+      queryResults = await db
+        .select({
+          user: users,
+          userTenant: userTenants,
+        })
+        .from(users)
+        .leftJoin(userTenants, eq(users.id, userTenants.userId))
+        .where(activityFilter || sql`true`)
+        .limit(limit)
+        .offset((page - 1) * limit);
+    }
+    
+    // Calculate activity scores
+    const usersWithActivity = queryResults.map((result: any) => {
+      const user = result.user;
+      const activityScore = calculateUserActivityScore(user);
+      
+      return {
+        ...user,
+        activityScore,
+        // Remove password from response
+        password: undefined,
+      };
+    });
+    
+    return c.json({
+      users: usersWithActivity,
+      pagination: {
+        page,
+        limit,
+        total: queryResults.length, // This is approximate, would need separate count query for exact total
+      },
+      filters: {
+        activityLevel,
+        tenantId,
+      },
+    });
+  } catch (error) {
+    logger.error('Error getting users with activity:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    throw new HTTPException(500, { message: 'Failed to get users with activity' });
+  }
+}
+
+/**
+ * Bulk update user status
+ */
+export async function bulkUpdateUserStatus(c: Context) {
+  try {
+    const data = await c.req.json();
+    
+    if (!data.userIds || !Array.isArray(data.userIds)) {
+      return c.json({ error: 'Invalid request: userIds array is required' }, 400);
+    }
+    
+    if (!data.status || !['active', 'inactive', 'suspended'].includes(data.status)) {
+      return c.json({ error: 'Invalid status. Must be: active, inactive, or suspended' }, 400);
+    }
+    
+    const results = {
+      success: [] as string[],
+      failed: [] as Array<{ id: string; error: string }>,
+    };
+    
+    for (const userId of data.userIds) {
+      try {
+        const updated = await userServiceInstance.updateUser(userId, {
+          active: data.status === 'active',
+        });
+        
+        if (updated) {
+          results.success.push(userId);
+        } else {
+          results.failed.push({ id: userId, error: 'User not found' });
+        }
+      } catch (error) {
+        results.failed.push({
+          id: userId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+    
+    return c.json({
+      message: `Bulk status update completed`,
+      results,
+      summary: {
+        total: data.userIds.length,
+        successful: results.success.length,
+        failed: results.failed.length,
+        status: data.status,
+      },
+    });
+  } catch (error) {
+    logger.error('Error bulk updating user status:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    throw new HTTPException(500, { message: 'Failed to bulk update user status' });
   }
 }
