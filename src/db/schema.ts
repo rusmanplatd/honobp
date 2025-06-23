@@ -181,12 +181,18 @@ export type NewPermission = typeof permissions.$inferInsert;
 export const rolePermissions = pgTable('role_permissions', {
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.permissionId),
     roleIdIdx: index('idx_role_permissions_role_id').on(table.roleId),
     permissionIdIdx: index('idx_role_permissions_permission_id').on(table.permissionId),
+    grantedByIdx: index('idx_role_permissions_granted_by').on(table.grantedBy),
+    tenantIdIdx: index('idx_role_permissions_tenant_id').on(table.tenantId),
+    grantedAtIdx: index('idx_role_permissions_granted_at').on(table.grantedAt),
   };
 });
 
@@ -194,12 +200,20 @@ export const rolePermissions = pgTable('role_permissions', {
 export const userRoles = pgTable('user_roles', {
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.roleId),
     userIdIdx: index('idx_user_roles_user_id').on(table.userId),
     roleIdIdx: index('idx_user_roles_role_id').on(table.roleId),
+    grantedByIdx: index('idx_user_roles_granted_by').on(table.grantedBy),
+    tenantIdIdx: index('idx_user_roles_tenant_id').on(table.tenantId),
+    grantedAtIdx: index('idx_user_roles_granted_at').on(table.grantedAt),
+    expiresAtIdx: index('idx_user_roles_expires_at').on(table.expiresAt),
   };
 });
 
@@ -207,12 +221,20 @@ export const userRoles = pgTable('user_roles', {
 export const userPermissions = pgTable('user_permissions', {
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.permissionId),
     userIdIdx: index('idx_user_permissions_user_id').on(table.userId),
     permissionIdIdx: index('idx_user_permissions_permission_id').on(table.permissionId),
+    grantedByIdx: index('idx_user_permissions_granted_by').on(table.grantedBy),
+    tenantIdIdx: index('idx_user_permissions_tenant_id').on(table.tenantId),
+    grantedAtIdx: index('idx_user_permissions_granted_at').on(table.grantedAt),
+    expiresAtIdx: index('idx_user_permissions_expires_at').on(table.expiresAt),
   };
 });
 
@@ -220,10 +242,18 @@ export const userPermissions = pgTable('user_permissions', {
 export const roleInheritance = pgTable('role_inheritance', {
   childRoleId: varchar('child_role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   parentRoleId: varchar('parent_role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.childRoleId, table.parentRoleId),
+    childRoleIdIdx: index('idx_role_inheritance_child_role_id').on(table.childRoleId),
+    parentRoleIdIdx: index('idx_role_inheritance_parent_role_id').on(table.parentRoleId),
+    tenantIdIdx: index('idx_role_inheritance_tenant_id').on(table.tenantId),
+    grantedByIdx: index('idx_role_inheritance_granted_by').on(table.grantedBy),
+    grantedAtIdx: index('idx_role_inheritance_granted_at').on(table.grantedAt),
   };
 });
 
@@ -233,12 +263,16 @@ export const permissionGroups = pgTable('permission_groups', {
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  parentId: varchar('parent_id', { length: 26 }),
+  order: integer('order').default(0),
   ...addAuditFields(),
 }, (table) => {
   return {
     tenantIdIdx: index('idx_permission_groups_tenant_id').on(table.tenantId),
     nameIdx: index('idx_permission_groups_name').on(table.name),
     uniqueNamePerTenant: uniqueIndex('unique_permission_group_name_tenant_id').on(table.name, table.tenantId),
+    parentIdIdx: index('idx_permission_groups_parent_id').on(table.parentId),
+    orderIdx: index('idx_permission_groups_order').on(table.order),
   };
 });
 
@@ -246,14 +280,21 @@ export const permissionGroups = pgTable('permission_groups', {
 export type PermissionGroup = typeof permissionGroups.$inferSelect;
 export type NewPermissionGroup = typeof permissionGroups.$inferInsert;
 
+// Add self-reference for permission groups parent ID
+sql`ALTER TABLE ${permissionGroups} ADD CONSTRAINT permission_groups_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES ${permissionGroups} (id) ON DELETE SET NULL`;
+
 // Permission to Group mapping
 export const permissionGroupMappings = pgTable('permission_group_mappings', {
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
   groupId: varchar('group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+  order: integer('order').default(0),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.permissionId, table.groupId),
+    permissionIdIdx: index('idx_permission_group_mappings_permission_id').on(table.permissionId),
+    groupIdIdx: index('idx_permission_group_mappings_group_id').on(table.groupId),
+    orderIdx: index('idx_permission_group_mappings_order').on(table.order),
   };
 });
 
@@ -270,12 +311,18 @@ export const conditionalPermissions = pgTable('conditional_permissions', {
     conditions?: Array<any>;
   }>().notNull(),
   description: text('description'),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  active: boolean('active').default(true),
+  priority: integer('priority').default(0),
   ...addAuditFields(),
 }, (table) => {
   return {
     roleIdIdx: index('idx_conditional_permissions_role_id').on(table.roleId),
     permissionIdIdx: index('idx_conditional_permissions_permission_id').on(table.permissionId),
     uniqueRolePermission: uniqueIndex('idx_conditional_permissions_role_permission').on(table.roleId, table.permissionId),
+    tenantIdIdx: index('idx_conditional_permissions_tenant_id').on(table.tenantId),
+    activeIdx: index('idx_conditional_permissions_active').on(table.active),
+    priorityIdx: index('idx_conditional_permissions_priority').on(table.priority),
   };
 });
 
@@ -315,12 +362,18 @@ export type NewPermissionPolicy = typeof permissionPolicies.$inferInsert;
 export const rolePolicyAssignments = pgTable('role_policy_assignments', {
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   policyId: varchar('policy_id', { length: 26 }).notNull().references(() => permissionPolicies.id, { onDelete: 'cascade' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.policyId),
     roleIdIdx: index('idx_role_policy_assignments_role_id').on(table.roleId),
     policyIdIdx: index('idx_role_policy_assignments_policy_id').on(table.policyId),
+    tenantIdIdx: index('idx_role_policy_assignments_tenant_id').on(table.tenantId),
+    grantedByIdx: index('idx_role_policy_assignments_granted_by').on(table.grantedBy),
+    grantedAtIdx: index('idx_role_policy_assignments_granted_at').on(table.grantedAt),
   };
 });
 
@@ -331,12 +384,15 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   token: varchar('token', { length: 255 }).notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   used: boolean('used').default(false),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_password_reset_tokens_user_id').on(table.userId),
     tokenIdx: index('idx_password_reset_tokens_token').on(table.token),
     expiresAtIdx: index('idx_password_reset_tokens_expires_at').on(table.expiresAt),
+    usedIdx: index('idx_password_reset_tokens_used').on(table.used),
+    tenantIdIdx: index('idx_password_reset_tokens_tenant_id').on(table.tenantId),
   };
 });
 
@@ -624,12 +680,18 @@ export const tokenBlacklist = pgTable('token_blacklist', {
   id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   jti: varchar('jti', { length: 255 }).notNull().unique(),
   expiresAt: timestamp('expires_at').notNull(),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
+  tokenType: varchar('token_type', { length: 20 }).default('access'),
   ...addAuditFields(),
 }, (table) => {
   return {
     expiresAtIdx: index('idx_token_blacklist_expires_at').on(table.expiresAt),
     jtiIdx: index('idx_token_blacklist_jti').on(table.jti),
     createdAtIdx: index('idx_token_blacklist_created_at').on(table.createdAt),
+    tenantIdIdx: index('idx_token_blacklist_tenant_id').on(table.tenantId),
+    userIdIdx: index('idx_token_blacklist_user_id').on(table.userId),
+    tokenTypeIdx: index('idx_token_blacklist_token_type').on(table.tokenType),
   };
 });
 
@@ -833,10 +895,18 @@ export const userPreferences = pgTable('user_preferences', {
 export const permissionGroupHierarchy = pgTable('permission_group_hierarchy', {
   childGroupId: varchar('child_group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
   parentGroupId: varchar('parent_group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  grantedBy: varchar('granted_by', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.childGroupId, table.parentGroupId),
+    childGroupIdIdx: index('idx_permission_group_hierarchy_child_group_id').on(table.childGroupId),
+    parentGroupIdIdx: index('idx_permission_group_hierarchy_parent_group_id').on(table.parentGroupId),
+    tenantIdIdx: index('idx_permission_group_hierarchy_tenant_id').on(table.tenantId),
+    grantedByIdx: index('idx_permission_group_hierarchy_granted_by').on(table.grantedBy),
+    grantedAtIdx: index('idx_permission_group_hierarchy_granted_at').on(table.grantedAt),
   };
 });
 
