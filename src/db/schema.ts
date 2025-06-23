@@ -26,6 +26,14 @@ export const tenants = pgTable('tenants', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: char('created_by', { length: 26 }),
   updatedBy: char('updated_by', { length: 26 }),
+}, (table) => {
+  return {
+    nameIdx: index('idx_tenants_name').on(table.name),
+    domainIdx: index('idx_tenants_domain').on(table.domain),
+    statusIdx: index('idx_tenants_status').on(table.status),
+    parentIdIdx: index('idx_tenants_parent_id').on(table.parentId),
+    lastActivityAtIdx: index('idx_tenants_last_activity_at').on(table.lastActivityAt),
+  };
 });
 
 // Users table
@@ -60,6 +68,17 @@ export const users = pgTable('users', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: char('created_by', { length: 26 }),
   updatedBy: char('updated_by', { length: 26 }),
+}, (table) => {
+  return {
+    nameIdx: index('idx_users_name').on(table.name),
+    emailIdx: index('idx_users_email').on(table.email),
+    externalIdProviderIdx: index('idx_users_external_id_provider').on(table.externalId, table.externalProvider),
+    activeIdx: index('idx_users_active').on(table.active),
+    lastActiveAtIdx: index('idx_users_last_active_at').on(table.lastActiveAt),
+    lastLoginAtIdx: index('idx_users_last_login_at').on(table.lastLoginAt),
+    emailVerificationTokenIdx: index('idx_users_email_verification_token').on(table.emailVerificationToken),
+    lockedUntilIdx: index('idx_users_locked_until').on(table.lockedUntil),
+  };
 });
 
 // Helper function to add standard audit fields to tables
@@ -76,11 +95,7 @@ const addAuditFields = () => {
 // This is done separately to avoid circular reference issues
 sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES ${tenants} (id) ON DELETE SET NULL`;
 
-// Add foreign key constraints for audit fields
-sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_created_by_fkey FOREIGN KEY (created_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
-sql`ALTER TABLE ${tenants} ADD CONSTRAINT tenants_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
-sql`ALTER TABLE ${users} ADD CONSTRAINT users_created_by_fkey FOREIGN KEY (created_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
-sql`ALTER TABLE ${users} ADD CONSTRAINT users_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES ${users} (id) ON DELETE SET NULL`;
+
 
 // Define Tenant type
 export type Tenant = typeof tenants.$inferSelect;
@@ -287,7 +302,8 @@ export const permissionPolicies = pgTable('permission_policies', {
   return {
     tenantIdIdx: index('idx_permission_policies_tenant_id').on(table.tenantId),
     activeIdx: index('idx_permission_policies_active').on(table.active),
-    uniqueNamePerTenant: uniqueIndex('idx_permission_policies_name_tenant_id').on(table.name),
+    uniqueNamePerTenant: uniqueIndex('unique_permission_policy_name_tenant_id').on(table.name, table.tenantId),
+    priorityIdx: index('idx_permission_policies_priority').on(table.priority),
   };
 });
 
@@ -424,11 +440,16 @@ export const mfaSettings = pgTable('mfa_settings', {
   backupCodes: jsonb('backup_codes'),
   rememberDeviceToken: varchar('remember_device_token', { length: 64 }),
   rememberDeviceExpires: timestamp('remember_device_expires', { withTimezone: true }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_mfa_settings_user_id').on(table.userId),
     uniqueUserIdx: uniqueIndex('idx_mfa_settings_unique_user').on(table.userId),
+    tenantIdIdx: index('idx_mfa_settings_tenant_id').on(table.tenantId),
+    enabledIdx: index('idx_mfa_settings_enabled').on(table.enabled),
+    requiredIdx: index('idx_mfa_settings_required').on(table.required),
+    uniqueUserTenantIdx: uniqueIndex('idx_mfa_settings_unique_user_tenant').on(table.userId, table.tenantId),
   };
 });
 
@@ -439,10 +460,16 @@ export const totpDevices = pgTable('totp_devices', {
   name: varchar('name', { length: 100 }),
   secret: varchar('secret', { length: 100 }).notNull(),
   verified: boolean('verified').notNull().default(false),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  lastUsed: timestamp('last_used'),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_totp_devices_user_id').on(table.userId),
+    tenantIdIdx: index('idx_totp_devices_tenant_id').on(table.tenantId),
+    verifiedIdx: index('idx_totp_devices_verified').on(table.verified),
+    lastUsedIdx: index('idx_totp_devices_last_used').on(table.lastUsed),
+    uniqueUserNameTenantIdx: uniqueIndex('idx_totp_devices_unique_user_name_tenant').on(table.userId, table.name, table.tenantId),
   };
 });
 
@@ -453,11 +480,17 @@ export const smsDevices = pgTable('sms_devices', {
   phoneNumber: varchar('phone_number', { length: 20 }).notNull(),
   name: varchar('name', { length: 100 }),
   verified: boolean('verified').notNull().default(false),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  lastUsed: timestamp('last_used'),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_sms_devices_user_id').on(table.userId),
     phoneNumberIdx: index('idx_sms_devices_phone_number').on(table.phoneNumber),
+    tenantIdIdx: index('idx_sms_devices_tenant_id').on(table.tenantId),
+    verifiedIdx: index('idx_sms_devices_verified').on(table.verified),
+    lastUsedIdx: index('idx_sms_devices_last_used').on(table.lastUsed),
+    uniqueUserPhoneTenantIdx: uniqueIndex('idx_sms_devices_unique_user_phone_tenant').on(table.userId, table.phoneNumber, table.tenantId),
   };
 });
 
@@ -469,12 +502,15 @@ export const mfaVerificationCodes = pgTable('mfa_verification_codes', {
   method: text('method').notNull(), // 'sms', 'email', etc.
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   isUsed: boolean('is_used').notNull().default(false),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_mfa_verification_codes_user_id').on(table.userId),
     expiresAtIdx: index('idx_mfa_verification_codes_expires_at').on(table.expiresAt),
     isUsedIdx: index('idx_mfa_verification_codes_is_used').on(table.isUsed),
+    tenantIdIdx: index('idx_mfa_verification_codes_tenant_id').on(table.tenantId),
+    methodIdx: index('idx_mfa_verification_codes_method').on(table.method),
   };
 });
 
@@ -487,11 +523,16 @@ export const webauthnCredentials = pgTable('webauthn_credentials', {
   counter: integer('counter').notNull().default(0),
   name: text('name').notNull(),
   transports: jsonb('transports'),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  lastUsed: timestamp('last_used'),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_webauthn_credentials_user_id').on(table.userId),
     credentialIdIdx: index('idx_webauthn_credentials_credential_id').on(table.credentialId),
+    tenantIdIdx: index('idx_webauthn_credentials_tenant_id').on(table.tenantId),
+    lastUsedIdx: index('idx_webauthn_credentials_last_used').on(table.lastUsed),
+    nameIdx: index('idx_webauthn_credentials_name').on(table.name),
   };
 });
 
@@ -501,11 +542,14 @@ export const webauthnChallenges = pgTable('webauthn_challenges', {
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
   challenge: text('challenge').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     userIdIdx: index('idx_webauthn_challenges_user_id').on(table.userId),
     expiresAtIdx: index('idx_webauthn_challenges_expires_at').on(table.expiresAt),
+    tenantIdIdx: index('idx_webauthn_challenges_tenant_id').on(table.tenantId),
+    challengeIdx: index('idx_webauthn_challenges_challenge').on(table.challenge),
   };
 });
 
@@ -517,17 +561,38 @@ export const tenantRoleTemplates = pgTable('tenant_role_templates', {
   permissions: jsonb('permissions').default('[]'),
   isDefault: boolean('is_default').default(false),
   isInheritable: boolean('is_inheritable').default(false),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
     nameIdx: index('idx_tenant_role_templates_name').on(table.name),
     isDefaultIdx: index('idx_tenant_role_templates_is_default').on(table.isDefault),
+    tenantIdIdx: index('idx_tenant_role_templates_tenant_id').on(table.tenantId),
+    uniqueNameTenantIdx: uniqueIndex('idx_tenant_role_templates_name_tenant').on(table.name, table.tenantId),
   };
 });
 
 // Define Tenant Role Template type
 export type TenantRoleTemplate = typeof tenantRoleTemplates.$inferSelect;
 export type NewTenantRoleTemplate = typeof tenantRoleTemplates.$inferInsert;
+
+// Tenant Role Template Mappings
+export const tenantRoleTemplateMappings = pgTable('tenant_role_template_mappings', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  tenantId: varchar('tenant_id', { length: 26 }).notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  templateId: varchar('template_id', { length: 26 }).notNull().references(() => tenantRoleTemplates.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_tenant_role_template_mappings_tenant_id').on(table.tenantId),
+    templateIdIdx: index('idx_tenant_role_template_mappings_template_id').on(table.templateId),
+    uniqueTenantTemplateIdx: uniqueIndex('idx_tenant_role_template_mappings_tenant_template').on(table.tenantId, table.templateId),
+  };
+});
+
+// Define Tenant Role Template Mapping type
+export type TenantRoleTemplateMapping = typeof tenantRoleTemplateMappings.$inferSelect;
+export type NewTenantRoleTemplateMapping = typeof tenantRoleTemplateMappings.$inferInsert;
 
 // Refresh tokens table
 export const refreshTokens = pgTable('refresh_tokens', {
@@ -537,6 +602,7 @@ export const refreshTokens = pgTable('refresh_tokens', {
   expiresAt: timestamp('expires_at').notNull(),
   isRevoked: boolean('is_revoked').notNull().default(false),
   family: varchar('family', { length: 64 }).notNull(), // Token family for rotation tracking
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
   createdByIp: char('created_by_ip', { length: 45 }),
   revokedAt: timestamp('revoked_at'),
@@ -548,6 +614,8 @@ export const refreshTokens = pgTable('refresh_tokens', {
     familyIdx: index('idx_refresh_tokens_family').on(table.family),
     expiresAtIdx: index('idx_refresh_tokens_expires_at').on(table.expiresAt),
     isRevokedIdx: index('idx_refresh_tokens_is_revoked').on(table.isRevoked),
+    tenantIdIdx: index('idx_refresh_tokens_tenant_id').on(table.tenantId),
+    tokenIdx: index('idx_refresh_tokens_token').on(table.token),
   };
 });
 
@@ -560,6 +628,8 @@ export const tokenBlacklist = pgTable('token_blacklist', {
 }, (table) => {
   return {
     expiresAtIdx: index('idx_token_blacklist_expires_at').on(table.expiresAt),
+    jtiIdx: index('idx_token_blacklist_jti').on(table.jti),
+    createdAtIdx: index('idx_token_blacklist_created_at').on(table.createdAt),
   };
 });
 
@@ -572,6 +642,7 @@ export const loginAttempts = pgTable('login_attempts', {
   geoCountry: varchar('geo_country', { length: 2 }),
   geoRegion: varchar('geo_region', { length: 100 }),
   geoCity: varchar('geo_city', { length: 100 }),
+  tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
 }, (table) => {
   return {
@@ -579,6 +650,8 @@ export const loginAttempts = pgTable('login_attempts', {
     createdAtIdx: index('idx_login_attempts_created_at').on(table.createdAt),
     successIdx: index('idx_login_attempts_success').on(table.success),
     ipAddressIdx: index('idx_login_attempts_ip_address').on(table.ipAddress),
+    tenantIdIdx: index('idx_login_attempts_tenant_id').on(table.tenantId),
+    geoCountryIdx: index('idx_login_attempts_geo_country').on(table.geoCountry),
   };
 });
 
@@ -673,6 +746,14 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   sentAt: timestamp('sent_at'),
   deliveredAt: timestamp('delivered_at'),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    notificationIdIdx: index('idx_notification_deliveries_notification_id').on(table.notificationId),
+    channelIdx: index('idx_notification_deliveries_channel').on(table.channel),
+    statusIdx: index('idx_notification_deliveries_status').on(table.status),
+    sentAtIdx: index('idx_notification_deliveries_sent_at').on(table.sentAt),
+    deliveredAtIdx: index('idx_notification_deliveries_delivered_at').on(table.deliveredAt),
+  };
 });
 
 // Define Notification Delivery type
@@ -806,20 +887,4 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
   };
 });
 
-// Add missing reference to tenants in tenantRoleTemplates
-export const tenantRoleTemplateMappings = pgTable('tenant_role_template_mappings', {
-  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
-  tenantId: varchar('tenant_id', { length: 26 }).notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  templateId: varchar('template_id', { length: 26 }).notNull().references(() => tenantRoleTemplates.id, { onDelete: 'cascade' }),
-  ...addAuditFields(),
-}, (table) => {
-  return {
-    tenantIdIdx: index('idx_tenant_role_template_mappings_tenant_id').on(table.tenantId),
-    templateIdIdx: index('idx_tenant_role_template_mappings_template_id').on(table.templateId),
-    uniqueTenantTemplateIdx: uniqueIndex('idx_tenant_role_template_mappings_tenant_template').on(table.tenantId, table.templateId),
-  };
-});
 
-// Define Tenant Role Template Mapping type
-export type TenantRoleTemplateMapping = typeof tenantRoleTemplateMappings.$inferSelect;
-export type NewTenantRoleTemplateMapping = typeof tenantRoleTemplateMappings.$inferInsert;
