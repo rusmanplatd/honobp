@@ -28,7 +28,7 @@ interface HealthResponse {
 }
 
 // Get the application version from package.json
-const appVersion = process.env.npm_package_version || '1.0.0';
+const appVersion = env.npm_package_version || '1.0.0';
 const startTime = Date.now();
 
 /**

@@ -186,37 +186,86 @@ export const getTracingConfig = async (c: Context) => {
  * Get WebSocket status
  */
 export const getWebSocketStatus = async (c: Context) => {
-  // TODO: In a real application, you would get this from your WebSocket manager
-  return c.json({
-    success: true,
-    data: {
-      enabled: true,
-      connections: 0,
-      devices: 0,
-    },
-  });
+  try {
+    // Get active connections count from WebSocket manager
+    const connections = webSocketManager.getConnectedClientsCount();
+    
+    // Get registered devices count
+    const devices = webSocketManager.getConnectedDevicesCount();
+    
+    return c.json({
+      success: true,
+      data: {
+        enabled: true,
+        connections,
+        devices,
+      },
+    });
+  } catch (error) {
+    logger.error('Error getting WebSocket status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    
+    return c.json({
+      success: false,
+      message: 'Error getting WebSocket status',
+      data: {
+        enabled: true,
+        connections: 0,
+        devices: 0,
+      },
+    }, 500);
+  }
 };
 
 /**
  * Run a scheduled job
  */
 export const runJob = async (c: Context) => {
-  const body = await c.req.json();
-  const jobName = body.jobName;
-  
-  if (!jobName) {
+  try {
+    const body = await c.req.json();
+    const jobName = body.jobName;
+    
+    if (!jobName) {
+      return c.json({
+        success: false,
+        message: 'Job name is required',
+      }, 400);
+    }
+    
+    // Check if the job exists in the scheduler
+    const jobStatus = jobScheduler.getJobStatus(jobName);
+    
+    if (!jobStatus.exists) {
+      return c.json({
+        success: false,
+        message: `Job '${jobName}' not found`,
+      }, 404);
+    }
+    
+    // Run the job immediately
+    const result = await jobScheduler.runJobNow(jobName);
+    
+    // Record metric for job execution
+    metrics.userActivityTotal.inc({ activity_type: `job_execution_${jobName}`, tenant: 'system' });
+    
+    return c.json({
+      success: true,
+      message: `Job ${jobName} triggered successfully`,
+      jobName,
+      result,
+    });
+  } catch (error) {
+    logger.error('Error running job', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    
     return c.json({
       success: false,
-      message: 'Job name is required',
-    }, 400);
+      message: 'Error running job',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    }, 500);
   }
-  
-  // TODO: In a real application, you would run the job
-  return c.json({
-    success: true,
-    message: `Job ${jobName} triggered successfully`,
-    jobName,
-  });
 };
 
 /**

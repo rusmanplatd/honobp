@@ -32,6 +32,7 @@ import { sendSMS } from '../utils/sms';
 import { webSocketManager } from '../utils/websocket';
 import * as webPushService from './web-push.service';
 import { NotificationChannelType, NotificationType, BatchNotificationOptions } from '../types/notification';
+import env from '../config/env';
 
 export enum NotificationChannel {
   EMAIL = 'email',
@@ -850,10 +851,10 @@ function convertPEMToDER(pem: string): ArrayBuffer {
 export async function sendApplePushNotification(token: string, payload: any): Promise<boolean> {
   try {
     // Check if APNs credentials are configured
-    const apnsKeyId = process.env.APNS_KEY_ID;
-    const apnsTeamId = process.env.APNS_TEAM_ID;
-    const apnsKeyPath = process.env.APNS_KEY_PATH;
-    const apnsBundleId = process.env.APNS_BUNDLE_ID;
+    const apnsKeyId = env.APNS_KEY_ID;
+    const apnsTeamId = env.APNS_TEAM_ID;
+    const apnsKeyPath = env.APNS_KEY_PATH;
+    const apnsBundleId = env.APNS_BUNDLE_ID;
     
     if (!apnsKeyId || !apnsTeamId || !apnsKeyPath || !apnsBundleId) {
       logger.warn('APNs credentials not configured, cannot send iOS push notification');
@@ -885,7 +886,7 @@ export async function sendApplePushNotification(token: string, payload: any): Pr
       });
       
       // 4. Determine if we're using production or development APNs
-      const isProduction = process.env.NODE_ENV === 'production';
+      const isProduction = env.NODE_ENV === 'production';
       const apnsHost = isProduction 
         ? 'https://api.push.apple.com' 
         : 'https://api.sandbox.push.apple.com';
@@ -944,7 +945,7 @@ export async function sendApplePushNotification(token: string, payload: any): Pr
 export async function sendFirebasePushNotification(token: string, payload: any): Promise<boolean> {
   try {
     // Check if Firebase credentials are configured in environment
-    const fcmServerKey = process.env.FIREBASE_SERVER_KEY;
+    const fcmServerKey = env.FIREBASE_SERVER_KEY;
     if (!fcmServerKey) {
       logger.warn('Firebase Server Key not configured, cannot send push notification');
       return false;
@@ -1010,8 +1011,8 @@ export async function sendFirebasePushNotification(token: string, payload: any):
 export async function sendWebPushNotification(subscription: string, payload: any): Promise<boolean> {
   try {
     // Check if web push is configured
-    const webPushPublicKey = process.env.WEB_PUSH_PUBLIC_KEY;
-    const webPushPrivateKey = process.env.WEB_PUSH_PRIVATE_KEY;
+    const webPushPublicKey = env.WEB_PUSH_PUBLIC_KEY;
+    const webPushPrivateKey = env.WEB_PUSH_PRIVATE_KEY;
     
     if (!webPushPublicKey || !webPushPrivateKey) {
       logger.warn('Web Push keys not configured, cannot send web push notification');
@@ -1049,7 +1050,7 @@ export async function sendWebPushNotification(subscription: string, payload: any
     const webpush = await import('web-push');
     
     // Set VAPID details for web push
-    const contactEmail = process.env.WEB_PUSH_CONTACT_EMAIL || 'admin@example.com';
+    const contactEmail = env.WEB_PUSH_CONTACT_EMAIL || 'admin@example.com';
     webpush.setVapidDetails(
       `mailto:${contactEmail}`,
       webPushPublicKey,
@@ -1082,8 +1083,28 @@ export async function sendWebPushNotification(subscription: string, payload: any
           endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
         });
         
-        // TODO: Remove the expired subscription from database
-        // This would be implemented in a real system
+        try {
+          // Import web-push service dynamically to avoid circular dependencies
+          const webPushService = await import('./web-push.service');
+          
+          // Remove the expired subscription from database
+          const removed = await webPushService.removeSubscription(subscriptionObject.endpoint);
+          
+          if (removed) {
+            logger.info('Successfully removed expired web push subscription', {
+              endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
+            });
+          } else {
+            logger.warn('Failed to remove expired web push subscription - not found', {
+              endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
+            });
+          }
+        } catch (removalError) {
+          logger.error('Error removing expired web push subscription', {
+            error: removalError instanceof Error ? removalError.message : 'Unknown error',
+            endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
+          });
+        }
       }
       
       return false;
@@ -1952,12 +1973,12 @@ async function sendEmailNotification(userId: string, title: string, content: str
     }
     
     // Get email configuration from environment
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
-    const fromEmail = process.env.EMAIL_FROM || 'notifications@example.com';
-    const fromName = process.env.EMAIL_FROM_NAME || 'Notification System';
+    const smtpHost = env.SMTP_HOST;
+    const smtpPort = parseInt(env.SMTP_PORT || '587', 10);
+    const smtpUser = env.SMTP_USER;
+    const smtpPass = env.SMTP_PASS;
+    const fromEmail = env.EMAIL_FROM || 'notifications@example.com';
+    const fromName = env.EMAIL_FROM_NAME || 'Notification System';
     
     // Check if email is configured
     if (!smtpHost || !smtpUser || !smtpPass) {
