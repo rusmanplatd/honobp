@@ -4,23 +4,20 @@ import { SSOService } from '../services/sso.service';
 import { generateToken, generateRefreshToken, verifyRefreshToken, rotateRefreshToken, revokeRefreshToken, blacklistToken } from '../utils/jwt';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { MFAService, MFAMethod } from '../services/mfa.service';
+import * as mfaService from '../services/mfa.service';
 import { WebAuthnService } from '../services/webauthn.service';
 import * as jose from 'jose';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
 import { getClientIp } from '../utils/requestUtils';
-import { PasswordService } from '../services/password.service';
-import { EmailVerificationService } from '../services/email-verification.service';
+import * as passwordService from '../services/password.service';
+import * as emailVerificationService from '../services/email-verification.service';
 import { HTTPException } from 'hono/http-exception';
 import { nanoid } from 'nanoid';
 
 const userService = new UserService();
 const ssoService = new SSOService();
-const mfaService = new MFAService();
 const webauthnService = new WebAuthnService();
-const passwordService = new PasswordService();
-const emailVerificationService = new EmailVerificationService();
 
 // Validation schemas
 export const registerSchema = z.object({

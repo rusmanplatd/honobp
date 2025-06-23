@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import { MFAService, MFAMethod } from '../services/mfa.service';
+import * as mfaService from '../services/mfa.service';
 import { HTTPException } from 'hono/http-exception';
 import { logger } from '../utils/observability';
 import type { Context } from 'hono';
-
-const mfaService = new MFAService();
 
 // Schemas
 export const initTOTPSchema = z.object({
@@ -85,11 +83,17 @@ export async function getMFAStatus(c: Context) {
   try {
     const user = c.get('user');
     
-    const status = await mfaService.getMfaStatus(user.id);
+    const enabled = await mfaService.isMFAEnabled(user.id);
+    const settings = await mfaService.getMFASettings(user.id);
+    const methods = await mfaService.getAvailableMethods(user.id);
     
     return c.json({
       success: true,
-      data: status,
+      data: {
+        enabled,
+        preferredMethod: settings?.preferredMethod || null,
+        methods,
+      },
     });
   } catch (error) {
     logger.error('Error getting MFA status', {
@@ -106,11 +110,28 @@ export async function initializeTOTP(c: Context) {
     const user = c.get('user');
     const { deviceName } = await c.req.json();
     
-    const result = await mfaService.setupTOTP(user.id, deviceName);
+    // Initialize TOTP setup
+    const device = await mfaService.initializeTOTP(user.id, deviceName);
+    
+    if (!device) {
+      throw new Error('Failed to initialize TOTP device');
+    }
+    
+    // Generate QR code
+    const email = user.email || `user-${user.id}@example.com`;
+    const qrCodeResult = await mfaService.generateTOTPQRCode(user.id, device.id, email);
+    
+    if (!qrCodeResult.success) {
+      throw new Error(qrCodeResult.message || 'Failed to generate QR code');
+    }
     
     return c.json({
       success: true,
-      data: result,
+      data: {
+        deviceId: device.id,
+        qrCode: qrCodeResult.qrCode || '',
+        secret: qrCodeResult.secret || '',
+      },
     });
   } catch (error) {
     logger.error('Error initializing TOTP', {
@@ -127,12 +148,12 @@ export async function verifyTOTP(c: Context) {
     const user = c.get('user');
     const { deviceId, token } = await c.req.json();
     
-    const verified = await mfaService.verifyTOTP(user.id, token);
+    const result = await mfaService.verifyAndCompleteTOTPSetup(user.id, deviceId, token);
     
-    if (!verified) {
+    if (!result.success) {
       return c.json({
         success: false,
-        message: 'Invalid token',
+        message: result.message || 'Invalid token',
       }, 400);
     }
     
@@ -155,12 +176,19 @@ export async function initializeSMS(c: Context) {
     const user = c.get('user');
     const { phoneNumber } = await c.req.json();
     
-    const result = await mfaService.setupSMS(user.id, phoneNumber);
+    const result = await mfaService.initializeSMS(user.id, phoneNumber);
+    
+    if (!result.success) {
+      return c.json({
+        success: false,
+        message: result.message || 'Failed to initialize SMS',
+      }, 400);
+    }
     
     return c.json({
       success: true,
-      deviceId: result.id,
-      message: 'SMS verification code sent',
+      deviceId: result.deviceId,
+      message: result.message || 'SMS verification code sent',
     });
   } catch (error) {
     logger.error('Error initializing SMS', {
@@ -177,12 +205,12 @@ export async function verifySMS(c: Context) {
     const user = c.get('user');
     const { deviceId, code } = await c.req.json();
     
-    const verified = await mfaService.verifySMSCode(user.id, code);
+    const result = await mfaService.verifyAndCompleteSMSSetup(user.id, deviceId, code);
     
-    if (!verified) {
+    if (!result.success) {
       return c.json({
         success: false,
-        message: 'Invalid code',
+        message: result.message || 'Invalid code',
       }, 400);
     }
     
@@ -205,7 +233,14 @@ export async function sendSMSCode(c: Context) {
     const user = c.get('user');
     const { deviceId } = await c.req.json();
     
-    await mfaService.sendSMS(user.id, deviceId);
+    const result = await mfaService.sendSMSVerificationCode(user.id, deviceId);
+    
+    if (!result.success) {
+      return c.json({
+        success: false,
+        message: result.message || 'Failed to send SMS code',
+      }, 400);
+    }
     
     return c.json({
       success: true,
@@ -225,11 +260,18 @@ export async function generateBackupCodes(c: Context) {
   try {
     const user = c.get('user');
     
-    const backupCodes = await mfaService.generateBackupCodes(user.id);
+    const result = await mfaService.regenerateBackupCodes(user.id);
+    
+    if (!result.success) {
+      return c.json({
+        success: false,
+        message: result.message || 'Failed to generate backup codes',
+      }, 500);
+    }
     
     return c.json({
       success: true,
-      backupCodes,
+      backupCodes: result.backupCodes,
       message: 'Backup codes generated successfully',
     });
   } catch (error) {
@@ -246,19 +288,55 @@ export async function getBackupCodes(c: Context) {
   try {
     const user = c.get('user');
     
-    const backupCodes = await mfaService.getBackupCodes(user.id);
+    const settings = await mfaService.getMFASettings(user.id);
+    
+    if (!settings || !settings.backupCodes) {
+      return c.json({
+        success: false,
+        message: 'No backup codes found',
+      }, 404);
+    }
     
     return c.json({
       success: true,
-      backupCodes,
+      backupCodes: settings.backupCodes,
     });
   } catch (error) {
-    logger.error('Error listing backup codes', {
+    logger.error('Error getting backup codes', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
     });
     
-    throw new HTTPException(500, { message: 'Failed to list backup codes' });
+    throw new HTTPException(500, { message: 'Failed to get backup codes' });
+  }
+}
+
+export async function verifyBackupCode(c: Context) {
+  try {
+    const user = c.get('user');
+    const { code } = await c.req.json();
+    
+    const result = await mfaService.verifyBackupCode(user.id, code);
+    
+    if (!result.success) {
+      return c.json({
+        success: false,
+        message: result.message || 'Invalid backup code',
+      }, 400);
+    }
+    
+    return c.json({
+      success: true,
+      message: 'Backup code verified successfully',
+      remainingCodes: result.remainingCodes,
+    });
+  } catch (error) {
+    logger.error('Error verifying backup code', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    
+    throw new HTTPException(500, { message: 'Failed to verify backup code' });
   }
 }
 
@@ -266,7 +344,14 @@ export async function disableMFA(c: Context) {
   try {
     const user = c.get('user');
     
-    await mfaService.disableMFA(user.id);
+    const result = await mfaService.disableMFA(user.id);
+    
+    if (!result.success) {
+      return c.json({
+        success: false,
+        message: result.message || 'Failed to disable MFA',
+      }, 500);
+    }
     
     return c.json({
       success: true,
