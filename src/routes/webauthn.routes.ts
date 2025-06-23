@@ -20,6 +20,8 @@ import {
 } from '../controllers/webauthn.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
+import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';
+import { contextPermissionMiddleware } from '../middlewares/contextPermission';
 import { z } from 'zod';
 
 const router = new OpenAPIHono();
@@ -32,6 +34,25 @@ router.use('/authenticate/verify', tenantMiddleware);
 router.use('/register/*', authMiddleware);
 router.use('/credentials/*', authMiddleware);
 router.use('/authenticate/options', authMiddleware);
+
+// Apply permission middleware for credential management
+// Users need 'security:webauthn:manage' permission to manage their credentials
+router.use('/register/options', permissionMiddleware('security:webauthn:manage'));
+router.use('/register/verify', permissionMiddleware('security:webauthn:manage'));
+
+// For credential management, check if the user owns the credential or has admin permissions
+router.use('/credentials/:credentialId', (c, next) => {
+  const credentialId = c.req.param('credentialId');
+  return contextPermissionMiddleware(
+    'security:webauthn:manage', 
+    (ctx) => ({
+      credentialId: ctx.req.param('credentialId'),
+      userId: ctx.get('userId'),
+      action: ctx.req.method === 'DELETE' ? 'delete' : 'update',
+      resource: 'webauthn-credential'
+    })
+  )(c, next);
+});
 
 // Registration options
 router.openapi(
@@ -62,6 +83,14 @@ router.openapi(
       },
       401: {
         description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
         content: {
           'application/json': {
             schema: successResponseSchema,

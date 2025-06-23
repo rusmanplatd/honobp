@@ -13,11 +13,21 @@ import {
   errorResponseSchema
 } from '../controllers/tenant-feature.controller';
 import { authMiddleware } from '../middlewares/auth';
+import { contextPermissionMiddleware } from '../middlewares/contextPermission';
 
 const router = new OpenAPIHono();
 
 // Apply auth middleware
 router.use('*', authMiddleware);
+
+// Get all feature flags for a tenant
+router.use('/:tenantId/features', (c, next) => {
+  return contextPermissionMiddleware('tenant.features.view', (ctx) => ({
+    tenantId: parseInt(ctx.req.param('tenantId')),
+    action: 'view',
+    resource: 'tenant-features'
+  }))(c, next);
+});
 
 // Get all feature flags for a tenant
 router.openapi(
@@ -111,6 +121,19 @@ router.openapi(
   }),
   checkFeatureEnabled
 );
+
+// For write operations, require manage permission
+router.use('/:tenantId/features/:featureKey', (c, next) => {
+  if (c.req.method === 'PUT' || c.req.method === 'DELETE') {
+    return contextPermissionMiddleware('tenant.features.manage', (ctx) => ({
+      tenantId: parseInt(ctx.req.param('tenantId')),
+      featureKey: ctx.req.param('featureKey'),
+      action: c.req.method === 'PUT' ? 'update' : 'delete',
+      resource: 'tenant-features'
+    }))(c, next);
+  }
+  return next();
+});
 
 // Set feature flag
 router.openapi(
@@ -219,6 +242,18 @@ router.openapi(
   }),
   deleteFeatureFlag
 );
+
+// Bulk set feature flags requires manage permission
+router.use('/:tenantId/features', (c, next) => {
+  if (c.req.method === 'PUT') {
+    return contextPermissionMiddleware('tenant.features.manage', (ctx) => ({
+      tenantId: parseInt(ctx.req.param('tenantId')),
+      action: 'bulk-update',
+      resource: 'tenant-features'
+    }))(c, next);
+  }
+  return next();
+});
 
 // Bulk set feature flags
 router.openapi(
