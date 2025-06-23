@@ -1,15 +1,16 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { PasswordService } from '../services/password.service';
-import { UserService } from '../services/user.service';
+import * as passwordService from '../services/password.service';
+import * as userService from '../services/user.service';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
 import { getClientIp } from '../utils/requestUtils';
 import { authenticate } from '../middlewares/auth';
 import { HTTPException } from 'hono/http-exception';
 
-const passwordService = new PasswordService({
+// Password policy configuration from environment variables
+const passwordPolicy = {
   minLength: parseInt(env.PASSWORD_MIN_LENGTH),
   requireUppercase: env.PASSWORD_REQUIRE_UPPERCASE === 'true',
   requireLowercase: env.PASSWORD_REQUIRE_LOWERCASE === 'true',
@@ -21,9 +22,7 @@ const passwordService = new PasswordService({
   lockoutDuration: parseInt(env.PASSWORD_LOCKOUT_DURATION),
   checkBreachedPasswords: env.PASSWORD_CHECK_BREACHED === 'true',
   minEntropy: parseInt(env.PASSWORD_MIN_ENTROPY),
-});
-
-const userService = new UserService();
+};
 
 // Schema definitions
 export const forgotPasswordSchema = z.object({
@@ -156,7 +155,7 @@ export async function resetPassword(c: Context) {
     }
     
     // Validate password against policy
-    const validation = await passwordService.validatePassword(password);
+    const validation = await passwordService.validatePassword(password, passwordPolicy);
     if (!validation.valid) {
       return c.json({
         success: false,
@@ -210,7 +209,7 @@ export async function changePassword(c: Context) {
     }
     
     // Validate password against policy
-    const validation = await passwordService.validatePassword(newPassword);
+    const validation = await passwordService.validatePassword(newPassword, passwordPolicy);
     if (!validation.valid) {
       return c.json({
         success: false,

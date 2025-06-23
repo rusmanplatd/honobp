@@ -1,10 +1,8 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { EmailVerificationService } from '../services/email-verification.service';
+import * as emailVerificationService from '../services/email-verification.service';
 import { logger } from '../utils/observability';
 import { env } from '../config/env';
-
-const emailVerificationService = new EmailVerificationService();
 
 // Schema definitions
 export const verifyEmailSchema = z.object({
