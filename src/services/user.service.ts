@@ -101,7 +101,7 @@ export async function getUserByEmail(email: string, tenantId?: string): Promise<
     }
     
     // Get user by email with tenant filter
-    const result = await db
+    const results = await db
       .select({
         user: users,
       })
@@ -113,7 +113,11 @@ export async function getUserByEmail(email: string, tenantId?: string): Promise<
       .where(eq(users.email, email))
       .limit(1);
     
-    return result.length > 0 ? result[0].user : null;
+    if (results.length === 0) {
+      return null;
+    }
+    
+    return results[0].user;
   } catch (error) {
     logger.error('Error getting user by email:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -503,7 +507,7 @@ export class UserService {
    */
   async getAllUsers(options: UserSearchOptions = {}) {
     try {
-      const { query, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', roles: roleFilter = [], tenantId } = options;
+      const { query, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', roles: roleNames = [], tenantId } = options;
       
       // Calculate offset
       const offset = (page - 1) * limit;
@@ -511,11 +515,11 @@ export class UserService {
       // Start building the query
       let query_builder = db
         .select({
-          user: users,
+          user: users
         })
         .from(users);
       
-      // Apply tenant filter if provided
+      // Add tenant filter if provided
       if (tenantId) {
         query_builder = query_builder
           .innerJoin(userTenants, and(
@@ -524,28 +528,27 @@ export class UserService {
           ));
       }
       
-      // Apply search filter if provided
+      // Add search filter if provided
       if (query) {
         query_builder = query_builder.where(
           or(
-            like(users.name, `%${query}%`),
-            like(users.email, `%${query}%`)
+            ilike(users.name, `%${query}%`),
+            ilike(users.email, `%${query}%`)
           )
         );
       }
       
-      // Apply role filter if provided
-      if (roleFilter.length > 0) {
-        // Get role IDs for the provided role names
+      // Add role filter if provided
+      if (roleNames.length > 0) {
+        // First get the role IDs for the role names
         const roleRecords = await db
           .select()
           .from(roles)
-          .where(inArray(roles.name, roleFilter));
+          .where(inArray(roles.name, roleNames));
         
         const roleIds = roleRecords.map(role => role.id);
         
         if (roleIds.length > 0) {
-          // Add subquery to filter users by role
           query_builder = query_builder
             .where(
               inArray(
@@ -559,64 +562,59 @@ export class UserService {
         }
       }
       
-      // Apply sorting
-      if (sortBy && sortOrder) {
-        const sortColumn = sortBy as keyof typeof users.$inferSelect;
-        
-        if (sortColumn in users) {
-          if (sortOrder === 'asc') {
-            query_builder = query_builder.orderBy(asc(users[sortColumn]));
-          } else {
-            query_builder = query_builder.orderBy(desc(users[sortColumn]));
-          }
-        }
-      }
-      
-      // Count total records for pagination
+      // Clone the query for counting total records
       const countQuery = db
         .select({ count: sql<number>`count(*)` })
         .from(users);
-      
+        
       // Apply the same filters to count query
       if (query) {
         countQuery.where(
           or(
-            like(users.name, `%${query}%`),
-            like(users.email, `%${query}%`)
+            ilike(users.name, `%${query}%`),
+            ilike(users.email, `%${query}%`)
           )
         );
       }
       
-      // Get total count
-      const countResult = await countQuery;
-      const totalCount = countResult[0]?.count || 0;
+      // Add sorting
+      const sortColumn = sortBy as keyof typeof users;
+      if (sortColumn in users) {
+        if (sortOrder === 'asc') {
+          query_builder = query_builder.orderBy(asc(users[sortColumn]));
+        } else {
+          query_builder = query_builder.orderBy(desc(users[sortColumn]));
+        }
+      } else {
+        // Default sort by createdAt
+        query_builder = query_builder.orderBy(desc(users.createdAt));
+      }
       
-      // Apply pagination
+      // Add pagination
       query_builder = query_builder
         .limit(limit)
         .offset(offset);
       
       // Execute the query
-      const result = await query_builder;
+      const results = await query_builder;
       
-      // Extract users from the result
-      const usersList = result.map(r => r.user);
+      // Count total records for pagination
+      const countResults = await countQuery;
+      const totalCount = Number(countResults[0]?.count || 0);
+      
+      // Extract users from results
+      const userList = results.map(result => result.user);
       
       // Get roles for each user
       const usersWithRoles = await Promise.all(
-        usersList.map(async (user) => {
+        userList.map(async (user) => {
           const userRoleNames = await this.getUserRoles(user.id);
           return {
             ...user,
-            roleNames: userRoleNames,
+            roles: userRoleNames,
           };
         })
       );
-      
-      // Calculate pagination metadata
-      const totalPages = Math.ceil(totalCount / limit);
-      const hasNextPage = page < totalPages;
-      const hasPrevPage = page > 1;
       
       return {
         success: true,
@@ -625,9 +623,9 @@ export class UserService {
           page,
           limit,
           totalCount,
-          totalPages,
-          hasNextPage,
-          hasPrevPage,
+          totalPages: Math.ceil(totalCount / limit),
+          hasNextPage: page < Math.ceil(totalCount / limit),
+          hasPrevPage: page > 1,
         },
       };
     } catch (error) {
@@ -636,7 +634,12 @@ export class UserService {
         stack: error instanceof Error ? error.stack : undefined,
         options
       });
-      throw error;
+      
+      return {
+        success: false,
+        message: 'Failed to get users',
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
     }
   }
 
@@ -645,7 +648,6 @@ export class UserService {
    */
   async getUserById(id: string): Promise<User | null> {
     try {
-      // Get user from database
       const user = await db
         .select()
         .from(users)
@@ -653,42 +655,12 @@ export class UserService {
         .limit(1)
         .then(rows => rows[0] || null);
       
-      if (!user) {
-        return null;
-      }
-      
-      // Get user roles
-      const userRolesList = await db
-        .select({
-          role: roles,
-        })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(eq(userRoles.userId, id));
-      
-      // Get user tenants
-      const userTenantsList = await db
-        .select({
-          tenantId: userTenants.tenantId,
-          isPrimary: userTenants.isPrimary,
-        })
-        .from(userTenants)
-        .where(eq(userTenants.userId, id));
-      
-      // Prepare the response
-      const userWithRoles = {
-        ...user,
-        roleNames: userRolesList.map(ur => ur.role.name),
-        tenantIds: userTenantsList.map(ut => ut.tenantId),
-        primaryTenantId: userTenantsList.find(ut => ut.isPrimary)?.tenantId || null,
-      };
-      
-      return userWithRoles;
+      return user;
     } catch (error) {
       logger.error('Error getting user by ID:', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        userId: id
+        id
       });
       return null;
     }
@@ -712,7 +684,7 @@ export class UserService {
       }
       
       // Get user by email with tenant filter
-      const result = await db
+      const results = await db
         .select({
           user: users,
         })
@@ -724,7 +696,11 @@ export class UserService {
         .where(eq(users.email, email))
         .limit(1);
       
-      return result.length > 0 ? result[0].user : null;
+      if (results.length === 0) {
+        return null;
+      }
+      
+      return results[0].user;
     } catch (error) {
       logger.error('Error getting user by email:', {
         error: error instanceof Error ? error.message : 'Unknown error',

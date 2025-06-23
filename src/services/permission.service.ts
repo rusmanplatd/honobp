@@ -984,4 +984,50 @@ export async function hasAllPermissions(userId: string, permissionNames: string[
 export async function getAllPermissionsForUser(userId: string, tenantId?: string): Promise<Permission[]> {
   const permissionService = new PermissionService();
   return await permissionService.getAllPermissionsForUser(userId, tenantId);
+}
+
+/**
+ * Synchronize user roles
+ * This will remove all existing roles and assign the new ones
+ */
+export async function syncRoles(userId: string, roleNames: string[]): Promise<boolean> {
+  try {
+    // First, get all role IDs for the provided role names
+    const roleRecords = await db
+      .select()
+      .from(roles)
+      .where(inArray(roles.name, roleNames));
+    
+    const roleIds = roleRecords.map(role => role.id);
+    
+    // Begin transaction
+    await db.transaction(async (tx) => {
+      // Delete all existing user roles
+      await tx.delete(userRoles).where(eq(userRoles.userId, userId));
+      
+      // Insert new roles
+      if (roleIds.length > 0) {
+        const valuesToInsert = roleIds.map(roleId => ({
+          userId,
+          roleId,
+          grantedAt: new Date()
+        }));
+        
+        await tx.insert(userRoles).values(valuesToInsert);
+      }
+    });
+    
+    // Clear user roles cache
+    await clearUserRolesCache(userId);
+    
+    return true;
+  } catch (error) {
+    logger.error('Error syncing roles:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      roleNames
+    });
+    return false;
+  }
 } 
