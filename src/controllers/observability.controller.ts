@@ -186,7 +186,7 @@ export const getTracingConfig = async (c: Context) => {
  * Get WebSocket status
  */
 export const getWebSocketStatus = async (c: Context) => {
-  // In a real application, you would get this from your WebSocket manager
+  // TODO: In a real application, you would get this from your WebSocket manager
   return c.json({
     success: true,
     data: {
@@ -211,7 +211,7 @@ export const runJob = async (c: Context) => {
     }, 400);
   }
   
-  // In a real application, you would run the job
+  // TODO: In a real application, you would run the job
   return c.json({
     success: true,
     message: `Job ${jobName} triggered successfully`,

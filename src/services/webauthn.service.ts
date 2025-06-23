@@ -336,9 +336,75 @@ export async function verifyAuthentication(
       throw new Error('Type does not match');
     }
     
-    // Update counter
-    // TODO: In a real implementation, you would also verify the signature
-    // and check that the counter value is greater than the stored one
+    // Verify signature
+    try {
+      const publicKey = storedCredential.publicKey;
+      
+      // Convert base64 strings to Uint8Array
+      const authenticatorDataArray = new Uint8Array(base64ToArrayBuffer(credential.response.authenticatorData));
+      
+      // Hash the client data JSON
+      const clientDataBuffer = base64ToArrayBuffer(credential.response.clientDataJSON);
+      const clientDataHashBuffer = await crypto.subtle.digest('SHA-256', clientDataBuffer);
+      const clientDataHashArray = new Uint8Array(clientDataHashBuffer);
+      
+      // Get the signature as Uint8Array
+      const signatureArray = new Uint8Array(base64ToArrayBuffer(credential.response.signature));
+      
+      // Create verification data by concatenating authenticator data and client data hash
+      const verificationData = new Uint8Array(authenticatorDataArray.length + clientDataHashArray.length);
+      verificationData.set(authenticatorDataArray, 0);
+      verificationData.set(clientDataHashArray, authenticatorDataArray.length);
+      
+      // Import the public key
+      const publicKeyBuffer = base64ToArrayBuffer(publicKey);
+      const key = await crypto.subtle.importKey(
+        'spki',
+        publicKeyBuffer,
+        {
+          name: 'ECDSA',
+          namedCurve: 'P-256'
+        },
+        false,
+        ['verify']
+      );
+      
+      // Verify the signature
+      const signatureValid = await crypto.subtle.verify(
+        {
+          name: 'ECDSA',
+          hash: { name: 'SHA-256' },
+        },
+        key,
+        signatureArray,
+        verificationData
+      );
+      
+      if (!signatureValid) {
+        throw new Error('Invalid signature');
+      }
+      
+      // Extract counter from authenticatorData (bytes 33-36)
+      const counterBuffer = authenticatorDataArray.slice(33, 37).buffer;
+      const dataView = new DataView(counterBuffer);
+      const counter = dataView.getUint32(0, false);
+      
+      // Check that the counter is greater than the stored one
+      if (counter <= storedCredential.counter && storedCredential.counter > 0) {
+        throw new Error('Counter value is not greater than stored one, possible cloned credential');
+      }
+      
+      // Update the counter
+      await db.update(webauthnCredentials)
+        .set({ counter, updatedAt: new Date() })
+        .where(eq(webauthnCredentials.id, storedCredential.id));
+    } catch (error) {
+      logger.error('Error verifying signature', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        credentialId: credential.id
+      });
+      throw new Error('Signature verification failed');
+    }
     
     return {
       userId: storedCredential.userId,
@@ -525,18 +591,25 @@ export async function cleanupExpiredChallenges(): Promise<number> {
 /**
  * Convert base64 string to ArrayBuffer
  */
-function base64ToArrayBuffer(base64: string): ArrayBufferLike {
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
   // Use Buffer for more reliable conversion in Node.js/Bun environment
   const binary = Buffer.from(base64.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
-  return binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength);
+  // Create a proper ArrayBuffer that is compatible with WebCrypto API
+  const buffer = new ArrayBuffer(binary.length);
+  const view = new Uint8Array(buffer);
+  for (let i = 0; i < binary.length; i++) {
+    view[i] = binary[i];
+  }
+  return buffer;
 }
 
 /**
  * Convert string to ArrayBuffer
  */
-function stringToArrayBuffer(str: string): ArrayBufferLike {
+function stringToArrayBuffer(str: string): ArrayBuffer {
   const encoder = new TextEncoder();
-  return encoder.encode(str).buffer;
+  const encoded = encoder.encode(str);
+  return encoded.buffer;
 }
 
 /**

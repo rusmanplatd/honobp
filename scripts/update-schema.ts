@@ -51,6 +51,103 @@ function extractTableNamesFromSchema(schemaFilePath: string): string[] {
   }
 }
 
+// Function to extract column definitions from migration file for a specific table
+function extractColumnsFromMigration(migrationFilePath: string, tableName: string): Record<string, any> {
+  try {
+    const content = readFileSync(migrationFilePath, 'utf8');
+    
+    // Find the CREATE TABLE statement for this table
+    const tableRegex = new RegExp(`CREATE TABLE "${tableName}" \\(([\\s\\S]*?)\\);`, 'i');
+    const tableMatch = tableRegex.exec(content);
+    
+    if (!tableMatch || !tableMatch[1]) {
+      logger.warn(`Could not find table definition for ${tableName} in migration file`);
+      return {};
+    }
+    
+    const columnDefinitions = tableMatch[1].trim().split(',\n');
+    const columns: Record<string, string> = {};
+    
+    // Parse each column definition
+    for (const columnDef of columnDefinitions) {
+      // Skip primary key, foreign key, and other constraints
+      if (columnDef.trim().startsWith('PRIMARY KEY') || 
+          columnDef.trim().startsWith('FOREIGN KEY') || 
+          columnDef.trim().startsWith('CONSTRAINT') ||
+          columnDef.trim().startsWith('created_at') ||
+          columnDef.trim().startsWith('updated_at') ||
+          columnDef.trim().startsWith('deleted_at') ||
+          columnDef.trim().startsWith('id ') ||
+          columnDef.trim().startsWith('tenant_id ')) {
+        continue;
+      }
+      
+      // Extract column name and type
+      const columnMatch = /^\s*"?([^"]+)"?\s+([^,\s]+)(?:\s*\(([^)]+)\))?(.*)$/i.exec(columnDef.trim());
+      if (columnMatch) {
+        const [, name, type, size, constraints] = columnMatch;
+        
+        // Convert SQL types to Drizzle types
+        let drizzleType = '';
+        const isNullable = !constraints.includes('NOT NULL');
+        
+        switch (type.toLowerCase()) {
+          case 'varchar':
+          case 'character':
+          case 'text':
+            drizzleType = size ? `varchar('${name}', { length: ${size} })` : `text('${name}')`;
+            break;
+          case 'integer':
+          case 'int':
+            drizzleType = `integer('${name}')`;
+            break;
+          case 'bigint':
+            drizzleType = `bigint('${name}')`;
+            break;
+          case 'boolean':
+            drizzleType = `boolean('${name}')`;
+            break;
+          case 'timestamp':
+            drizzleType = `timestamp('${name}')`;
+            break;
+          case 'date':
+            drizzleType = `date('${name}')`;
+            break;
+          case 'json':
+          case 'jsonb':
+            drizzleType = `json('${name}')`;
+            break;
+          case 'uuid':
+            drizzleType = `uuid('${name}')`;
+            break;
+          case 'char':
+            drizzleType = `char('${name}', { length: ${size} })`;
+            break;
+          default:
+            drizzleType = `text('${name}')`;
+            logger.warn(`Unknown column type ${type} for ${name}, defaulting to text`);
+        }
+        
+        // Add nullable if needed
+        if (isNullable) {
+          columns[name] = `${drizzleType}.nullable()`;
+        } else {
+          columns[name] = drizzleType;
+        }
+      }
+    }
+    
+    return columns;
+  } catch (error) {
+    logger.error('Error extracting column definitions from migration:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tableName
+    });
+    return {};
+  }
+}
+
 // Main function
 async function updateSchema() {
   const migrationFilePath = join(process.cwd(), 'drizzle', '0000_slippery_starjammers.sql');
@@ -79,9 +176,10 @@ async function updateSchema() {
     return `
 // ${tableName} table
 export const ${camelCaseName} = pgTable('${tableName}', {
-  // TODO: Add columns based on migration file
   id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  // Extract column definitions from migration file for this table
+  ...extractColumnsFromMigration(migrationFilePath, tableName),
   ...addAuditFields(),
 });
 
@@ -101,7 +199,7 @@ export type New${camelCaseName.charAt(0).toUpperCase() + camelCaseName.slice(1)}
   writeFileSync(schemaFilePath, updatedSchemaContent);
   
   logger.info('Schema file updated with missing tables.');
-  logger.warn('Please manually update the column definitions for the new tables based on the migration file.');
+  logger.warn('Please review the generated column definitions for the new tables.');
 }
 
 // Run the update
@@ -114,7 +212,7 @@ updateSchema().catch(error => {
 });
 
 // Run the script if executed directly
-if (import.meta.main) {
+if (require.main === module) {
   updateSchema()
     .then(() => process.exit(0))
     .catch(() => process.exit(1));

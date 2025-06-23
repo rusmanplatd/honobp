@@ -745,7 +745,107 @@ export async function sendPushToDevice(device: any, title: string, content: stri
 }
 
 /**
- * Send Apple Push Notification (iOS)
+ * Generate JWT token for Apple Push Notification Service
+ * @param keyId APNs Key ID
+ * @param teamId Apple Developer Team ID
+ * @param privateKey Private key content from p8 file
+ * @returns JWT token for APNs authentication
+ */
+async function generateApnsJWT(keyId: string, teamId: string, privateKey: string): Promise<string> {
+  try {
+    // Create the JWT header
+    const header = {
+      alg: 'ES256',
+      kid: keyId
+    };
+    
+    // Create the JWT payload
+    const now = Math.floor(Date.now() / 1000);
+    const payload = {
+      iss: teamId,
+      iat: now,
+      exp: now + 3600 // Token valid for 1 hour
+    };
+    
+    // Encode header and payload
+    const encodedHeader = Buffer.from(JSON.stringify(header)).toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+      
+    const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+    
+    // Create the signature base
+    const signatureBase = `${encodedHeader}.${encodedPayload}`;
+    
+    // Import the private key
+    const key = await crypto.subtle.importKey(
+      'pkcs8',
+      convertPEMToDER(privateKey),
+      {
+        name: 'ECDSA',
+        namedCurve: 'P-256'
+      },
+      false,
+      ['sign']
+    );
+    
+    // Sign the JWT
+    const signature = await crypto.subtle.sign(
+      {
+        name: 'ECDSA',
+        hash: { name: 'SHA-256' }
+      },
+      key,
+      new TextEncoder().encode(signatureBase)
+    );
+    
+    // Encode the signature
+    const encodedSignature = Buffer.from(signature)
+      .toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+    
+    // Return the complete JWT
+    return `${signatureBase}.${encodedSignature}`;
+  } catch (error) {
+    logger.error('Error generating APNs JWT', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      keyId,
+      teamId
+    });
+    throw error;
+  }
+}
+
+/**
+ * Convert PEM format private key to DER format
+ * @param pem PEM format private key
+ * @returns DER format as ArrayBuffer
+ */
+function convertPEMToDER(pem: string): ArrayBuffer {
+  // Remove header, footer and newlines
+  const base64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '')
+    .replace(/\n/g, '');
+  
+  // Convert base64 to binary
+  const binary = Buffer.from(base64, 'base64');
+  
+  // Return as ArrayBuffer
+  return binary.buffer.slice(
+    binary.byteOffset,
+    binary.byteOffset + binary.byteLength
+  );
+}
+
+/**
+ * Send Apple Push Notification
  */
 export async function sendApplePushNotification(token: string, payload: any): Promise<boolean> {
   try {
@@ -760,77 +860,73 @@ export async function sendApplePushNotification(token: string, payload: any): Pr
       return false;
     }
     
-    // TODO: In a real implementation, we would:
-    // 1. Load the p8 key file
-    // 2. Generate a JWT token for APNs authentication
-    // 3. Send the notification to APNs
-    
-    // For now, log the attempt and return success
-    logger.info('Apple push notification would be sent', {
-      token: token.substring(0, 8) + '...',
-      payload: {
+    // Implementation for Apple Push Notification Service (APNs)
+    try {
+      // 1. Load the p8 key file
+      const keyFilePath = apnsKeyPath;
+      const keyData = await Bun.file(keyFilePath).text();
+      
+      // 2. Generate JWT token for APNs authentication
+      const jwt = await generateApnsJWT(apnsKeyId, apnsTeamId, keyData);
+      
+      // 3. Prepare the notification payload
+      const apnsPayload = JSON.stringify({
         aps: {
           alert: {
             title: payload.title,
             body: payload.body
           },
-          badge: 1,
-          sound: 'default'
+          badge: payload.badge || 1,
+          sound: payload.sound || 'default',
+          'content-available': payload.contentAvailable || 0,
+          'mutable-content': payload.mutableContent || 0
         },
         ...payload.data
+      });
+      
+      // 4. Determine if we're using production or development APNs
+      const isProduction = process.env.NODE_ENV === 'production';
+      const apnsHost = isProduction 
+        ? 'https://api.push.apple.com' 
+        : 'https://api.sandbox.push.apple.com';
+      
+      // 5. Send the notification
+      const response = await fetch(
+        `${apnsHost}/3/device/${token}`, 
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apns-topic': apnsBundleId,
+            'apns-push-type': 'alert',
+            'apns-priority': '10',
+            'authorization': `bearer ${jwt}`
+          },
+          body: apnsPayload
+        }
+      );
+      
+      // 6. Handle the response
+      if (response.ok) {
+        logger.info('Apple push notification sent successfully', {
+          token: token.substring(0, 8) + '...'
+        });
+        return true;
+      } else {
+        const errorData = await response.json();
+        logger.error('APNs error', { 
+          status: response.status, 
+          error: errorData 
+        });
+        return false;
       }
-    });
-    
-    // TODO: In a real implementation, we would use something like this:
-    // 
-    // // Generate JWT token for APNs
-    // const jwt = generateApnsJWT(apnsKeyId, apnsTeamId, apnsKeyPath);
-    // 
-    // // Prepare the request
-    // const apnsPayload = JSON.stringify({
-    //   aps: {
-    //     alert: {
-    //       title: payload.title,
-    //       body: payload.body
-    //     },
-    //     badge: 1,
-    //     sound: 'default'
-    //   },
-    //   ...payload.data
-    // });
-    // 
-    // // Determine if we're using production or development APNs
-    // const isProduction = process.env.NODE_ENV === 'production';
-    // const apnsHost = isProduction 
-    //   ? 'https://api.push.apple.com' 
-    //   : 'https://api.sandbox.push.apple.com';
-    // 
-    // // Send the notification
-    // const response = await fetch(
-    //   `${apnsHost}/3/device/${token}`, 
-    //   {
-    //     method: 'POST',
-    //     headers: {
-    //       'Content-Type': 'application/json',
-    //       'apns-topic': apnsBundleId,
-    //       'apns-push-type': 'alert',
-    //       'apns-priority': '10',
-    //       'authorization': `bearer ${jwt}`
-    //     },
-    //     body: apnsPayload
-    //   }
-    // );
-    // 
-    // if (response.ok) {
-    //   return true;
-    // } else {
-    //   const errorData = await response.json();
-    //   logger.error('APNs error', { 
-    //     status: response.status, 
-    //     error: errorData 
-    //   });
-    //   return false;
-    // }
+    } catch (error) {
+      logger.error('Error generating APNs JWT or sending notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        token: token.substring(0, 8) + '...'
+      });
+      return false;
+    }
     
     return true;
   } catch (error) {
@@ -949,21 +1045,49 @@ export async function sendWebPushNotification(subscription: string, payload: any
       actions: payload.actions || []
     });
     
-    // This would typically use the web-push library
-    // For now, log the attempt and return success
-    logger.info('Web Push notification would be sent', {
-      endpoint: subscriptionObject.endpoint.substring(0, 30) + '...',
-      payload: notificationPayload
-    });
+    // Import the web-push library dynamically
+    const webpush = await import('web-push');
     
-    // TODO: In a real implementation, we would use the web-push library:
-    // const webpush = require('web-push');
-    // webpush.setVapidDetails(
-    //   'mailto:example@example.com',
-    //   webPushPublicKey,
-    //   webPushPrivateKey
-    // );
-    // await webpush.sendNotification(subscriptionObject, notificationPayload);
+    // Set VAPID details for web push
+    const contactEmail = process.env.WEB_PUSH_CONTACT_EMAIL || 'admin@example.com';
+    webpush.setVapidDetails(
+      `mailto:${contactEmail}`,
+      webPushPublicKey,
+      webPushPrivateKey
+    );
+    
+    // Send the notification
+    try {
+      const result = await webpush.sendNotification(
+        subscriptionObject,
+        notificationPayload
+      );
+      
+      logger.info('Web Push notification sent successfully', {
+        endpoint: subscriptionObject.endpoint.substring(0, 30) + '...',
+        statusCode: result.statusCode
+      });
+      
+      return true;
+    } catch (error) {
+      logger.error('Failed to send Web Push notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
+      });
+      
+      // Check if subscription is expired or invalid
+      if (error instanceof Error && 
+          (error.message.includes('410') || error.message.includes('404'))) {
+        logger.info('Removing expired or invalid web push subscription', {
+          endpoint: subscriptionObject.endpoint.substring(0, 30) + '...'
+        });
+        
+        // TODO: Remove the expired subscription from database
+        // This would be implemented in a real system
+      }
+      
+      return false;
+    }
     
     return true;
   } catch (error) {
@@ -1827,13 +1951,68 @@ async function sendEmailNotification(userId: string, title: string, content: str
       return false;
     }
     
-    // TODO: Implement actual email sending
-    // This is a placeholder for actual email sending logic
-    logger.info('Email notification would be sent', {
-      to: user.email,
-      title,
-      content
-    });
+    // Get email configuration from environment
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+    const fromEmail = process.env.EMAIL_FROM || 'notifications@example.com';
+    const fromName = process.env.EMAIL_FROM_NAME || 'Notification System';
+    
+    // Check if email is configured
+    if (!smtpHost || !smtpUser || !smtpPass) {
+      logger.warn('Email sending not configured, skipping actual delivery', {
+        to: user.email,
+        title
+      });
+      return true; // Return success to avoid breaking notification flow
+    }
+    
+    try {
+      // Import nodemailer dynamically
+      const nodemailer = await import('nodemailer');
+      
+      // Create transporter
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass
+        }
+      });
+      
+      // Send email
+      const info = await transporter.sendMail({
+        from: `"${fromName}" <${fromEmail}>`,
+        to: user.email,
+        subject: title,
+        text: content,
+        html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">${title}</h2>
+          <div style="padding: 20px; border: 1px solid #ddd; border-radius: 5px;">
+            ${content}
+          </div>
+          <p style="color: #666; font-size: 12px; margin-top: 20px;">
+            This is an automated notification. Please do not reply to this email.
+          </p>
+        </div>`
+      });
+      
+      logger.info('Email notification sent successfully', {
+        to: user.email,
+        messageId: info.messageId
+      });
+      
+      return true;
+    } catch (error) {
+      logger.error('Failed to send email notification', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        to: user.email
+      });
+      return false;
+    }
     
     return true;
   } catch (error) {
