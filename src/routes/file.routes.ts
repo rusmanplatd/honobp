@@ -25,13 +25,59 @@ const fileMetadataSchema = z.object({
 
 const successResponseSchema = z.object({
   success: z.boolean(),
-  message: z.string()
+  message: z.string().optional()
 });
 
 const errorResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
   error: z.string().optional()
+});
+
+const fileUploadResponseSchema = z.object({
+  success: z.boolean(),
+  file: fileMetadataSchema
+});
+
+const fileMetadataResponseSchema = z.object({
+  success: z.boolean(),
+  metadata: fileMetadataSchema
+});
+
+const fileSearchResponseSchema = z.object({
+  success: z.boolean(),
+  files: z.array(fileMetadataSchema)
+});
+
+const presignedUrlResponseSchema = z.object({
+  success: z.boolean(),
+  url: z.string(),
+  expiresIn: z.number()
+});
+
+const storageInfoResponseSchema = z.object({
+  success: z.boolean(),
+  storageType: z.string(),
+  totalFiles: z.number(),
+  totalSize: z.number(),
+  bucket: z.string().optional()
+});
+
+const uploadOptionsSchema = z.object({
+  tags: z.array(z.string()).optional(),
+  metadata: z.record(z.any()).optional(),
+  ttl: z.number().optional(),
+  deduplicateByHash: z.boolean().optional(),
+  maxSizeBytes: z.number().optional(),
+  validateMimeType: z.array(z.string()).optional(),
+});
+
+const searchByTagsSchema = z.object({
+  tags: z.array(z.string()).min(1),
+});
+
+const presignedUrlSchema = z.object({
+  expiresIn: z.number().optional(),
 });
 
 // File upload - requires 'files:upload' permission
