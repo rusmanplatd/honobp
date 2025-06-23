@@ -1,4 +1,4 @@
-import { jobController } from '../controllers/job.controller';
+import * as jobController from '../controllers/job.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';
 import { contextPermissionMiddleware } from '../middlewares/contextPermission';
@@ -20,7 +20,7 @@ router.get(
     action: 'view',
     resource: 'jobs'
   })), 
-  jobController.getQueues.bind(jobController)
+  jobController.getQueues
 );
 
 router.get(
@@ -31,7 +31,7 @@ router.get(
     action: 'view',
     resource: 'jobs'
   })), 
-  jobController.getQueueDetails.bind(jobController)
+  jobController.getQueueDetails
 );
 
 router.get(
@@ -43,7 +43,7 @@ router.get(
     action: 'view',
     resource: 'jobs'
   })), 
-  jobController.getJobsByStatus.bind(jobController)
+  jobController.getJobsByStatus
 );
 
 router.get(
@@ -55,7 +55,7 @@ router.get(
     action: 'view',
     resource: 'jobs'
   })), 
-  jobController.getJobDetails.bind(jobController)
+  jobController.getJobDetails
 );
 
 router.post(
@@ -67,7 +67,7 @@ router.post(
     action: 'retry',
     resource: 'jobs'
   })), 
-  jobController.retryJob.bind(jobController)
+  jobController.retryJob
 );
 
 router.delete(
@@ -79,7 +79,7 @@ router.delete(
     action: 'delete',
     resource: 'jobs'
   })), 
-  jobController.deleteJob.bind(jobController)
+  jobController.deleteJob
 );
 
 // Add tenant-specific job management routes
@@ -91,7 +91,7 @@ router.get(
     action: 'view',
     resource: 'tenant-jobs'
   })), 
-  jobController.getTenantJobs.bind(jobController)
+  jobController.getTenantJobs
 );
 
 // Export OpenAPI schema for documentation
@@ -256,13 +256,21 @@ export const jobOpenApiSchema = {
                       type: 'array',
                       items: { $ref: '#/components/schemas/Job' },
                     },
-                    pagination: { $ref: '#/components/schemas/Pagination' },
+                    pagination: {
+                      type: 'object',
+                      properties: {
+                        page: { type: 'integer' },
+                        limit: { type: 'integer' },
+                        total: { type: 'integer' },
+                        pages: { type: 'integer' },
+                      },
+                    },
                   },
                 },
               },
             },
           },
-          '400': { description: 'Invalid status' },
+          '400': { description: 'Bad Request - Invalid parameters' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Forbidden - Insufficient permissions' },
           '500': { description: 'Internal Server Error' },
@@ -274,7 +282,7 @@ export const jobOpenApiSchema = {
         tags: ['Jobs'],
         security: [{ bearerAuth: [] }],
         summary: 'Get job details',
-        description: 'Returns details about a specific job',
+        description: 'Returns detailed information about a specific job',
         parameters: [
           {
             name: 'queueName',
@@ -305,6 +313,7 @@ export const jobOpenApiSchema = {
               },
             },
           },
+          '400': { description: 'Bad Request - Invalid parameters' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Forbidden - Insufficient permissions' },
           '404': { description: 'Job not found' },
@@ -349,7 +358,7 @@ export const jobOpenApiSchema = {
               },
             },
           },
-          '400': { description: 'Failed to retry job' },
+          '400': { description: 'Bad Request - Invalid parameters or job cannot be retried' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Forbidden - Insufficient permissions' },
           '500': { description: 'Internal Server Error' },
@@ -361,7 +370,7 @@ export const jobOpenApiSchema = {
         tags: ['Jobs'],
         security: [{ bearerAuth: [] }],
         summary: 'Delete a job',
-        description: 'Deletes a job from the queue',
+        description: 'Permanently removes a job from the queue',
         parameters: [
           {
             name: 'queueName',
@@ -393,7 +402,57 @@ export const jobOpenApiSchema = {
               },
             },
           },
-          '400': { description: 'Failed to delete job' },
+          '400': { description: 'Bad Request - Invalid parameters or job cannot be deleted' },
+          '401': { description: 'Unauthorized' },
+          '403': { description: 'Forbidden - Insufficient permissions' },
+          '500': { description: 'Internal Server Error' },
+        },
+      },
+    },
+    '/tenant/{tenantId}': {
+      get: {
+        tags: ['Jobs'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Get tenant jobs',
+        description: 'Returns jobs associated with a specific tenant',
+        parameters: [
+          {
+            name: 'tenantId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+            description: 'ID of the tenant',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'Tenant jobs',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    tenantId: { type: 'string' },
+                    jobGroups: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          queueName: { type: 'string' },
+                          status: { type: 'string' },
+                          jobs: {
+                            type: 'array',
+                            items: { $ref: '#/components/schemas/Job' }
+                          }
+                        }
+                      }
+                    }
+                  },
+                },
+              },
+            },
+          },
+          '400': { description: 'Bad Request - Invalid tenant ID' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Forbidden - Insufficient permissions' },
           '500': { description: 'Internal Server Error' },
@@ -401,43 +460,35 @@ export const jobOpenApiSchema = {
       },
     },
   },
-  schemas: {
-    Job: {
-      type: 'object',
-      properties: {
-        id: { type: 'string' },
-        queueName: { type: 'string' },
-        data: { type: 'object', additionalProperties: true },
-        status: {
-          type: 'string',
-          enum: [
-            JobStatus.PENDING,
-            JobStatus.ACTIVE,
-            JobStatus.COMPLETED,
-            JobStatus.FAILED,
-            JobStatus.DELAYED,
-          ],
+  components: {
+    schemas: {
+      Job: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          data: { type: 'object' },
+          status: { 
+            type: 'string',
+            enum: [
+              JobStatus.PENDING,
+              JobStatus.ACTIVE,
+              JobStatus.COMPLETED,
+              JobStatus.FAILED,
+              JobStatus.DELAYED,
+            ]
+          },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+          startedAt: { type: 'string', format: 'date-time' },
+          completedAt: { type: 'string', format: 'date-time' },
+          failedAt: { type: 'string', format: 'date-time' },
+          attempts: { type: 'integer' },
+          maxAttempts: { type: 'integer' },
+          error: { type: 'string' },
+          result: { type: 'object' },
         },
-        createdAt: { type: 'string', format: 'date-time' },
-        updatedAt: { type: 'string', format: 'date-time' },
-        startedAt: { type: 'string', format: 'date-time' },
-        completedAt: { type: 'string', format: 'date-time' },
-        failedAt: { type: 'string', format: 'date-time' },
-        attempts: { type: 'integer' },
-        maxAttempts: { type: 'integer' },
-        error: { type: 'string' },
       },
-      required: ['id', 'queueName', 'data', 'status', 'createdAt', 'attempts', 'maxAttempts'],
-    },
-    Pagination: {
-      type: 'object',
-      properties: {
-        page: { type: 'integer' },
-        limit: { type: 'integer' },
-        total: { type: 'integer' },
-        pages: { type: 'integer' },
-      },
-      required: ['page', 'limit', 'total', 'pages'],
     },
   },
 };

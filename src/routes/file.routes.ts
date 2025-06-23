@@ -1,5 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { fileController } from '../controllers/file.controller';
+import * as fileController from '../controllers/file.controller';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { cacheMiddleware } from '../middlewares/cache';
@@ -84,14 +84,14 @@ const presignedUrlSchema = z.object({
 router.post(
   '/',
   permissionMiddleware(fileConfig.permissions.upload),
-  fileController.uploadFile.bind(fileController)
+  fileController.uploadFile
 );
 
 // Get file - requires 'files:read' permission
 router.get(
   '/:id',
   permissionMiddleware(fileConfig.permissions.read),
-  fileController.getFile.bind(fileController)
+  fileController.getFile
 );
 
 // Get file metadata - requires 'files:read' permission
@@ -100,14 +100,14 @@ router.get(
   '/:id/metadata',
   permissionMiddleware(fileConfig.permissions.read),
   cacheMiddleware({ ttl: fileConfig.metadataCacheTtl, prefix: 'file:metadata:' }),
-  fileController.getFileMetadata.bind(fileController)
+  fileController.getFileMetadata
 );
 
 // Get presigned URL for direct access (S3 only) - requires 'files:read' permission
 router.post(
   '/:id/presigned-url',
   permissionMiddleware(fileConfig.permissions.read),
-  fileController.getPresignedUrl.bind(fileController)
+  fileController.getPresignedUrl
 );
 
 // Get storage information - requires 'files:read' permission
@@ -115,21 +115,21 @@ router.get(
   '/info',
   permissionMiddleware(fileConfig.permissions.read),
   cacheMiddleware({ ttl: 60, prefix: 'file:storage:info:' }),
-  fileController.getStorageInfo.bind(fileController)
+  fileController.getStorageInfo
 );
 
 // Delete file - requires 'files:delete' permission
 router.delete(
   '/:id',
   permissionMiddleware(fileConfig.permissions.delete),
-  fileController.deleteFile.bind(fileController)
+  fileController.deleteFile
 );
 
 // Search files by tags - requires 'files:read' permission
 router.post(
   '/search/tags',
   permissionMiddleware(fileConfig.permissions.read),
-  fileController.searchFilesByTags.bind(fileController)
+  fileController.searchFilesByTags
 );
 
 export default router; 
