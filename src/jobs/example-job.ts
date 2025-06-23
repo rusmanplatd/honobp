@@ -1,5 +1,5 @@
 import { logger } from '../utils/observability';
-import { jobService } from '../services/job.service';
+import * as jobService from '../services/job.service';
 import { JobPriority } from '../utils/queue';
 
 // Define job data interface

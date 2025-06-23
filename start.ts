@@ -1,7 +1,7 @@
 import { logger } from './src/utils/observability';
 import { env } from './src/config/env';
 import { createClient } from 'redis';
-import { TenantService } from './src/services/tenant.service';
+import * as tenantService from './src/services/tenant.service';
 import { runMigrations } from './src/db';
 import { webSocketManager } from './src/utils/websocket';
 import { jobScheduler } from './src/jobs/scheduler';
@@ -157,7 +157,6 @@ async function initRedis() {
 // Initialize default tenant
 async function initDefaultTenant() {
   try {
-    const tenantService = new TenantService();
     const defaultDomain = 'localhost';
     
     const existingTenant = await tenantService.getTenantByDomain(defaultDomain);

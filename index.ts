@@ -7,7 +7,7 @@ import router from './src/routes';
 import { db } from './src/db';
 import { seed } from './src/db/seed';
 import { createClient } from 'redis';
-import { TenantService } from './src/services/tenant.service';
+import * as tenantService from './src/services/tenant.service';
 import { serveStatic } from 'hono/bun';
 
 const app = new Hono();
@@ -52,7 +52,6 @@ const initRedis = async () => {
 // Initialize default tenant if it doesn't exist
 const initDefaultTenant = async () => {
   try {
-    const tenantService = new TenantService();
     const defaultDomain = env.DEFAULT_TENANT_DOMAIN || 'localhost';
     
     const existingTenant = await tenantService.getTenantByDomain(defaultDomain);

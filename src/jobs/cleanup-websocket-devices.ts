@@ -1,7 +1,5 @@
-import { NotificationService } from '../services/notification.service';
+import * as notificationService from '../services/notification.service';
 import { logger } from '../utils/observability';
-
-const notificationService = new NotificationService();
 
 /**
  * Clean up inactive WebSocket devices

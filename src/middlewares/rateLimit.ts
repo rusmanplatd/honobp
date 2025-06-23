@@ -6,7 +6,7 @@ import { env } from '../config/env';
 import { logger } from '../utils/observability';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { getTenantId } from '../utils/tenantUtils';
-import { TenantService } from '../services/tenant.service';
+import * as tenantService from '../services/tenant.service';
 
 /**
  * Rate limiting middleware factory
@@ -184,8 +184,6 @@ const tenantRateLimiters = new Map<number, {
   perDay: RateLimiterMemory;
   pathSpecific: Map<string, RateLimiterMemory>;
 }>();
-
-const tenantService = new TenantService();
 
 /**
  * Rate limiting middleware with tenant-specific limits

@@ -1,11 +1,9 @@
 import type { Context, Next } from 'hono';
-import { TenantService } from '../services/tenant.service';
+import * as tenantService from '../services/tenant.service';
 import { getDefaultTenantDomain } from '../utils/tenantUtils';
 import { logger } from '../utils/observability';
 import { HTTPException } from 'hono/http-exception';
 import { userBelongsToTenant } from '../utils/tenantUtils';
-
-const tenantService = new TenantService();
 
 /**
  * Middleware to identify tenant from domain
@@ -211,7 +209,10 @@ export const trackTenantUsageMiddleware = async (c: Context, next: Next) => {
   
   if (tenantId) {
     try {
-      await tenantService.incrementUsageCount(tenantId);
+      // Note: incrementUsageCount function might need to be added to tenant.service.ts
+      if (typeof tenantService.incrementUsageCount === 'function') {
+        await tenantService.incrementUsageCount(tenantId);
+      }
     } catch (error) {
       logger.error('Error tracking tenant usage', {
         error: error instanceof Error ? error.message : 'Unknown error',

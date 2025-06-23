@@ -1,8 +1,6 @@
 import type { Context } from 'hono';
-import { TenantService } from '../services/tenant.service';
+import * as tenantService from '../services/tenant.service';
 import { z } from 'zod';
-
-const tenantService = new TenantService();
 
 // Validation schemas
 export const roleTemplateSchema = z.object({
@@ -131,7 +129,7 @@ export async function applyRoleTemplateToTenant(c: Context) {
     return c.json({ success: false, message: 'Tenant not found' }, 404);
   }
   
-  const result = await tenantService.applyRoleTemplateToTenant(templateId, tenantId);
+  const result = await tenantService.applyRoleTemplate(tenantId, templateId);
   
   if (!result) {
     return c.json({ success: false, message: 'Failed to apply role template to tenant' }, 500);
@@ -144,7 +142,7 @@ export async function applyRoleTemplateToTenant(c: Context) {
  * Get default role templates
  */
 export async function getDefaultRoleTemplates(c: Context) {
-  const templates = await tenantService.getDefaultRoleTemplates();
+  const templates = await tenantService.getInheritableRoleTemplates();
   return c.json({ success: true, data: templates });
 }
 
@@ -159,7 +157,7 @@ export async function setRoleTemplateAsDefault(c: Context) {
     return c.json({ success: false, message: 'Role template not found' }, 404);
   }
   
-  const result = await tenantService.setRoleTemplateAsDefault(id);
+  const result = await tenantService.updateRoleTemplate(id, { isDefault: true });
   
   if (!result) {
     return c.json({ success: false, message: 'Failed to set role template as default' }, 500);
@@ -179,7 +177,7 @@ export async function removeRoleTemplateFromDefaults(c: Context) {
     return c.json({ success: false, message: 'Role template not found' }, 404);
   }
   
-  const result = await tenantService.removeRoleTemplateFromDefaults(id);
+  const result = await tenantService.updateRoleTemplate(id, { isDefault: false });
   
   if (!result) {
     return c.json({ success: false, message: 'Failed to remove role template from defaults' }, 500);

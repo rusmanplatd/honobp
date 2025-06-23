@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { WebPushService, webPushService } from '../services/web-push.service';
+import * as webPushService from '../services/web-push.service';
 import { logger } from '../utils/observability';
 import { getUserFromContext } from '../utils/requestUtils';
 import { z } from 'zod';
@@ -230,7 +230,7 @@ export async function sendTestNotification(c: Context) {
 export async function generateVapidKeys(c: Context) {
   try {
     // This should be restricted to admins only
-    const keys = WebPushService.generateVapidKeys();
+    const keys = webPushService.generateVapidKeys();
     
     return c.json({
       success: true,

@@ -2,9 +2,7 @@ import { db } from '../db';
 import { tenantFeatureFlags, tenants } from '../db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { logger } from '../utils/observability';
-import { TenantService } from './tenant.service';
-
-const tenantService = new TenantService();
+import * as tenantService from './tenant.service';
 
 export interface TenantFeatureFlag {
   id: number;

@@ -1,11 +1,12 @@
 import type { Context } from 'hono';
 import { UserService } from '../services/user.service';
-import { SSOService } from '../services/sso.service';
+import * as ssoService from '../services/sso.service';
 import { generateToken, generateRefreshToken, verifyRefreshToken, rotateRefreshToken, revokeRefreshToken, blacklistToken } from '../utils/jwt';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import * as mfaService from '../services/mfa.service';
-import { WebAuthnService } from '../services/webauthn.service';
+import { MFAMethod } from '../services/mfa.service';
+import * as webauthnService from '../services/webauthn.service';
 import * as jose from 'jose';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
@@ -16,8 +17,6 @@ import { HTTPException } from 'hono/http-exception';
 import { nanoid } from 'nanoid';
 
 const userService = new UserService();
-const ssoService = new SSOService();
-const webauthnService = new WebAuthnService();
 
 // Validation schemas
 export const registerSchema = z.object({

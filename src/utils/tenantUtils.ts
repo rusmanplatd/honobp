@@ -1,12 +1,10 @@
 import type { Context } from "hono";
-import { TenantService } from "../services/tenant.service";
+import * as tenantService from "../services/tenant.service";
 import { env } from "../config/env";
 import { db } from '../db';
 import { userTenants } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { logger } from './observability';
-
-const tenantService = new TenantService();
 
 /**
  * Get tenant ID from context

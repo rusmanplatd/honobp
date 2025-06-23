@@ -1,12 +1,9 @@
 import type { Context } from 'hono';
-import { SSOService } from '../services/sso.service';
-import { TenantService } from '../services/tenant.service';
+import * as ssoService from '../services/sso.service';
+import * as tenantService from '../services/tenant.service';
 import { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
 import { logger } from '../utils/observability';
-
-const ssoService = new SSOService();
-const tenantService = new TenantService();
 
 // Validation schemas
 export const ssoProviderSchema = z.object({

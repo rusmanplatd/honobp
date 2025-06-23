@@ -4,9 +4,7 @@ import { eq, and, inArray, sql, isNull } from 'drizzle-orm';
 import * as permissionCache from '../utils/permissionCache';
 import type { Role, NewRole, Permission } from '../db/schema';
 import { logger } from '../utils/observability';
-import { TenantService } from './tenant.service';
-
-const tenantService = new TenantService();
+import * as tenantService from './tenant.service';
 
 // Role template interface
 export interface RoleTemplate {
