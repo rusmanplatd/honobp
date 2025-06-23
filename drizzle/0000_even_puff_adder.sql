@@ -1,3 +1,13 @@
+CREATE TABLE "conditional_permissions" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"role_id" integer NOT NULL,
+	"permission_id" integer NOT NULL,
+	"condition" jsonb NOT NULL,
+	"description" text,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now()
+);
+--> statement-breakpoint
 CREATE TABLE "login_attempts" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
@@ -99,9 +109,12 @@ CREATE TABLE "notifications" (
 	"template_id" integer,
 	"title" varchar(255) NOT NULL,
 	"content" text NOT NULL,
+	"message" text,
 	"type" varchar(50) NOT NULL,
 	"status" varchar(20) DEFAULT 'unread' NOT NULL,
+	"is_read" boolean DEFAULT false NOT NULL,
 	"metadata" jsonb DEFAULT '{}',
+	"data" jsonb DEFAULT '{}',
 	"created_at" timestamp DEFAULT now(),
 	"read_at" timestamp,
 	"expires_at" timestamp
@@ -146,6 +159,29 @@ CREATE TABLE "password_reset_tokens" (
 	"used" boolean DEFAULT false
 );
 --> statement-breakpoint
+CREATE TABLE "permission_audit_log" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer,
+	"action" varchar(50) NOT NULL,
+	"permission_name" varchar(100),
+	"role_name" varchar(100),
+	"resource_id" varchar(100),
+	"resource_type" varchar(100),
+	"success" boolean NOT NULL,
+	"context" jsonb,
+	"tenant_id" integer,
+	"timestamp" timestamp DEFAULT now(),
+	"ip_address" varchar(50),
+	"user_agent" varchar(255)
+);
+--> statement-breakpoint
+CREATE TABLE "permission_group_hierarchy" (
+	"child_group_id" integer NOT NULL,
+	"parent_group_id" integer NOT NULL,
+	"created_at" timestamp DEFAULT now(),
+	CONSTRAINT "permission_group_hierarchy_child_group_id_parent_group_id_pk" PRIMARY KEY("child_group_id","parent_group_id")
+);
+--> statement-breakpoint
 CREATE TABLE "permission_group_mappings" (
 	"permission_id" integer NOT NULL,
 	"group_id" integer NOT NULL,
@@ -157,6 +193,18 @@ CREATE TABLE "permission_groups" (
 	"name" varchar(100) NOT NULL,
 	"description" text,
 	"tenant_id" integer,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now()
+);
+--> statement-breakpoint
+CREATE TABLE "permission_policies" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"description" text,
+	"tenant_id" integer,
+	"active" boolean DEFAULT true,
+	"priority" integer DEFAULT 0,
+	"rules" jsonb NOT NULL,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
 );
@@ -196,6 +244,27 @@ CREATE TABLE "role_permissions" (
 	"role_id" integer NOT NULL,
 	"permission_id" integer NOT NULL,
 	CONSTRAINT "role_permissions_role_id_permission_id_pk" PRIMARY KEY("role_id","permission_id")
+);
+--> statement-breakpoint
+CREATE TABLE "role_policy_assignments" (
+	"role_id" integer NOT NULL,
+	"policy_id" integer NOT NULL,
+	"created_at" timestamp DEFAULT now(),
+	CONSTRAINT "role_policy_assignments_role_id_policy_id_pk" PRIMARY KEY("role_id","policy_id")
+);
+--> statement-breakpoint
+CREATE TABLE "role_time_constraints" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"role_id" integer NOT NULL,
+	"user_id" integer,
+	"start_time" timestamp,
+	"end_time" timestamp,
+	"days_of_week" varchar(50),
+	"time_of_day_start" varchar(10),
+	"time_of_day_end" varchar(10),
+	"description" text,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
 CREATE TABLE "roles" (
@@ -257,6 +326,7 @@ CREATE TABLE "tenant_role_templates" (
 	"description" text,
 	"permissions" jsonb DEFAULT '[]',
 	"is_default" boolean DEFAULT false,
+	"is_inheritable" boolean DEFAULT false,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
 );
@@ -271,6 +341,8 @@ CREATE TABLE "tenants" (
 	"branding" jsonb DEFAULT '{}',
 	"usage_quota" integer,
 	"usage_count" integer DEFAULT 0,
+	"parent_id" integer,
+	"inherit_settings" boolean DEFAULT true,
 	"last_activity_at" timestamp DEFAULT now(),
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now(),
@@ -333,7 +405,10 @@ CREATE TABLE "user_tenants" (
 	"color" varchar(20),
 	"icon" varchar(100),
 	"order" integer DEFAULT 0,
+	"attributes" jsonb DEFAULT '{}'::jsonb,
+	"status" varchar(50) DEFAULT 'active' NOT NULL,
 	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now(),
 	CONSTRAINT "user_tenants_user_id_tenant_id_pk" PRIMARY KEY("user_id","tenant_id")
 );
 --> statement-breakpoint
@@ -390,6 +465,8 @@ CREATE TABLE "webauthn_credentials" (
 	CONSTRAINT "webauthn_credentials_credential_id_unique" UNIQUE("credential_id")
 );
 --> statement-breakpoint
+ALTER TABLE "conditional_permissions" ADD CONSTRAINT "conditional_permissions_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "conditional_permissions" ADD CONSTRAINT "conditional_permissions_permission_id_permissions_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."permissions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "login_attempts" ADD CONSTRAINT "login_attempts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mfa_settings" ADD CONSTRAINT "mfa_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mfa_verification_codes" ADD CONSTRAINT "mfa_verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -409,19 +486,29 @@ ALTER TABLE "oauth_device_codes" ADD CONSTRAINT "oauth_device_codes_user_id_user
 ALTER TABLE "oauth_states" ADD CONSTRAINT "oauth_states_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth_states" ADD CONSTRAINT "oauth_states_provider_id_sso_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "public"."sso_providers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "password_reset_tokens" ADD CONSTRAINT "password_reset_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "permission_audit_log" ADD CONSTRAINT "permission_audit_log_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "permission_audit_log" ADD CONSTRAINT "permission_audit_log_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "permission_group_hierarchy" ADD CONSTRAINT "permission_group_hierarchy_child_group_id_permission_groups_id_fk" FOREIGN KEY ("child_group_id") REFERENCES "public"."permission_groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "permission_group_hierarchy" ADD CONSTRAINT "permission_group_hierarchy_parent_group_id_permission_groups_id_fk" FOREIGN KEY ("parent_group_id") REFERENCES "public"."permission_groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "permission_group_mappings" ADD CONSTRAINT "permission_group_mappings_permission_id_permissions_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."permissions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "permission_group_mappings" ADD CONSTRAINT "permission_group_mappings_group_id_permission_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."permission_groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "permission_groups" ADD CONSTRAINT "permission_groups_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "permission_policies" ADD CONSTRAINT "permission_policies_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "permissions" ADD CONSTRAINT "permissions_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_inheritance" ADD CONSTRAINT "role_inheritance_child_role_id_roles_id_fk" FOREIGN KEY ("child_role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_inheritance" ADD CONSTRAINT "role_inheritance_parent_role_id_roles_id_fk" FOREIGN KEY ("parent_role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_permission_id_permissions_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."permissions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_policy_assignments" ADD CONSTRAINT "role_policy_assignments_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_policy_assignments" ADD CONSTRAINT "role_policy_assignments_policy_id_permission_policies_id_fk" FOREIGN KEY ("policy_id") REFERENCES "public"."permission_policies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_time_constraints" ADD CONSTRAINT "role_time_constraints_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_time_constraints" ADD CONSTRAINT "role_time_constraints_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "roles" ADD CONSTRAINT "roles_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sms_devices" ADD CONSTRAINT "sms_devices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sso_providers" ADD CONSTRAINT "sso_providers_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "tenant_feature_flags" ADD CONSTRAINT "tenant_feature_flags_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tenants" ADD CONSTRAINT "tenants_parent_id_tenants_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."tenants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "totp_devices" ADD CONSTRAINT "totp_devices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_permissions" ADD CONSTRAINT "user_permissions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_permissions" ADD CONSTRAINT "user_permissions_permission_id_permissions_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."permissions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -434,4 +521,12 @@ ALTER TABLE "user_tenants" ADD CONSTRAINT "user_tenants_user_id_users_id_fk" FOR
 ALTER TABLE "user_tenants" ADD CONSTRAINT "user_tenants_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webauthn_challenges" ADD CONSTRAINT "webauthn_challenges_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webauthn_credentials" ADD CONSTRAINT "webauthn_credentials_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "idx_conditional_permissions_role_id" ON "conditional_permissions" USING btree ("role_id");--> statement-breakpoint
+CREATE INDEX "idx_conditional_permissions_permission_id" ON "conditional_permissions" USING btree ("permission_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "idx_conditional_permissions_role_permission" ON "conditional_permissions" USING btree ("role_id","permission_id");--> statement-breakpoint
+CREATE INDEX "idx_permission_policies_tenant_id" ON "permission_policies" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "idx_permission_policies_active" ON "permission_policies" USING btree ("active");--> statement-breakpoint
+CREATE UNIQUE INDEX "idx_permission_policies_name_tenant_id" ON "permission_policies" USING btree ("name",COALESCE("tenant_id", 0));--> statement-breakpoint
+CREATE INDEX "idx_role_policy_assignments_role_id" ON "role_policy_assignments" USING btree ("role_id");--> statement-breakpoint
+CREATE INDEX "idx_role_policy_assignments_policy_id" ON "role_policy_assignments" USING btree ("policy_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "tenant_feature_flags_tenant_id_feature_key_idx" ON "tenant_feature_flags" USING btree ("tenant_id","feature_key");

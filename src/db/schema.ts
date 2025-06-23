@@ -1,4 +1,5 @@
-import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // Tenants table
 export const tenants = pgTable('tenants', {
@@ -201,6 +202,12 @@ export const conditionalPermissions = pgTable('conditional_permissions', {
   description: text('description'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
+}, (table) => {
+  return {
+    roleIdIdx: index('idx_conditional_permissions_role_id').on(table.roleId),
+    permissionIdIdx: index('idx_conditional_permissions_permission_id').on(table.permissionId),
+    uniqueRolePermission: uniqueIndex('idx_conditional_permissions_role_permission').on(table.roleId, table.permissionId),
+  };
 });
 
 // Define Conditional Permission type
@@ -223,6 +230,15 @@ export const permissionPolicies = pgTable('permission_policies', {
   }>>().notNull(),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_permission_policies_tenant_id').on(table.tenantId),
+    activeIdx: index('idx_permission_policies_active').on(table.active),
+    uniqueNamePerTenant: uniqueIndex('idx_permission_policies_name_tenant_id').on(
+      table.name, 
+      sql`COALESCE(${table.tenantId}, 0)`
+    ),
+  };
 });
 
 // Define Permission Policy type
@@ -237,6 +253,8 @@ export const rolePolicyAssignments = pgTable('role_policy_assignments', {
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.policyId),
+    roleIdIdx: index('idx_role_policy_assignments_role_id').on(table.roleId),
+    policyIdIdx: index('idx_role_policy_assignments_policy_id').on(table.policyId),
   };
 });
 

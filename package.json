@@ -58,6 +58,7 @@
     "bcrypt": "^6.0.0",
     "bcryptjs": "^2.4.3",
     "date-fns": "^3.0.6",
+    "drizzle-kit": "^0.31.1",
     "drizzle-orm": "^0.44.2",
     "drizzle-zod": "^0.8.2",
     "hono": "^3.12.5",
