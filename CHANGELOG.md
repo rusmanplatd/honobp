@@ -14,6 +14,10 @@
   - `db:migrate` - Apply all pending Drizzle migrations
   - `db:update-schema` - Update the schema definitions
   - `db:verify-schema` - Verify the schema is working correctly
+  - `db:backup` - Create a backup of the database
+  - `db:restore` - Restore the database from a backup
+  - `db:analyze` - Analyze database performance and suggest optimizations
+  - `db:maintenance` - Perform database maintenance tasks (vacuum, analyze, reindex)
 - Documentation for working with the new Drizzle schema (DRIZZLE-MIGRATION.md)
 - Type definitions for notification channels and types
 - Batch processing for large dataset operations
