@@ -1,18 +1,18 @@
 import { db } from '../db';
 import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions } from '../db/schema';
 import { eq, and, ne, sql, isNull, inArray, or } from 'drizzle-orm';
-import type { NewTenant, NewTenantRoleTemplate } from '../db/schema';
+import type { Tenant, NewTenant, TenantRoleTemplate, NewTenantRoleTemplate } from '../db/schema';
 import { logger } from '../utils/observability';
 
 // Simple in-memory cache
-const tenantCache = new Map<number, any>();
-const domainCache = new Map<string, any>();
+const tenantCache = new Map<string, { data: Tenant, timestamp: number }>();
+const domainCache = new Map<string, { data: Tenant, timestamp: number }>();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 /**
  * Get all tenants
  */
-export async function getAllTenants(includeInactive = false) {
+export async function getAllTenants(includeInactive = false): Promise<Tenant[]> {
   if (includeInactive) {
     return await db.select().from(tenants);
   }
@@ -22,7 +22,7 @@ export async function getAllTenants(includeInactive = false) {
 /**
  * Get tenant by ID
  */
-export async function getTenantById(id: number) {
+export async function getTenantById(id: string): Promise<Tenant | null> {
   // Check cache first
   const cachedTenant = tenantCache.get(id);
   if (cachedTenant && cachedTenant.timestamp > Date.now() - CACHE_TTL) {
@@ -46,7 +46,7 @@ export async function getTenantById(id: number) {
 /**
  * Get tenant by domain
  */
-export async function getTenantByDomain(domain: string) {
+export async function getTenantByDomain(domain: string): Promise<Tenant | null> {
   // Check cache first
   const cachedTenant = domainCache.get(domain);
   if (cachedTenant && cachedTenant.timestamp > Date.now() - CACHE_TTL) {
@@ -75,7 +75,7 @@ export async function getTenantByDomain(domain: string) {
 /**
  * Get tenant by name
  */
-export async function getTenantByName(name: string) {
+export async function getTenantByName(name: string): Promise<Tenant | null> {
   const result = await db.select().from(tenants).where(
     and(
       eq(tenants.name, name),
@@ -88,7 +88,7 @@ export async function getTenantByName(name: string) {
 /**
  * Create a new tenant
  */
-export async function createTenant(data: NewTenant) {
+export async function createTenant(data: NewTenant): Promise<Tenant | null> {
   const result = await db.insert(tenants).values(data).returning();
   const tenant = result[0];
   
@@ -103,7 +103,7 @@ export async function createTenant(data: NewTenant) {
 /**
  * Update tenant
  */
-export async function updateTenant(id: number, data: Partial<NewTenant>) {
+export async function updateTenant(id: string, data: Partial<NewTenant>): Promise<Tenant | null> {
   const result = await db
     .update(tenants)
     .set({
@@ -133,7 +133,7 @@ export async function updateTenant(id: number, data: Partial<NewTenant>) {
 /**
  * Delete tenant
  */
-export async function deleteTenant(id: number) {
+export async function deleteTenant(id: string): Promise<boolean> {
   // Check if tenant exists
   const tenant = await getTenantById(id);
   if (!tenant) {
@@ -161,7 +161,7 @@ export async function deleteTenant(id: number) {
 /**
  * Get tenant settings
  */
-export async function getTenantSettings(id: number): Promise<Record<string, any> | null> {
+export async function getTenantSettings(id: string): Promise<Record<string, any> | null> {
   const tenant = await getTenantById(id);
   if (!tenant) {
     return null;
@@ -190,11 +190,11 @@ export async function getTenantSettings(id: number): Promise<Record<string, any>
 /**
  * Update tenant settings
  */
-export async function updateTenantSettings(id: number, settings: Record<string, any>) {
+export async function updateTenantSettings(id: string, settings: Record<string, any>): Promise<Tenant | null> {
   // Get current settings
   const tenant = await getTenantById(id);
   if (!tenant) {
-    return false;
+    return null;
   }
   
   let currentSettings = {};
@@ -226,7 +226,7 @@ export async function updateTenantSettings(id: number, settings: Record<string, 
 /**
  * Get child tenants
  */
-export async function getChildTenants(parentId: number) {
+export async function getChildTenants(parentId: string): Promise<Tenant[]> {
   return await db
     .select()
     .from(tenants)
@@ -236,7 +236,7 @@ export async function getChildTenants(parentId: number) {
 /**
  * Get tenant ancestors
  */
-export async function getTenantAncestors(tenantId: number): Promise<any[]> {
+export async function getTenantAncestors(tenantId: string): Promise<Tenant[]> {
   const tenant = await getTenantById(tenantId);
   if (!tenant || !tenant.parentId) {
     return [];
@@ -254,7 +254,7 @@ export async function getTenantAncestors(tenantId: number): Promise<any[]> {
 /**
  * Get tenant descendants
  */
-export async function getTenantDescendants(tenantId: number): Promise<any[]> {
+export async function getTenantDescendants(tenantId: string): Promise<Tenant[]> {
   const children = await getChildTenants(tenantId);
   if (children.length === 0) {
     return [];
@@ -295,7 +295,7 @@ export async function getAllRoleTemplates() {
 /**
  * Get role template by ID
  */
-export async function getRoleTemplateById(id: number) {
+export async function getRoleTemplateById(id: string) {
   const result = await db.select().from(tenantRoleTemplates).where(eq(tenantRoleTemplates.id, id));
   return result[0] || null;
 }
@@ -304,33 +304,33 @@ export async function getRoleTemplateById(id: number) {
  * Create a new role template
  */
 export async function createRoleTemplate(data: Omit<NewTenantRoleTemplate, 'permissions'> & { permissions: string[] }) {
-  const { permissions: permissionsList, ...templateData } = data;
-  
-  // Store permissions as JSON string
-  const templateWithPermissions = {
-    ...templateData,
-    permissions: JSON.stringify(permissionsList)
+  // Create template
+  const templateData: NewTenantRoleTemplate = {
+    name: data.name,
+    description: data.description,
+    permissions: JSON.stringify(data.permissions),
+    isDefault: data.isDefault || false,
+    isInheritable: data.isInheritable || false,
+    tenantId: data.tenantId
   };
   
-  const result = await db.insert(tenantRoleTemplates).values(templateWithPermissions).returning();
-  return result[0];
+  const result = await db.insert(tenantRoleTemplates).values(templateData).returning();
+  return result[0] || null;
 }
 
 /**
  * Update role template
  */
-export async function updateRoleTemplate(id: number, data: Partial<Omit<NewTenantRoleTemplate, 'permissions'> & { permissions?: string[] }>) {
-  const { permissions: permissionsList, ...templateData } = data;
-  
+export async function updateRoleTemplate(id: string, data: Partial<Omit<NewTenantRoleTemplate, 'permissions'> & { permissions?: string[] }>) {
   // Prepare update data
-  const updateData: any = {
-    ...templateData,
+  const updateData: Partial<NewTenantRoleTemplate> = {
+    ...data,
     updatedAt: new Date()
   };
   
-  // If permissions are provided, store them as JSON string
-  if (permissionsList) {
-    updateData.permissions = JSON.stringify(permissionsList);
+  // Handle permissions update
+  if (data.permissions) {
+    updateData.permissions = JSON.stringify(data.permissions);
   }
   
   const result = await db
@@ -345,7 +345,7 @@ export async function updateRoleTemplate(id: number, data: Partial<Omit<NewTenan
 /**
  * Delete role template
  */
-export async function deleteRoleTemplate(id: number) {
+export async function deleteRoleTemplate(id: string) {
   await db.delete(tenantRoleTemplates).where(eq(tenantRoleTemplates.id, id));
   return true;
 }
@@ -353,11 +353,11 @@ export async function deleteRoleTemplate(id: number) {
 /**
  * Apply role template to tenant
  */
-export async function applyRoleTemplate(tenantId: number, templateId: number) {
+export async function applyRoleTemplate(tenantId: string, templateId: string) {
   // Get template
   const template = await getRoleTemplateById(templateId);
   if (!template) {
-    throw new Error(`Role template with ID ${templateId} not found`);
+    return false;
   }
   
   // Parse permissions
@@ -437,7 +437,7 @@ export async function applyRoleTemplate(tenantId: number, templateId: number) {
 /**
  * Apply role template recursively to tenant and all descendants
  */
-export async function applyRoleTemplateRecursively(tenantId: number, templateId: number) {
+export async function applyRoleTemplateRecursively(tenantId: string, templateId: string) {
   // Apply to current tenant
   await applyRoleTemplate(tenantId, templateId);
   
@@ -468,7 +468,7 @@ export async function getInheritableRoleTemplates() {
 /**
  * Get inherited role templates for a tenant
  */
-export async function getInheritedRoleTemplates(tenantId: number) {
+export async function getInheritedRoleTemplates(tenantId: string) {
   // Get tenant
   const tenant = await getTenantById(tenantId);
   if (!tenant) {
@@ -498,7 +498,7 @@ export async function getInheritedRoleTemplates(tenantId: number) {
 /**
  * Apply default role templates to a tenant
  */
-export async function applyDefaultRoleTemplates(tenantId: number) {
+export async function applyDefaultRoleTemplates(tenantId: string) {
   // Get tenant
   const tenant = await getTenantById(tenantId);
   if (!tenant) {

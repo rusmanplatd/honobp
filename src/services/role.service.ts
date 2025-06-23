@@ -17,7 +17,7 @@ export interface RoleTemplate {
 /**
  * Get all roles with their permissions
  */
-export async function getAllRoles(): Promise<any[]> {
+export async function getAllRoles(): Promise<(Role & { permissions: string[] })[]> {
   try {
     // Get all roles
     const rolesList = await db.select().from(roles);
@@ -55,7 +55,7 @@ export async function getAllRoles(): Promise<any[]> {
 /**
  * Get all roles for a specific tenant
  */
-export async function getTenantRoles(tenantId: number, includeInherited = true): Promise<any[]> {
+export async function getTenantRoles(tenantId: string, includeInherited = true): Promise<(Role & { permissions: string[], inherited?: boolean, inheritedFromTenantId?: string })[]> {
   try {
     // Get direct tenant roles
     const rolesList = await db
@@ -114,7 +114,7 @@ export async function getTenantRoles(tenantId: number, includeInherited = true):
 /**
  * Get role by ID with permissions
  */
-export async function getRoleById(roleId: number): Promise<any | null> {
+export async function getRoleById(roleId: string): Promise<(Role & { permissions: string[], inheritedRoles?: Role[] }) | null> {
   try {
     // Get role
     const role = await db
@@ -160,7 +160,7 @@ export async function getRoleById(roleId: number): Promise<any | null> {
 /**
  * Get role by name with permissions
  */
-export async function getRoleByName(roleName: string, tenantId?: number): Promise<any | null> {
+export async function getRoleByName(roleName: string, tenantId?: string): Promise<(Role & { permissions: string[], inheritedRoles?: Role[] }) | null> {
   try {
     // Get role
     let query = db
@@ -227,7 +227,7 @@ export async function createRole(roleData: {
   description?: string;
   permissions?: string[];
   inheritsFrom?: string[];
-  tenantId?: number;
+  tenantId?: string;
 }): Promise<Role | null> {
   try {
     // Check if role name is already taken in the same tenant
@@ -247,62 +247,40 @@ export async function createRole(roleData: {
     }
     
     // Create role
-    const newRole = await db
+    const newRole: NewRole = {
+      name: roleData.name,
+      description: roleData.description || null,
+      tenantId: roleData.tenantId || null
+    };
+    
+    // Insert role
+    const insertedRole = await db
       .insert(roles)
-      .values({
-        name: roleData.name,
-        description: roleData.description || null,
-        tenantId: roleData.tenantId || null,
-      })
+      .values(newRole)
       .returning()
       .then(rows => rows[0]);
     
-    if (!newRole) {
+    if (!insertedRole) {
       throw new Error('Failed to create role');
     }
     
-    // Collect all permissions including inherited ones
-    let allPermissions: string[] = roleData.permissions || [];
+    // Add permissions if provided
+    if (roleData.permissions && roleData.permissions.length > 0) {
+      await syncRolePermissions(insertedRole.id, roleData.permissions, roleData.tenantId);
+    }
     
-    // Handle role inheritance
+    // Set inheritance if provided
     if (roleData.inheritsFrom && roleData.inheritsFrom.length > 0) {
       for (const parentRoleName of roleData.inheritsFrom) {
-        // If tenantId is provided, try to get the role from the same tenant first
-        let parentRole = roleData.tenantId 
-          ? await getRoleByName(parentRoleName, roleData.tenantId)
-          : await getRoleByName(parentRoleName);
-        
-        // If not found and tenantId is provided, try to find in parent tenants
-        if (!parentRole && roleData.tenantId) {
-          const tenant = await tenantService.getTenantById(roleData.tenantId);
-          
-          if (tenant && tenant.parentId && tenant.inheritSettings) {
-            // Try to find role in parent tenant
-            parentRole = await getRoleByName(parentRoleName, tenant.parentId);
-          }
-        }
-        
+        const parentRole = await getRoleByName(parentRoleName, roleData.tenantId);
         if (parentRole) {
-          // Add parent role ID to metadata
-          await setRoleInheritance(newRole.id, parentRole.id);
-          
-          // Add parent permissions to this role
-          if (parentRole.permissions && parentRole.permissions.length > 0) {
-            allPermissions = [...allPermissions, ...parentRole.permissions];
-          }
+          await setRoleInheritance(insertedRole.id, parentRole.id);
         }
       }
     }
     
-    // Remove duplicates
-    const uniquePermissions = [...new Set(allPermissions)];
-    
-    // Assign permissions
-    if (uniquePermissions.length > 0) {
-      await syncRolePermissions(newRole.id, uniquePermissions, roleData.tenantId);
-    }
-    
-    return newRole;
+    // Return the role with permissions
+    return await getRoleById(insertedRole.id);
   } catch (error) {
     logger.error('Error creating role:', {
       error: error instanceof Error ? error.message : 'Unknown error',
