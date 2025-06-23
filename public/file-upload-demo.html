@@ -3,327 +3,403 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>File Upload Demo</title>
-  <link rel="stylesheet" href="/css/styles.css">
+  <title>File Upload Demo - Hono BP</title>
   <style>
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
       max-width: 800px;
       margin: 0 auto;
       padding: 20px;
       line-height: 1.6;
     }
-    
-    h1, h2 {
+    h1 {
       color: #333;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 10px;
     }
-    
-    .container {
-      margin-top: 30px;
-    }
-    
     .card {
-      background-color: #fff;
+      background: #f9f9f9;
       border-radius: 8px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
       padding: 20px;
       margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
-    
-    .form-group {
-      margin-bottom: 15px;
-    }
-    
-    label {
-      display: block;
-      margin-bottom: 5px;
-      font-weight: 500;
-    }
-    
-    input[type="file"] {
-      display: block;
-      width: 100%;
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      background-color: #f9f9f9;
-    }
-    
-    input[type="text"], textarea {
-      width: 100%;
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-    }
-    
-    textarea {
-      height: 100px;
-      resize: vertical;
-    }
-    
     button {
-      background-color: #4CAF50;
+      background: #4CAF50;
       color: white;
       border: none;
       padding: 10px 15px;
       border-radius: 4px;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 14px;
+      margin-right: 10px;
+      margin-bottom: 10px;
     }
-    
     button:hover {
-      background-color: #45a049;
+      background: #45a049;
     }
-    
     button:disabled {
-      background-color: #cccccc;
+      background: #cccccc;
       cursor: not-allowed;
     }
-    
-    .file-list {
-      margin-top: 20px;
-    }
-    
-    .file-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px;
-      border-bottom: 1px solid #eee;
-    }
-    
-    .file-item:last-child {
-      border-bottom: none;
-    }
-    
-    .file-actions {
-      display: flex;
-      gap: 10px;
-    }
-    
-    .btn-view {
-      background-color: #2196F3;
-    }
-    
-    .btn-view:hover {
-      background-color: #0b7dda;
-    }
-    
-    .btn-delete {
-      background-color: #f44336;
-    }
-    
-    .btn-delete:hover {
-      background-color: #da190b;
-    }
-    
-    .status {
-      margin-top: 20px;
+    .error {
+      color: #d32f2f;
+      background-color: #ffebee;
       padding: 10px;
       border-radius: 4px;
-    }
-    
-    .status.success {
-      background-color: #dff0d8;
-      color: #3c763d;
-    }
-    
-    .status.error {
-      background-color: #f2dede;
-      color: #a94442;
-    }
-    
-    .tag {
-      display: inline-block;
-      background-color: #e0e0e0;
-      padding: 3px 8px;
-      border-radius: 12px;
-      font-size: 12px;
-      margin-right: 5px;
-      margin-bottom: 5px;
-    }
-    
-    .tag-input {
-      display: flex;
-      gap: 10px;
-    }
-    
-    .tag-input input {
-      flex-grow: 1;
-    }
-    
-    .tags-container {
       margin-top: 10px;
+      display: none;
+    }
+    .success {
+      color: #388e3c;
+      background-color: #e8f5e9;
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 10px;
+      display: none;
+    }
+    input[type="file"] {
+      display: block;
+      margin-bottom: 10px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .form-check {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .form-check input[type="checkbox"] {
+      margin-right: 8px;
+    }
+    .preview-container {
+      margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
+      gap: 10px;
+    }
+    .preview-item {
+      position: relative;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      overflow: hidden;
+      width: 200px;
+    }
+    .preview-item img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .preview-item .info {
+      padding: 10px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      font-size: 12px;
+    }
+    .variants-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .variant-item {
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 5px;
+      width: 150px;
+    }
+    .variant-item img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .variant-item .variant-name {
+      text-align: center;
+      font-size: 12px;
+      margin-top: 5px;
+      font-weight: bold;
+    }
+    .hidden {
+      display: none;
+    }
+    .image-options {
+      border-left: 3px solid #4CAF50;
+      padding-left: 15px;
+      margin-top: 15px;
+    }
+    .size-inputs {
+      display: flex;
+      gap: 10px;
+      margin-top: 5px;
+    }
+    .size-inputs input {
+      width: 60px;
+      padding: 5px;
+    }
+    .variant-options {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: #f5f5f5;
+    }
+    .add-variant-btn {
+      margin-top: 10px;
+      background: #2196F3;
+    }
+    .remove-variant-btn {
+      background: #f44336;
+      margin-top: 5px;
+      font-size: 12px;
+      padding: 5px 10px;
+    }
+    .auth-container {
+      max-width: 400px;
+      margin: 100px auto;
+      padding: 20px;
+      background-color: #f9f9f9;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
   </style>
 </head>
 <body>
-  <h1>File Upload Demo</h1>
-  <p>This demo shows how to use the file storage API to upload, download, and manage files.</p>
-  
-  <div class="container">
-    <div class="card">
-      <h2>Upload File</h2>
-      <form id="uploadForm">
-        <div class="form-group">
-          <label for="file">Select File</label>
-          <input type="file" id="file" name="file" required>
-        </div>
-        
-        <div class="form-group">
-          <label for="tags">Tags (comma separated)</label>
-          <div class="tag-input">
-            <input type="text" id="tagInput" placeholder="Enter tag and press Add">
-            <button type="button" id="addTagBtn">Add</button>
-          </div>
-          <div class="tags-container" id="tagsContainer"></div>
-        </div>
-        
-        <div class="form-group">
-          <label for="metadata">Metadata (JSON)</label>
-          <textarea id="metadata" name="metadata" placeholder='{"description": "My file description"}'></textarea>
-        </div>
-        
-        <div class="form-group">
-          <button type="submit" id="uploadBtn">Upload File</button>
-        </div>
-      </form>
-      
-      <div id="uploadStatus" class="status" style="display: none;"></div>
-    </div>
-    
-    <div class="card">
-      <h2>My Files</h2>
+  <div id="app">
+    <div id="auth-container" class="auth-container">
+      <h2>Login to File Upload Demo</h2>
       <div class="form-group">
-        <label for="searchTags">Search by Tags</label>
-        <div class="tag-input">
-          <input type="text" id="searchTagInput" placeholder="Enter tag and press Add">
-          <button type="button" id="addSearchTagBtn">Add</button>
-        </div>
-        <div class="tags-container" id="searchTagsContainer"></div>
-        <button type="button" id="searchBtn" style="margin-top: 10px;">Search</button>
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter your password">
+      </div>
+      <button id="login-button">Login</button>
+      <div id="login-error" class="error"></div>
+    </div>
+
+    <div id="file-upload-demo" style="display: none;">
+      <h1>File Upload Demo with Image Processing</h1>
+      
+      <div class="card">
+        <h2>Upload Files</h2>
+        <form id="upload-form">
+          <div class="form-group">
+            <label for="file-input">Select File</label>
+            <input type="file" id="file-input" accept="image/*">
+          </div>
+          
+          <div class="form-group">
+            <label>Tags (optional)</label>
+            <input type="text" id="tags-input" placeholder="Enter tags separated by commas">
+          </div>
+          
+          <div class="form-group">
+            <div class="form-check">
+              <input type="checkbox" id="deduplicate-checkbox" checked>
+              <label for="deduplicate-checkbox">Deduplicate by hash</label>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <div class="form-check">
+              <input type="checkbox" id="process-image-checkbox" checked>
+              <label for="process-image-checkbox">Process image (optimize and resize)</label>
+            </div>
+            
+            <div id="image-options" class="image-options">
+              <div class="form-check">
+                <input type="checkbox" id="generate-thumbnail-checkbox" checked>
+                <label for="generate-thumbnail-checkbox">Generate thumbnail</label>
+              </div>
+              
+              <div id="thumbnail-size-container">
+                <label>Thumbnail size:</label>
+                <div class="size-inputs">
+                  <input type="number" id="thumbnail-width" value="200" min="50" max="500">
+                  <span>×</span>
+                  <input type="number" id="thumbnail-height" value="200" min="50" max="500">
+                </div>
+              </div>
+              
+              <div class="form-group" style="margin-top: 15px;">
+                <label>Image Variants</label>
+                <div id="variants-list"></div>
+                <button type="button" class="add-variant-btn" id="add-variant-btn">Add Variant</button>
+              </div>
+            </div>
+          </div>
+          
+          <button type="submit" id="upload-button">Upload File</button>
+        </form>
+        
+        <div id="upload-error" class="error"></div>
+        <div id="upload-success" class="success"></div>
       </div>
       
-      <div id="fileList" class="file-list">
-        <p>Loading files...</p>
-      </div>
-    </div>
-    
-    <div class="card">
-      <h2>Storage Information</h2>
-      <div id="storageInfo">
-        <p>Loading storage information...</p>
+      <div class="card">
+        <h2>Uploaded Files</h2>
+        <div id="preview-container" class="preview-container"></div>
       </div>
     </div>
   </div>
   
-  <script>
-    // Global variables
-    let authToken = '';
-    let tags = [];
-    let searchTags = [];
-    
-    // DOM elements
-    const uploadForm = document.getElementById('uploadForm');
-    const fileInput = document.getElementById('file');
-    const tagInput = document.getElementById('tagInput');
-    const addTagBtn = document.getElementById('addTagBtn');
-    const tagsContainer = document.getElementById('tagsContainer');
-    const metadataInput = document.getElementById('metadata');
-    const uploadBtn = document.getElementById('uploadBtn');
-    const uploadStatus = document.getElementById('uploadStatus');
-    const searchTagInput = document.getElementById('searchTagInput');
-    const addSearchTagBtn = document.getElementById('addSearchTagBtn');
-    const searchTagsContainer = document.getElementById('searchTagsContainer');
-    const searchBtn = document.getElementById('searchBtn');
-    const fileList = document.getElementById('fileList');
-    
-    // Initialize the app
-    async function init() {
-      try {
-        // Check if user is logged in
-        const token = localStorage.getItem('authToken');
-        if (!token) {
-          // Redirect to login page if not logged in
-          alert('Please log in to use the file upload demo');
-          window.location.href = '/login.html?redirect=/file-upload-demo.html';
-          return;
-        }
-        
-        authToken = token;
-        
-        // Load files
-        await loadFiles();
-        
-        // Load storage information
-        await getStorageInfo();
-      } catch (error) {
-        console.error('Initialization error:', error);
-      }
-    }
-    
-    // Add tag to the list
-    function addTag() {
-      const tag = tagInput.value.trim();
-      if (tag && !tags.includes(tag)) {
-        tags.push(tag);
-        renderTags();
-        tagInput.value = '';
-      }
-    }
-    
-    // Render tags
-    function renderTags() {
-      tagsContainer.innerHTML = '';
-      tags.forEach(tag => {
-        const tagElement = document.createElement('span');
-        tagElement.classList.add('tag');
-        tagElement.textContent = tag;
-        tagElement.onclick = () => {
-          tags = tags.filter(t => t !== tag);
-          renderTags();
-        };
-        tagsContainer.appendChild(tagElement);
-      });
-    }
-    
-    // Add search tag
-    function addSearchTag() {
-      const tag = searchTagInput.value.trim();
-      if (tag && !searchTags.includes(tag)) {
-        searchTags.push(tag);
-        renderSearchTags();
-        searchTagInput.value = '';
-      }
-    }
-    
-    // Render search tags
-    function renderSearchTags() {
-      searchTagsContainer.innerHTML = '';
-      searchTags.forEach(tag => {
-        const tagElement = document.createElement('span');
-        tagElement.classList.add('tag');
-        tagElement.textContent = tag;
-        tagElement.onclick = () => {
-          searchTags = searchTags.filter(t => t !== tag);
-          renderSearchTags();
-        };
-        searchTagsContainer.appendChild(tagElement);
-      });
-    }
-    
-    // Upload file
-    async function uploadFile(event) {
-      event.preventDefault();
+  <!-- Variant template (hidden) -->
+  <template id="variant-template">
+    <div class="variant-options">
+      <div class="form-group">
+        <label>Variant Name</label>
+        <input type="text" class="variant-name-input" placeholder="e.g., small, medium, webp">
+      </div>
       
-      try {
-        uploadBtn.disabled = true;
+      <div class="form-group">
+        <label>Resize</label>
+        <div class="size-inputs">
+          <input type="number" class="variant-width" placeholder="Width">
+          <span>×</span>
+          <input type="number" class="variant-height" placeholder="Height">
+        </div>
+      </div>
+      
+      <div class="form-group">
+        <label>Format</label>
+        <select class="variant-format">
+          <option value="jpeg">JPEG</option>
+          <option value="png">PNG</option>
+          <option value="webp">WebP</option>
+          <option value="avif">AVIF</option>
+        </select>
+      </div>
+      
+      <div class="form-group">
+        <label>Quality (1-100)</label>
+        <input type="number" class="variant-quality" min="1" max="100" value="80">
+      </div>
+      
+      <div class="form-check">
+        <input type="checkbox" class="variant-grayscale">
+        <label>Grayscale</label>
+      </div>
+      
+      <button type="button" class="remove-variant-btn">Remove Variant</button>
+    </div>
+  </template>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // DOM Elements
+      const authContainer = document.getElementById('auth-container');
+      const fileUploadDemo = document.getElementById('file-upload-demo');
+      const loginButton = document.getElementById('login-button');
+      const loginError = document.getElementById('login-error');
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      const uploadForm = document.getElementById('upload-form');
+      const fileInput = document.getElementById('file-input');
+      const tagsInput = document.getElementById('tags-input');
+      const deduplicateCheckbox = document.getElementById('deduplicate-checkbox');
+      const processImageCheckbox = document.getElementById('process-image-checkbox');
+      const generateThumbnailCheckbox = document.getElementById('generate-thumbnail-checkbox');
+      const thumbnailWidthInput = document.getElementById('thumbnail-width');
+      const thumbnailHeightInput = document.getElementById('thumbnail-height');
+      const imageOptions = document.getElementById('image-options');
+      const thumbnailSizeContainer = document.getElementById('thumbnail-size-container');
+      const variantsList = document.getElementById('variants-list');
+      const addVariantBtn = document.getElementById('add-variant-btn');
+      const uploadButton = document.getElementById('upload-button');
+      const uploadError = document.getElementById('upload-error');
+      const uploadSuccess = document.getElementById('upload-success');
+      const previewContainer = document.getElementById('preview-container');
+      const variantTemplate = document.getElementById('variant-template');
+      
+      // State
+      let token = localStorage.getItem('token');
+      let variantCount = 0;
+      
+      // Check if already logged in
+      if (token) {
+        authContainer.style.display = 'none';
+        fileUploadDemo.style.display = 'block';
+        loadUploadedFiles();
+      }
+      
+      // Event listeners
+      loginButton.addEventListener('click', login);
+      uploadForm.addEventListener('submit', uploadFile);
+      processImageCheckbox.addEventListener('change', toggleImageOptions);
+      generateThumbnailCheckbox.addEventListener('change', toggleThumbnailOptions);
+      addVariantBtn.addEventListener('click', addVariant);
+      
+      // Initial UI setup
+      toggleImageOptions();
+      toggleThumbnailOptions();
+      
+      // Login function
+      async function login() {
+        try {
+          const email = emailInput.value;
+          const password = passwordInput.value;
+          
+          if (!email || !password) {
+            loginError.textContent = 'Please enter both email and password';
+            loginError.style.display = 'block';
+            return;
+          }
+          
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, password })
+          });
+          
+          const data = await response.json();
+          
+          if (!data.success) {
+            loginError.textContent = data.message || 'Login failed';
+            loginError.style.display = 'block';
+            return;
+          }
+          
+          token = data.accessToken;
+          localStorage.setItem('token', token);
+          
+          authContainer.style.display = 'none';
+          fileUploadDemo.style.display = 'block';
+          
+          loadUploadedFiles();
+        } catch (error) {
+          console.error('Login error:', error);
+          loginError.textContent = 'An error occurred during login';
+          loginError.style.display = 'block';
+        }
+      }
+      
+      // Upload file function
+      async function uploadFile(event) {
+        event.preventDefault();
+        
+        // Reset messages
+        uploadError.style.display = 'none';
+        uploadSuccess.style.display = 'none';
         
         const file = fileInput.files[0];
+        
         if (!file) {
-          showStatus('Please select a file to upload', 'error');
+          uploadError.textContent = 'Please select a file';
+          uploadError.style.display = 'block';
           return;
         }
         
@@ -331,300 +407,183 @@
         const formData = new FormData();
         formData.append('file', file);
         
-        // Add options
+        // Prepare options
         const options = {
-          tags: tags,
-          deduplicateByHash: true
+          deduplicateByHash: deduplicateCheckbox.checked
         };
         
-        // Add metadata if provided
-        if (metadataInput.value.trim()) {
-          try {
-            options.metadata = JSON.parse(metadataInput.value.trim());
-          } catch (e) {
-            showStatus('Invalid JSON in metadata field', 'error');
-            return;
+        // Add tags if provided
+        if (tagsInput.value) {
+          options.tags = tagsInput.value.split(',').map(tag => tag.trim());
+        }
+        
+        // Add image processing options if enabled
+        if (processImageCheckbox.checked) {
+          options.processImage = true;
+          
+          // Add thumbnail options if enabled
+          if (generateThumbnailCheckbox.checked) {
+            options.generateThumbnail = true;
+            options.thumbnailSize = {
+              width: parseInt(thumbnailWidthInput.value) || 200,
+              height: parseInt(thumbnailHeightInput.value) || 200
+            };
+          }
+          
+          // Add variants if any
+          const variants = collectVariants();
+          if (variants.length > 0) {
+            options.imageVariants = variants;
           }
         }
         
+        // Add options to form data
         formData.append('options', JSON.stringify(options));
         
-        // Upload file
-        const response = await fetch('/api/files', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${authToken}`
-          },
-          body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok) {
-          showStatus('File uploaded successfully!', 'success');
-          fileInput.value = '';
-          metadataInput.value = '';
-          tags = [];
-          renderTags();
+        try {
+          uploadButton.disabled = true;
+          uploadButton.textContent = 'Uploading...';
           
-          // Reload file list
-          await loadFiles();
-        } else {
-          showStatus(`Upload failed: ${data.error || data.message || 'Unknown error'}`, 'error');
-        }
-      } catch (error) {
-        showStatus(`Upload error: ${error.message}`, 'error');
-      } finally {
-        uploadBtn.disabled = false;
-      }
-    }
-    
-    // Show status message
-    function showStatus(message, type) {
-      uploadStatus.textContent = message;
-      uploadStatus.className = `status ${type}`;
-      uploadStatus.style.display = 'block';
-      
-      // Hide after 5 seconds
-      setTimeout(() => {
-        uploadStatus.style.display = 'none';
-      }, 5000);
-    }
-    
-    // Load files
-    async function loadFiles() {
-      try {
-        fileList.innerHTML = '<p>Loading files...</p>';
-        
-        let url = '/api/files';
-        
-        // If search tags are provided, use search endpoint
-        if (searchTags.length > 0) {
-          url = '/api/files/search/tags';
-          const response = await fetch(url, {
+          const response = await fetch('/api/files', {
             method: 'POST',
             headers: {
-              'Authorization': `Bearer ${authToken}`,
-              'Content-Type': 'application/json'
+              'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ tags: searchTags })
+            body: formData
           });
           
-          if (!response.ok) {
-            throw new Error('Failed to search files');
+          const data = await response.json();
+          
+          if (!data.success) {
+            uploadError.textContent = data.message || 'Upload failed';
+            uploadError.style.display = 'block';
+            return;
           }
           
-          const data = await response.json();
-          renderFiles(data.files || []);
+          // Show success message
+          uploadSuccess.textContent = 'File uploaded successfully!';
+          uploadSuccess.style.display = 'block';
+          
+          // Reset form
+          uploadForm.reset();
+          
+          // Reload uploaded files
+          loadUploadedFiles();
+        } catch (error) {
+          console.error('Upload error:', error);
+          uploadError.textContent = 'An error occurred during upload';
+          uploadError.style.display = 'block';
+        } finally {
+          uploadButton.disabled = false;
+          uploadButton.textContent = 'Upload File';
+        }
+      }
+      
+      // Toggle image processing options
+      function toggleImageOptions() {
+        if (processImageCheckbox.checked) {
+          imageOptions.classList.remove('hidden');
         } else {
-          // For now, we'll just show a message since we don't have a list files endpoint yet
-          fileList.innerHTML = '<p>To view files, search by tags or use the file ID directly.</p>';
+          imageOptions.classList.add('hidden');
         }
-      } catch (error) {
-        fileList.innerHTML = `<p>Error loading files: ${error.message}</p>`;
-      }
-    }
-    
-    // Render files
-    function renderFiles(files) {
-      if (!files || files.length === 0) {
-        fileList.innerHTML = '<p>No files found</p>';
-        return;
       }
       
-      fileList.innerHTML = '';
-      
-      files.forEach(file => {
-        const fileItem = renderFileItem(file);
-        fileList.appendChild(fileItem);
-      });
-    }
-    
-    // Function to render a file item
-    function renderFileItem(file) {
-      const fileItem = document.createElement('div');
-      fileItem.className = 'file-item';
-      
-      const fileInfo = document.createElement('div');
-      fileInfo.className = 'file-info';
-      
-      const fileName = document.createElement('h3');
-      fileName.textContent = file.originalName;
-      
-      const fileDetails = document.createElement('p');
-      fileDetails.innerHTML = `
-        Size: ${formatFileSize(file.size)}<br>
-        Type: ${file.mimeType}<br>
-        Storage: ${file.storageType || 'local'}<br>
-        Uploaded: ${new Date(file.createdAt).toLocaleString()}
-      `;
-      
-      const fileTags = document.createElement('div');
-      fileTags.className = 'tags-container';
-      
-      if (file.tags && file.tags.length > 0) {
-        file.tags.forEach(tag => {
-          const tagElement = document.createElement('span');
-          tagElement.className = 'tag';
-          tagElement.textContent = tag;
-          fileTags.appendChild(tagElement);
-        });
-      }
-      
-      fileInfo.appendChild(fileName);
-      fileInfo.appendChild(fileDetails);
-      fileInfo.appendChild(fileTags);
-      
-      const fileActions = document.createElement('div');
-      fileActions.className = 'file-actions';
-      
-      const viewBtn = document.createElement('button');
-      viewBtn.className = 'btn-view';
-      viewBtn.textContent = 'View';
-      viewBtn.addEventListener('click', () => {
-        window.open(`/api/files/${file.id}?inline=true`, '_blank');
-      });
-      
-      const downloadBtn = document.createElement('button');
-      downloadBtn.className = 'btn-view';
-      downloadBtn.textContent = 'Download';
-      downloadBtn.addEventListener('click', () => {
-        window.location.href = `/api/files/${file.id}`;
-      });
-      
-      const deleteBtn = document.createElement('button');
-      deleteBtn.className = 'btn-delete';
-      deleteBtn.textContent = 'Delete';
-      deleteBtn.addEventListener('click', () => {
-        deleteFile(file.id);
-      });
-      
-      fileActions.appendChild(viewBtn);
-      fileActions.appendChild(downloadBtn);
-      
-      // Add presigned URL button for S3 storage
-      if (file.storageType === 's3') {
-        const presignedBtn = document.createElement('button');
-        presignedBtn.className = 'btn-view';
-        presignedBtn.textContent = 'Get URL';
-        presignedBtn.addEventListener('click', () => {
-          getPresignedUrl(file.id);
-        });
-        fileActions.appendChild(presignedBtn);
-      }
-      
-      fileActions.appendChild(deleteBtn);
-      
-      fileItem.appendChild(fileInfo);
-      fileItem.appendChild(fileActions);
-      
-      return fileItem;
-    }
-    
-    // Format file size
-    function formatFileSize(bytes) {
-      if (bytes === 0) return '0 Bytes';
-      
-      const k = 1024;
-      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    }
-    
-    // Delete file
-    async function deleteFile(fileId) {
-      try {
-        const response = await fetch(`/api/files/${fileId}`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${authToken}`
-          }
-        });
-        
-        if (response.ok) {
-          showStatus('File deleted successfully', 'success');
-          await loadFiles();
+      // Toggle thumbnail options
+      function toggleThumbnailOptions() {
+        if (generateThumbnailCheckbox.checked) {
+          thumbnailSizeContainer.classList.remove('hidden');
         } else {
-          const data = await response.json();
-          showStatus(`Delete failed: ${data.error || data.message || 'Unknown error'}`, 'error');
+          thumbnailSizeContainer.classList.add('hidden');
         }
-      } catch (error) {
-        showStatus(`Delete error: ${error.message}`, 'error');
       }
-    }
-    
-    // Function to get a presigned URL
-    async function getPresignedUrl(fileId) {
-      try {
-        const response = await fetch(`/api/files/${fileId}/presigned-url`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${authToken}`
-          },
-          body: JSON.stringify({ expiresIn: 3600 }) // 1 hour
+      
+      // Add a new variant
+      function addVariant() {
+        const variantId = `variant-${variantCount++}`;
+        const variantNode = variantTemplate.content.cloneNode(true);
+        const variantContainer = document.createElement('div');
+        variantContainer.id = variantId;
+        variantContainer.appendChild(variantNode);
+        
+        // Add event listener to remove button
+        const removeBtn = variantContainer.querySelector('.remove-variant-btn');
+        removeBtn.addEventListener('click', () => {
+          document.getElementById(variantId).remove();
         });
         
-        const data = await response.json();
-        
-        if (!response.ok) {
-          throw new Error(data.message || 'Failed to generate presigned URL');
-        }
-        
-        // Show the URL in a prompt so it can be copied
-        const urlInput = document.createElement('input');
-        urlInput.value = data.url;
-        document.body.appendChild(urlInput);
-        urlInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(urlInput);
-        
-        alert(`Presigned URL copied to clipboard! URL expires in ${data.expiresIn} seconds.`);
-      } catch (error) {
-        console.error('Error getting presigned URL:', error);
-        alert(`Error: ${error.message}`);
+        variantsList.appendChild(variantContainer);
       }
-    }
-    
-    // Function to get storage information
-    async function getStorageInfo() {
-      try {
-        const response = await fetch('/api/files/info', {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${authToken}`
+      
+      // Collect variants from the form
+      function collectVariants() {
+        const variants = [];
+        
+        const variantContainers = variantsList.children;
+        for (const container of variantContainers) {
+          const nameInput = container.querySelector('.variant-name-input');
+          const widthInput = container.querySelector('.variant-width');
+          const heightInput = container.querySelector('.variant-height');
+          const formatSelect = container.querySelector('.variant-format');
+          const qualityInput = container.querySelector('.variant-quality');
+          const grayscaleCheckbox = container.querySelector('.variant-grayscale');
+          
+          const name = nameInput.value.trim();
+          if (!name) continue; // Skip variants without a name
+          
+          const variant = {
+            name,
+            options: {
+              format: formatSelect.value
+            }
+          };
+          
+          // Add resize options if width or height is provided
+          const width = parseInt(widthInput.value);
+          const height = parseInt(heightInput.value);
+          if (width || height) {
+            variant.options.resize = {
+              width,
+              height,
+              fit: 'inside'
+            };
           }
-        });
-        
-        if (!response.ok) {
-          throw new Error('Failed to get storage information');
+          
+          // Add quality if provided
+          const quality = parseInt(qualityInput.value);
+          if (quality && quality >= 1 && quality <= 100) {
+            variant.options.quality = quality;
+          }
+          
+          // Add grayscale if checked
+          if (grayscaleCheckbox.checked) {
+            variant.options.grayscale = true;
+          }
+          
+          variants.push(variant);
         }
         
-        const data = await response.json();
-        
-        const storageInfo = document.getElementById('storageInfo');
-        storageInfo.innerHTML = `
-          <p><strong>Storage Type:</strong> ${data.storageType}</p>
-          <p><strong>Total Files:</strong> ${data.totalFiles}</p>
-          <p><strong>Total Size:</strong> ${formatFileSize(data.totalSize)}</p>
-          ${data.storageType === 's3' ? `<p><strong>S3 Bucket:</strong> ${data.bucket}</p>` : ''}
-        `;
-      } catch (error) {
-        console.error('Error getting storage information:', error);
-        const storageInfo = document.getElementById('storageInfo');
-        storageInfo.innerHTML = `<p class="error">Error loading storage information: ${error.message}</p>`;
+        return variants;
       }
-    }
-    
-    // Event listeners
-    uploadForm.addEventListener('submit', uploadFile);
-    addTagBtn.addEventListener('click', addTag);
-    addSearchTagBtn.addEventListener('click', addSearchTag);
-    searchBtn.addEventListener('click', loadFiles);
-    
-    // Initialize the app
-    document.addEventListener('DOMContentLoaded', init);
+      
+      // Load uploaded files
+      async function loadUploadedFiles() {
+        try {
+          // TODO: Implement API endpoint to list user's files
+          // For now, we'll just display a placeholder
+          previewContainer.innerHTML = `
+            <div class="preview-item">
+              <img src="/img/notification-icon.png" alt="Placeholder">
+              <div class="info">
+                <div>Example Image</div>
+                <div>200 × 200</div>
+              </div>
+            </div>
+          `;
+        } catch (error) {
+          console.error('Error loading files:', error);
+        }
+      }
+    });
   </script>
 </body>
 </html> 

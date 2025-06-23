@@ -20,7 +20,11 @@ const fileMetadataSchema = z.object({
   size: z.number(),
   mimeType: z.string(),
   metadata: z.record(z.any()).optional(),
-  createdAt: z.string()
+  createdAt: z.string(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  thumbnailId: z.string().optional(),
+  variants: z.record(z.string()).optional()
 });
 
 const successResponseSchema = z.object({
@@ -70,6 +74,28 @@ const uploadOptionsSchema = z.object({
   deduplicateByHash: z.boolean().optional(),
   maxSizeBytes: z.number().optional(),
   validateMimeType: z.array(z.string()).optional(),
+  processImage: z.boolean().optional(),
+  generateThumbnail: z.boolean().optional(),
+  thumbnailSize: z.object({
+    width: z.number(),
+    height: z.number()
+  }).optional(),
+  imageVariants: z.array(z.object({
+    name: z.string(),
+    options: z.object({
+      resize: z.object({
+        width: z.number().optional(),
+        height: z.number().optional(),
+        fit: z.enum(['cover', 'contain', 'fill', 'inside', 'outside']).optional()
+      }).optional(),
+      format: z.enum(['jpeg', 'png', 'webp', 'avif']).optional(),
+      quality: z.number().optional(),
+      blur: z.number().optional(),
+      sharpen: z.number().optional(),
+      grayscale: z.boolean().optional(),
+      rotate: z.number().optional()
+    })
+  })).optional()
 });
 
 const searchByTagsSchema = z.object({
@@ -101,6 +127,24 @@ router.get(
   permissionMiddleware(fileConfig.permissions.read),
   cacheMiddleware({ ttl: fileConfig.metadataCacheTtl, prefix: 'file:metadata:' }),
   fileController.getFileMetadata
+);
+
+// Get file thumbnail - requires 'files:read' permission
+// Apply cache middleware to improve performance
+router.get(
+  '/:id/thumbnail',
+  permissionMiddleware(fileConfig.permissions.read),
+  cacheMiddleware({ ttl: fileConfig.metadataCacheTtl * 2, prefix: 'file:thumbnail:' }),
+  fileController.getFileThumbnail
+);
+
+// Get file variant - requires 'files:read' permission
+// Apply cache middleware to improve performance
+router.get(
+  '/:id/variant/:variant',
+  permissionMiddleware(fileConfig.permissions.read),
+  cacheMiddleware({ ttl: fileConfig.metadataCacheTtl * 2, prefix: 'file:variant:' }),
+  fileController.getFileVariant
 );
 
 // Get presigned URL for direct access (S3 only) - requires 'files:read' permission

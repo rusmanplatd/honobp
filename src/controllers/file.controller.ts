@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import * as fileService from '../services/file.service';
-import type { FileMetadata, FileUploadOptions } from '../services/file.service';
+import type { FileMetadata, FileUploadOptions, ImageProcessingOptions, ImageVariant } from '../services/file.service';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
@@ -14,10 +14,36 @@ const uploadOptionsSchema = z.object({
   deduplicateByHash: z.boolean().optional(),
   maxSizeBytes: z.number().optional(),
   validateMimeType: z.array(z.string()).optional(),
+  processImage: z.boolean().optional(),
+  generateThumbnail: z.boolean().optional(),
+  thumbnailSize: z.object({
+    width: z.number(),
+    height: z.number()
+  }).optional(),
+  imageVariants: z.array(z.object({
+    name: z.string(),
+    options: z.object({
+      resize: z.object({
+        width: z.number().optional(),
+        height: z.number().optional(),
+        fit: z.enum(['cover', 'contain', 'fill', 'inside', 'outside']).optional()
+      }).optional(),
+      format: z.enum(['jpeg', 'png', 'webp', 'avif']).optional(),
+      quality: z.number().optional(),
+      blur: z.number().optional(),
+      sharpen: z.number().optional(),
+      grayscale: z.boolean().optional(),
+      rotate: z.number().optional()
+    })
+  })).optional()
 });
 
 const fileIdSchema = z.object({
   id: z.string().min(1),
+});
+
+const variantNameSchema = z.object({
+  variant: z.string().min(1),
 });
 
 const searchByTagsSchema = z.object({
@@ -429,6 +455,128 @@ export async function getStorageInfo(c: Context): Promise<Response> {
     
     return c.json({ 
       error: 'Failed to retrieve storage information',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+}
+
+/**
+ * Get a file thumbnail
+ */
+export async function getFileThumbnail(c: Context): Promise<Response> {
+  try {
+    const { id } = c.req.param();
+    
+    // Validate ID
+    const validatedParams = fileIdSchema.safeParse({ id });
+    if (!validatedParams.success) {
+      return c.json({ error: 'Invalid file ID' }, 400);
+    }
+    
+    // Check if user has access to this specific file
+    const user = c.get('user');
+    const tenantId = c.get('tenantId');
+    
+    if (user?.id && id) {
+      const hasAccess = await fileService.checkFileAccess(
+        id,
+        user.id,
+        'files:read',
+        tenantId
+      );
+      
+      if (!hasAccess) {
+        return c.json({ error: 'Access denied to this file' }, 403);
+      }
+    }
+    
+    // Get file thumbnail
+    const result = await fileService.getFileThumbnail(id || '');
+    
+    if (!result) {
+      return c.json({ error: 'Thumbnail not found' }, 404);
+    }
+    
+    const { data, metadata } = result;
+    
+    // Return thumbnail
+    return new Response(data, {
+      headers: {
+        'Content-Type': metadata.mimeType,
+        'Content-Disposition': `inline; filename="thumb_${encodeURIComponent(metadata.originalName)}"`,
+        'Content-Length': metadata.size.toString(),
+        'Cache-Control': 'max-age=86400', // Cache thumbnails for 24 hours
+      },
+    });
+  } catch (error) {
+    logger.error('Thumbnail retrieval error', { 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    });
+    
+    return c.json({ 
+      error: 'Failed to retrieve thumbnail',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    }, 500);
+  }
+}
+
+/**
+ * Get a file variant
+ */
+export async function getFileVariant(c: Context): Promise<Response> {
+  try {
+    const { id, variant } = c.req.param();
+    
+    // Validate ID and variant
+    const validatedId = fileIdSchema.safeParse({ id });
+    const validatedVariant = variantNameSchema.safeParse({ variant });
+    
+    if (!validatedId.success || !validatedVariant.success) {
+      return c.json({ error: 'Invalid file ID or variant name' }, 400);
+    }
+    
+    // Check if user has access to this specific file
+    const user = c.get('user');
+    const tenantId = c.get('tenantId');
+    
+    if (user?.id && id) {
+      const hasAccess = await fileService.checkFileAccess(
+        id,
+        user.id,
+        'files:read',
+        tenantId
+      );
+      
+      if (!hasAccess) {
+        return c.json({ error: 'Access denied to this file' }, 403);
+      }
+    }
+    
+    // Get file variant
+    const result = await fileService.getFileVariant(id || '', variant || '');
+    
+    if (!result) {
+      return c.json({ error: 'Variant not found' }, 404);
+    }
+    
+    const { data, metadata } = result;
+    
+    // Return variant
+    return new Response(data, {
+      headers: {
+        'Content-Type': metadata.mimeType,
+        'Content-Disposition': `inline; filename="${variant}_${encodeURIComponent(metadata.originalName)}"`,
+        'Content-Length': metadata.size.toString(),
+        'Cache-Control': 'max-age=86400', // Cache variants for 24 hours
+      },
+    });
+  } catch (error) {
+    logger.error('Variant retrieval error', { 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    });
+    
+    return c.json({ 
+      error: 'Failed to retrieve variant',
       message: error instanceof Error ? error.message : 'Unknown error'
     }, 500);
   }

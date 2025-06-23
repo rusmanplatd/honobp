@@ -6,6 +6,7 @@ import { nanoid } from 'nanoid';
 import crypto from 'crypto';
 import { getStorageProvider } from './storage/storage-factory';
 import * as permissionService from './permission.service';
+import sharp from 'sharp';
 
 /**
  * File metadata interface
@@ -22,6 +23,10 @@ export interface FileMetadata {
   tags?: string[];
   metadata?: Record<string, any>;
   storageType?: string;
+  width?: number;
+  height?: number;
+  thumbnailId?: string;
+  variants?: Record<string, string>; // Map of variant name to file ID
 }
 
 /**
@@ -36,6 +41,31 @@ export interface FileUploadOptions {
   deduplicateByHash?: boolean;
   validateMimeType?: string[];
   maxSizeBytes?: number;
+  processImage?: boolean; // Whether to process image files
+  generateThumbnail?: boolean; // Whether to generate thumbnail for image files
+  thumbnailSize?: { width: number; height: number }; // Thumbnail dimensions
+  imageVariants?: ImageVariant[]; // Image variants to generate
+}
+
+/**
+ * Image processing options
+ */
+export interface ImageProcessingOptions {
+  resize?: { width?: number; height?: number; fit?: 'cover' | 'contain' | 'fill' | 'inside' | 'outside' };
+  format?: 'jpeg' | 'png' | 'webp' | 'avif';
+  quality?: number;
+  blur?: number;
+  sharpen?: number;
+  grayscale?: boolean;
+  rotate?: number;
+}
+
+/**
+ * Image variant definition
+ */
+export interface ImageVariant {
+  name: string;
+  options: ImageProcessingOptions;
 }
 
 // Initialize cache and storage provider
@@ -94,6 +124,81 @@ export async function uploadFile(
       metadata: options.metadata,
       storageType: fileConfig.storageType
     };
+    
+    // Process image if enabled and file is an image
+    if (options.processImage && isImageFile(mimeType)) {
+      try {
+        const processedData = await processImage(file, {
+          resize: { width: 1920, height: 1080, fit: 'inside' }, // Default resize to HD
+          quality: 80 // Default quality
+        });
+        
+        // Update file with processed version
+        file = processedData.data;
+        
+        // Update metadata with image dimensions
+        metadata.width = processedData.info.width;
+        metadata.height = processedData.info.height;
+        metadata.size = processedData.data.length;
+        
+        // Generate thumbnail if enabled
+        if (options.generateThumbnail) {
+          const thumbnailSize = options.thumbnailSize || { width: 200, height: 200 };
+          const thumbnail = await generateThumbnail(file, thumbnailSize);
+          
+          if (thumbnail) {
+            // Store thumbnail
+            const thumbnailId = `${fileId}_thumb`;
+            const thumbnailSuccess = await storageProvider.storeFile(thumbnailId, thumbnail.data, {
+              contentType: mimeType,
+              originalName: `thumb_${filename}`,
+              ...metadata
+            });
+            
+            if (thumbnailSuccess) {
+              metadata.thumbnailId = thumbnailId;
+            }
+          }
+        }
+        
+        // Generate image variants if specified
+        if (options.imageVariants && options.imageVariants.length > 0) {
+          metadata.variants = {};
+          
+          for (const variant of options.imageVariants) {
+            try {
+              const variantData = await processImage(file, variant.options);
+              const variantId = `${fileId}_${variant.name}`;
+              
+              // Store variant
+              const variantSuccess = await storageProvider.storeFile(variantId, variantData.data, {
+                contentType: variantData.info.format === 'jpeg' ? 'image/jpeg' : 
+                             variantData.info.format === 'png' ? 'image/png' : 
+                             variantData.info.format === 'webp' ? 'image/webp' : 
+                             variantData.info.format === 'avif' ? 'image/avif' : mimeType,
+                originalName: `${variant.name}_${filename}`,
+                ...metadata
+              });
+              
+              if (variantSuccess) {
+                metadata.variants[variant.name] = variantId;
+              }
+            } catch (error) {
+              logger.error('Failed to generate image variant', {
+                error: error instanceof Error ? error.message : 'Unknown error',
+                variant: variant.name,
+                fileId
+              });
+            }
+          }
+        }
+      } catch (error) {
+        logger.warn('Failed to process image, storing original', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          fileId
+        });
+      }
+    }
     
     // Store file using storage provider
     const success = await storageProvider.storeFile(fileId, file, {
@@ -508,4 +613,164 @@ export async function checkFileAccess(
     });
     return false;
   }
+}
+
+/**
+ * Get a file thumbnail
+ * @param fileId File ID
+ * @returns Thumbnail data and metadata or null if not available
+ */
+export async function getFileThumbnail(fileId: string): Promise<{ data: Blob; metadata: FileMetadata } | null> {
+  try {
+    // Get metadata from cache
+    const metadata = await fileCache.get<FileMetadata>(`file:${fileId}`);
+    
+    if (!metadata || !metadata.thumbnailId) {
+      logger.warn('Thumbnail not found for file', { fileId });
+      return null;
+    }
+    
+    // Retrieve thumbnail using storage provider
+    const data = await storageProvider.retrieveFile(metadata.thumbnailId);
+    
+    if (!data) {
+      logger.warn('Thumbnail not found in storage', { fileId, thumbnailId: metadata.thumbnailId });
+      return null;
+    }
+    
+    return { data, metadata };
+  } catch (error) {
+    logger.error('Failed to get file thumbnail', { 
+      error: error instanceof Error ? error.message : 'Unknown error',
+      fileId
+    });
+    return null;
+  }
+}
+
+/**
+ * Get a specific image variant
+ * @param fileId File ID
+ * @param variantName Variant name
+ * @returns Variant data and metadata or null if not available
+ */
+export async function getFileVariant(fileId: string, variantName: string): Promise<{ data: Blob; metadata: FileMetadata } | null> {
+  try {
+    // Get metadata from cache
+    const metadata = await fileCache.get<FileMetadata>(`file:${fileId}`);
+    
+    if (!metadata || !metadata.variants || !metadata.variants[variantName]) {
+      logger.warn('Variant not found for file', { fileId, variantName });
+      return null;
+    }
+    
+    // Retrieve variant using storage provider
+    const variantId = metadata.variants[variantName];
+    const data = await storageProvider.retrieveFile(variantId);
+    
+    if (!data) {
+      logger.warn('Variant not found in storage', { fileId, variantId });
+      return null;
+    }
+    
+    return { data, metadata };
+  } catch (error) {
+    logger.error('Failed to get file variant', { 
+      error: error instanceof Error ? error.message : 'Unknown error',
+      fileId,
+      variantName
+    });
+    return null;
+  }
+}
+
+/**
+ * Process an image with specified options
+ * @param file Image file (Blob or Buffer)
+ * @param options Processing options
+ * @returns Processed image buffer and info
+ */
+async function processImage(file: Blob | Buffer, options: ImageProcessingOptions): Promise<{ data: Buffer; info: sharp.OutputInfo }> {
+  // Convert Blob to Buffer if needed
+  const buffer = file instanceof Blob ? Buffer.from(await file.arrayBuffer()) : file;
+  
+  // Create Sharp instance
+  let image = sharp(buffer);
+  
+  // Apply transformations
+  if (options.resize) {
+    image = image.resize({
+      width: options.resize.width,
+      height: options.resize.height,
+      fit: options.resize.fit || 'cover'
+    });
+  }
+  
+  if (options.blur && options.blur > 0) {
+    image = image.blur(options.blur);
+  }
+  
+  if (options.sharpen && options.sharpen > 0) {
+    image = image.sharpen();
+  }
+  
+  if (options.grayscale) {
+    image = image.grayscale();
+  }
+  
+  if (options.rotate) {
+    image = image.rotate(options.rotate);
+  }
+  
+  // Set output format and quality
+  const format = options.format || 'jpeg';
+  
+  if (format === 'jpeg') {
+    image = image.jpeg({ quality: options.quality || 80 });
+  } else if (format === 'png') {
+    image = image.png({ quality: options.quality || 80 });
+  } else if (format === 'webp') {
+    image = image.webp({ quality: options.quality || 80 });
+  } else if (format === 'avif') {
+    image = image.avif({ quality: options.quality || 80 });
+  }
+  
+  // Process image
+  const { data, info } = await image.toBuffer({ resolveWithObject: true });
+  
+  return { data, info };
+}
+
+/**
+ * Generate a thumbnail for an image
+ * @param file Image file (Blob or Buffer)
+ * @param size Thumbnail dimensions
+ * @returns Thumbnail buffer and info or null if failed
+ */
+async function generateThumbnail(file: Blob | Buffer, size: { width: number; height: number }): Promise<{ data: Buffer; info: sharp.OutputInfo } | null> {
+  try {
+    return await processImage(file, {
+      resize: {
+        width: size.width,
+        height: size.height,
+        fit: 'cover'
+      },
+      format: 'jpeg',
+      quality: 70
+    });
+  } catch (error) {
+    logger.error('Failed to generate thumbnail', {
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+    return null;
+  }
+}
+
+/**
+ * Check if a file is an image based on MIME type
+ * @param mimeType File MIME type
+ * @returns Whether the file is an image
+ */
+function isImageFile(mimeType: string): boolean {
+  return mimeType.startsWith('image/');
 } 
