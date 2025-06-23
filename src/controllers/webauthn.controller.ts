@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { WebAuthnService } from '../services/webauthn.service';
+import * as webauthnService from '../services/webauthn.service';
 import { HTTPException } from 'hono/http-exception';
 import type { Context } from 'hono';
-
-const webauthnService = new WebAuthnService();
 
 // Schemas
 export const registerCredentialSchema = z.object({
@@ -73,7 +71,11 @@ export async function getRegistrationOptions(c: Context) {
     const user = c.get('user');
     const { credentialName } = await c.req.json();
     
-    const options = await webauthnService.generateRegistrationOptions(user.id, credentialName);
+    const options = await webauthnService.generateRegistrationOptions(
+      user.id, 
+      user.email, 
+      user.email // Use email as display name since AuthUser doesn't have a name property
+    );
     
     return c.json({
       success: true,
@@ -97,8 +99,8 @@ export async function verifyRegistration(c: Context) {
     
     const verification = await webauthnService.verifyRegistration(
       user.id,
-      registrationResponse,
-      credentialName
+      credentialName,
+      registrationResponse
     );
     
     return c.json({
@@ -193,14 +195,14 @@ export async function getUserCredentials(c: Context) {
 export async function deleteCredential(c: Context) {
   try {
     const user = c.get('user');
-    const credentialId = Number(c.req.param('credentialId'));
+    const credentialId = c.req.param('credentialId');
     
-    const deleted = await webauthnService.deleteCredential(user.id, credentialId);
+    const deleted = await webauthnService.deleteCredential(credentialId, user.id);
     
     if (!deleted) {
       return c.json({
         success: false,
-        message: 'Credential not found or does not belong to this user',
+        message: 'Credential not found or you do not have permission to delete it',
       }, 404);
     }
     
@@ -222,21 +224,22 @@ export async function deleteCredential(c: Context) {
 export async function updateCredentialName(c: Context) {
   try {
     const user = c.get('user');
-    const credentialId = Number(c.req.param('credentialId'));
     const { name } = await c.req.json();
+    const credentialId = c.req.param('credentialId');
     
-    const updated = await webauthnService.updateCredential(user.id, credentialId, { name });
+    const updated = await webauthnService.renameCredential(credentialId, user.id, name);
     
     if (!updated) {
       return c.json({
         success: false,
-        message: 'Credential not found or does not belong to this user',
+        message: 'Credential not found or you do not have permission to update it',
       }, 404);
     }
     
     return c.json({
       success: true,
       message: 'Credential name updated successfully',
+      credential: updated,
     });
   } catch (error) {
     if (error instanceof HTTPException) {

@@ -1,11 +1,10 @@
 import type { Context } from 'hono';
-import { TenantService } from '../services/tenant.service';
+import * as tenantService from '../services/tenant.service';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { UserService } from '../services/user.service';
 import { logger } from '../utils/observability/logger';
 
-const tenantService = new TenantService();
 const userService = new UserService();
 
 // Validation schemas
