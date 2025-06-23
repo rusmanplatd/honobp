@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Performance Dashboard - HonoBP</title>
+    <link rel="icon" type="image/svg+xml" href="/img/notification-icon.svg">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .card h3 {
+            margin-bottom: 15px;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+        }
+
+        .metric {
+            text-align: center;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #4299e1;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #2d3748;
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .status-healthy { background: #48bb78; }
+        .status-warning { background: #ed8936; }
+        .status-critical { background: #f56565; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        .chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .security-events {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .event-item {
+            padding: 12px;
+            border-left: 4px solid #e2e8f0;
+            margin-bottom: 10px;
+            background: #f8fafc;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .event-item:hover {
+            background: #edf2f7;
+            transform: translateX(5px);
+        }
+
+        .event-item.critical { border-left-color: #f56565; }
+        .event-item.high { border-left-color: #ed8936; }
+        .event-item.medium { border-left-color: #ecc94b; }
+        .event-item.low { border-left-color: #48bb78; }
+
+        .event-type {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 4px;
+        }
+
+        .event-details {
+            font-size: 0.875rem;
+            color: #718096;
+        }
+
+        .event-time {
+            font-size: 0.75rem;
+            color: #a0aec0;
+            margin-top: 4px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: #4299e1;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #3182ce;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-warning {
+            background: #fef5e7;
+            border: 1px solid #f6ad55;
+            color: #c05621;
+        }
+
+        .alert-danger {
+            background: #fed7d7;
+            border: 1px solid #fc8181;
+            color: #c53030;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #718096;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4299e1, #667eea);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .wide-card {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                justify-content: center;
+            }
+        }
+
+        .tenant-selector {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .tenant-selector select {
+            padding: 10px 15px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            background: white;
+            color: #4a5568;
+            font-size: 1rem;
+            min-width: 200px;
+        }
+
+        .real-time-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: auto;
+            font-size: 0.875rem;
+            color: #718096;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: #48bb78;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Performance Dashboard</h1>
+            <p>Real-time monitoring and analytics for HonoBP platform</p>
+        </div>
+
+        <div class="tenant-selector">
+            <select id="tenant-selector">
+                <option value="">All Tenants</option>
+            </select>
+            <div class="real-time-indicator">
+                <span class="pulse"></span>
+                Live Updates
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" onclick="refreshData()">🔄 Refresh</button>
+            <button class="btn btn-secondary" onclick="exportMetrics()">📊 Export</button>
+            <button class="btn btn-secondary" onclick="toggleAutoRefresh()">⏰ Auto Refresh</button>
+            <a href="/cache-dashboard.html" class="btn btn-secondary">📦 Cache Dashboard</a>
+            <a href="/admin-dashboard.html" class="btn btn-secondary">⚙️ Admin Dashboard</a>
+        </div>
+
+        <div id="alerts-container"></div>
+
+        <div class="dashboard-grid">
+            <!-- System Health -->
+            <div class="card">
+                <h3>🟢 System Health</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="system-status">Healthy</div>
+                        <div class="metric-label">Status</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="uptime">--</div>
+                        <div class="metric-label">Uptime</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="memory-usage">--</div>
+                        <div class="metric-label">Memory</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="cpu-usage">--</div>
+                        <div class="metric-label">CPU</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Request Metrics -->
+            <div class="card">
+                <h3>📈 Request Metrics</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="total-requests">0</div>
+                        <div class="metric-label">Total Requests</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="requests-per-minute">0</div>
+                        <div class="metric-label">Requests/min</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="avg-response-time">0ms</div>
+                        <div class="metric-label">Avg Response</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="error-rate">0%</div>
+                        <div class="metric-label">Error Rate</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Database Performance -->
+            <div class="card">
+                <h3>🗄️ Database Performance</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="db-connections">0</div>
+                        <div class="metric-label">Active Connections</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="db-query-time">0ms</div>
+                        <div class="metric-label">Avg Query Time</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="slow-queries">0</div>
+                        <div class="metric-label">Slow Queries</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="cache-hit-rate">0%</div>
+                        <div class="metric-label">Cache Hit Rate</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Security Events -->
+            <div class="card">
+                <h3>🔒 Security Monitor</h3>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="security-events">0</div>
+                        <div class="metric-label">Total Events</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="blocked-ips">0</div>
+                        <div class="metric-label">Blocked IPs</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="quarantined-users">0</div>
+                        <div class="metric-label">Quarantined Users</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="threat-level">Low</div>
+                        <div class="metric-label">Threat Level</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Chart -->
+            <div class="card wide-card">
+                <h3>📊 Performance Trends</h3>
+                <div class="chart-container">
+                    <canvas id="performance-chart" class="chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Security Events -->
+            <div class="card">
+                <h3>🚨 Recent Security Events</h3>
+                <div id="security-events-list" class="security-events">
+                    <div class="loading">Loading security events...</div>
+                </div>
+            </div>
+
+            <!-- Top Slow Queries -->
+            <div class="card">
+                <h3>🐌 Slow Queries</h3>
+                <div id="slow-queries-list">
+                    <div class="loading">Loading query data...</div>
+                </div>
+            </div>
+
+            <!-- Cache Performance -->
+            <div class="card">
+                <h3>⚡ Cache Performance</h3>
+                <div id="cache-stats">
+                    <div class="loading">Loading cache statistics...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let autoRefresh = true;
+        let refreshInterval;
+        let performanceChart;
+        let currentTenant = '';
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeChart();
+            loadTenants();
+            refreshData();
+            startAutoRefresh();
+
+            // Set up tenant selector
+            document.getElementById('tenant-selector').addEventListener('change', function(e) {
+                currentTenant = e.target.value;
+                refreshData();
+            });
+        });
+
+        function initializeChart() {
+            const ctx = document.getElementById('performance-chart').getContext('2d');
+            
+            performanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Response Time (ms)',
+                        data: [],
+                        borderColor: '#4299e1',
+                        backgroundColor: 'rgba(66, 153, 225, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }, {
+                        label: 'Requests/min',
+                        data: [],
+                        borderColor: '#48bb78',
+                        backgroundColor: 'rgba(72, 187, 120, 0.1)',
+                        borderWidth: 2,
+                        fill: false,
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Response Time (ms)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Requests per Minute'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Real-time Performance Metrics'
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadTenants() {
+            try {
+                const response = await fetch('/api/tenants');
+                if (response.ok) {
+                    const tenants = await response.json();
+                    const selector = document.getElementById('tenant-selector');
+                    
+                    tenants.forEach(tenant => {
+                        const option = document.createElement('option');
+                        option.value = tenant.id;
+                        option.textContent = tenant.name;
+                        selector.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load tenants:', error);
+            }
+        }
+
+        async function refreshData() {
+            try {
+                const params = currentTenant ? `?tenantId=${currentTenant}` : '';
+                
+                const [
+                    metricsResponse,
+                    securityResponse,
+                    queryResponse,
+                    cacheResponse
+                ] = await Promise.all([
+                    fetch(`/api/metrics/performance${params}`),
+                    fetch(`/api/security/events${params}`),
+                    fetch(`/api/metrics/queries${params}`),
+                    fetch(`/api/cache/stats${params}`)
+                ]);
+
+                if (metricsResponse.ok) {
+                    const metrics = await metricsResponse.json();
+                    updateMetrics(metrics);
+                }
+
+                if (securityResponse.ok) {
+                    const security = await securityResponse.json();
+                    updateSecurityMetrics(security);
+                    updateSecurityEventsList(security.events);
+                }
+
+                if (queryResponse.ok) {
+                    const queries = await queryResponse.json();
+                    updateQueryMetrics(queries);
+                    updateSlowQueriesList(queries.slowQueries);
+                }
+
+                if (cacheResponse.ok) {
+                    const cache = await cacheResponse.json();
+                    updateCacheStats(cache);
+                }
+
+                updateChart();
+                updateAlerts();
+
+            } catch (error) {
+                console.error('Failed to refresh data:', error);
+                showAlert('Failed to refresh dashboard data', 'danger');
+            }
+        }
+
+        function updateMetrics(metrics) {
+            document.getElementById('system-status').textContent = metrics.systemStatus || 'Healthy';
+            document.getElementById('uptime').textContent = formatUptime(metrics.uptime || 0);
+            document.getElementById('memory-usage').textContent = formatBytes(metrics.memoryUsage || 0);
+            document.getElementById('cpu-usage').textContent = `${(metrics.cpuUsage || 0).toFixed(1)}%`;
+            
+            document.getElementById('total-requests').textContent = formatNumber(metrics.totalRequests || 0);
+            document.getElementById('requests-per-minute').textContent = formatNumber(metrics.requestsPerMinute || 0);
+            document.getElementById('avg-response-time').textContent = `${(metrics.avgResponseTime || 0).toFixed(0)}ms`;
+            document.getElementById('error-rate').textContent = `${(metrics.errorRate || 0).toFixed(1)}%`;
+            
+            document.getElementById('db-connections').textContent = metrics.dbConnections || 0;
+            document.getElementById('db-query-time').textContent = `${(metrics.avgQueryTime || 0).toFixed(0)}ms`;
+            document.getElementById('slow-queries').textContent = metrics.slowQueriesCount || 0;
+            document.getElementById('cache-hit-rate').textContent = `${(metrics.cacheHitRate || 0).toFixed(1)}%`;
+        }
+
+        function updateSecurityMetrics(security) {
+            document.getElementById('security-events').textContent = security.totalEvents || 0;
+            document.getElementById('blocked-ips').textContent = security.blockedIPs || 0;
+            document.getElementById('quarantined-users').textContent = security.quarantinedUsers || 0;
+            
+            const threatLevel = security.threatLevel || 'Low';
+            const threatElement = document.getElementById('threat-level');
+            threatElement.textContent = threatLevel;
+            threatElement.className = `metric-value threat-${threatLevel.toLowerCase()}`;
+        }
+
+        function updateSecurityEventsList(events) {
+            const container = document.getElementById('security-events-list');
+            
+            if (!events || events.length === 0) {
+                container.innerHTML = '<div class="loading">No recent security events</div>';
+                return;
+            }
+
+            container.innerHTML = events.slice(0, 10).map(event => `
+                <div class="event-item ${event.threatLevel}">
+                    <div class="event-type">${event.type.replace(/_/g, ' ')}</div>
+                    <div class="event-details">${event.context?.description || 'Security event detected'}</div>
+                    <div class="event-time">${formatTimestamp(event.timestamp)}</div>
+                </div>
+            `).join('');
+        }
+
+        function updateQueryMetrics(queries) {
+            // Additional query metrics would be updated here
+        }
+
+        function updateSlowQueriesList(slowQueries) {
+            const container = document.getElementById('slow-queries-list');
+            
+            if (!slowQueries || slowQueries.length === 0) {
+                container.innerHTML = '<div class="loading">No slow queries detected</div>';
+                return;
+            }
+
+            container.innerHTML = slowQueries.slice(0, 5).map(query => `
+                <div class="event-item">
+                    <div class="event-type">Query: ${query.query.substring(0, 50)}...</div>
+                    <div class="event-details">
+                        Duration: ${query.executionTime.toFixed(0)}ms | 
+                        Rows: ${query.rowCount || 0}
+                    </div>
+                    <div class="event-time">${formatTimestamp(query.timestamp)}</div>
+                </div>
+            `).join('');
+        }
+
+        function updateCacheStats(cache) {
+            const container = document.getElementById('cache-stats');
+            
+            container.innerHTML = `
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value">${(cache.hitRate || 0).toFixed(1)}%</div>
+                        <div class="metric-label">Hit Rate</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${formatNumber(cache.totalKeys || 0)}</div>
+                        <div class="metric-label">Total Keys</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${formatBytes(cache.memoryUsage || 0)}</div>
+                        <div class="metric-label">Memory Usage</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value">${(cache.avgLatency || 0).toFixed(0)}ms</div>
+                        <div class="metric-label">Avg Latency</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateChart() {
+            const now = new Date();
+            const timeLabel = now.toLocaleTimeString();
+            
+            // Simulate real-time data - in a real app, this would come from the API
+            const responseTime = Math.random() * 100 + 50;
+            const requestsPerMin = Math.random() * 200 + 100;
+            
+            if (performanceChart.data.labels.length > 20) {
+                performanceChart.data.labels.shift();
+                performanceChart.data.datasets[0].data.shift();
+                performanceChart.data.datasets[1].data.shift();
+            }
+            
+            performanceChart.data.labels.push(timeLabel);
+            performanceChart.data.datasets[0].data.push(responseTime);
+            performanceChart.data.datasets[1].data.push(requestsPerMin);
+            
+            performanceChart.update('none');
+        }
+
+        function updateAlerts() {
+            const container = document.getElementById('alerts-container');
+            const alerts = [];
+            
+            // Check for various alert conditions
+            const errorRate = parseFloat(document.getElementById('error-rate').textContent) || 0;
+            const responseTime = parseFloat(document.getElementById('avg-response-time').textContent) || 0;
+            const memoryUsage = document.getElementById('memory-usage').textContent;
+            
+            if (errorRate > 5) {
+                alerts.push({
+                    type: 'danger',
+                    message: `High error rate detected: ${errorRate.toFixed(1)}%`
+                });
+            }
+            
+            if (responseTime > 1000) {
+                alerts.push({
+                    type: 'warning',
+                    message: `Slow response times detected: ${responseTime.toFixed(0)}ms`
+                });
+            }
+            
+            container.innerHTML = alerts.map(alert => `
+                <div class="alert alert-${alert.type}">
+                    <strong>⚠️ Alert:</strong> ${alert.message}
+                </div>
+            `).join('');
+        }
+
+        function startAutoRefresh() {
+            if (refreshInterval) clearInterval(refreshInterval);
+            
+            if (autoRefresh) {
+                refreshInterval = setInterval(refreshData, 30000); // Refresh every 30 seconds
+            }
+        }
+
+        function toggleAutoRefresh() {
+            autoRefresh = !autoRefresh;
+            const btn = event.target;
+            btn.textContent = autoRefresh ? '⏰ Auto Refresh' : '⏹️ Manual Mode';
+            btn.className = autoRefresh ? 'btn btn-secondary' : 'btn btn-primary';
+            
+            startAutoRefresh();
+        }
+
+        function exportMetrics() {
+            // Export functionality
+            const data = {
+                timestamp: new Date().toISOString(),
+                metrics: {
+                    // Collect current metrics
+                }
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `performance-metrics-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showAlert(message, type = 'warning') {
+            const container = document.getElementById('alerts-container');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.innerHTML = `<strong>📢 Notice:</strong> ${message}`;
+            container.appendChild(alert);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+
+        // Utility functions
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatUptime(seconds) {
+            const days = Math.floor(seconds / 86400);
+            const hours = Math.floor((seconds % 86400) / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            
+            if (days > 0) {
+                return `${days}d ${hours}h`;
+            } else if (hours > 0) {
+                return `${hours}h ${minutes}m`;
+            } else {
+                return `${minutes}m`;
+            }
+        }
+
+        function formatTimestamp(timestamp) {
+            return new Date(timestamp).toLocaleString();
+        }
+
+        // Handle page visibility for performance
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                if (refreshInterval) clearInterval(refreshInterval);
+            } else if (autoRefresh) {
+                startAutoRefresh();
+                refreshData(); // Refresh immediately when page becomes visible
+            }
+        });
+    </script>
+</body>
+</html> 

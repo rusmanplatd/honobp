@@ -37,6 +37,7 @@ import cacheRoutes from './cache.routes';
 import webPushRoutes from './web-push.routes';
 import jobRoutes from './job.routes';
 import fileRoutes from './file.routes';
+import systemMetricsRoutes from './system-metrics.routes';
 
 // Create the app
 const app = new Hono();
@@ -105,6 +106,7 @@ app.route('/api/cache', cacheRoutes);
 app.route('/api/web-push', webPushRoutes);
 app.route('/api/jobs', jobRoutes);
 app.route('/api/files', fileRoutes);
+app.route('/api/metrics', systemMetricsRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));
