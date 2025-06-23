@@ -131,6 +131,15 @@ app.get('/', (c) => {
   });
 });
 
+// Simple health check route
+app.get('/health', (c) => {
+  return c.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
 // Error handler
 app.onError(errorHandler);
 

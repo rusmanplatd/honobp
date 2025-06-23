@@ -25,7 +25,7 @@ const client = postgres(env.DATABASE_URL, {
   },
 });
 
-// Create drizzle instance
+// Create drizzle instance with all schema tables
 export const db = drizzle(client, { schema });
 
 /**

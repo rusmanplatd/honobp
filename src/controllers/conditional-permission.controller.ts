@@ -30,7 +30,7 @@ export const conditionSchema: z.ZodType<ConditionType> = z.lazy(() =>
 );
 
 export const createConditionalPermissionSchema = z.object({
-  roleId: z.number(),
+  roleId: z.string().length(26),
   permissionName: z.string(),
   condition: conditionSchema,
   description: z.string().optional(),
@@ -42,9 +42,9 @@ export const updateConditionalPermissionSchema = z.object({
 });
 
 export const conditionalPermissionSchema = z.object({
-  id: z.number(),
-  roleId: z.number(),
-  permissionId: z.number(),
+  id: z.string().length(26),
+  roleId: z.string().length(26),
+  permissionId: z.string().length(26),
   condition: conditionSchema,
   description: z.string().nullable(),
   createdAt: z.string().datetime(),
@@ -100,9 +100,9 @@ export async function getAllConditionalPermissions(c: Context) {
  */
 export async function getConditionalPermissionById(c: Context) {
   try {
-    const id = Number(c.req.param('id'));
+    const id = c.req.param('id');
     
-    if (isNaN(id)) {
+    if (!id || id.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid conditional permission ID' });
     }
     
@@ -177,9 +177,9 @@ export async function createConditionalPermission(c: Context) {
  */
 export async function updateConditionalPermission(c: Context) {
   try {
-    const id = Number(c.req.param('id'));
+    const id = c.req.param('id');
     
-    if (isNaN(id)) {
+    if (!id || id.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid conditional permission ID' });
     }
     
@@ -234,9 +234,9 @@ export async function updateConditionalPermission(c: Context) {
  */
 export async function deleteConditionalPermission(c: Context) {
   try {
-    const id = Number(c.req.param('id'));
+    const id = c.req.param('id');
     
-    if (isNaN(id)) {
+    if (!id || id.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid conditional permission ID' });
     }
     
@@ -278,9 +278,9 @@ export async function deleteConditionalPermission(c: Context) {
  */
 export async function testConditionalPermission(c: Context) {
   try {
-    const id = Number(c.req.param('id'));
+    const id = c.req.param('id');
     
-    if (isNaN(id)) {
+    if (!id || id.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid conditional permission ID' });
     }
     
@@ -333,9 +333,9 @@ export async function testConditionalPermission(c: Context) {
  */
 export async function getConditionalPermissionsByRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('roleId'));
+    const roleId = c.req.param('roleId');
     
-    if (isNaN(roleId)) {
+    if (!roleId || roleId.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     

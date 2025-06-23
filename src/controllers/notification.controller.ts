@@ -2,10 +2,11 @@ import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import * as notificationService from '../services/notification.service';
-import { NotificationType, NotificationChannel, NotificationStatus } from '../services/notification.service';
+import { NotificationChannel } from '../services/notification.service';
+import { NotificationType, NotificationStatus } from '../types/notification';
 import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
-import { errorResponseSchema } from '../utils/validator';
+import { errorResponseSchema, validateRequest } from '../utils/validator';
 import { getUserFromContext } from '../utils/requestUtils';
 import { NotificationSchema, NotificationChannelSchema, NotificationPreferenceSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
@@ -149,8 +150,8 @@ export const getUserNotificationsQuerySchema = z.object({
 });
 
 // Get current user ID from the context
-function getCurrentUserId(c: Context): number | null {
-  const user = c.get('user');
+function getCurrentUserId(c: Context): string | null {
+  const user = getUserFromContext(c);
   return user?.id || null;
 }
 
@@ -549,7 +550,7 @@ export const getNotificationPreferences = async (c: Context) => {
 
 // Send batch notification schema
 const batchNotificationRequestSchema = z.object({
-  userIds: z.array(z.number()).min(1).max(1000),
+  userIds: z.array(z.string().length(26)).min(1).max(1000),
   title: z.string().min(1).max(255),
   content: z.string().min(1),
   type: z.enum([
@@ -566,7 +567,7 @@ const batchNotificationRequestSchema = z.object({
     NotificationChannel.WEBSOCKET
   ])).default([NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET]),
   metadata: z.record(z.any()).optional(),
-  templateId: z.number().optional(),
+  templateId: z.string().length(26).optional(),
   expiresAt: z.string().datetime().optional()
 });
 
@@ -588,7 +589,7 @@ const targetedNotificationRequestSchema = z.object({
     NotificationChannel.WEBSOCKET
   ])).default([NotificationChannel.IN_APP, NotificationChannel.WEBSOCKET]),
   metadata: z.record(z.any()).optional(),
-  templateId: z.number().optional(),
+  templateId: z.string().length(26).optional(),
   expiresAt: z.string().datetime().optional(),
   activityFilter: z.object({
     lastActiveAfter: z.string().datetime().optional(),
@@ -596,7 +597,7 @@ const targetedNotificationRequestSchema = z.object({
     hasLoggedInSince: z.string().datetime().optional(),
     hasNotLoggedInSince: z.string().datetime().optional(),
     withPermission: z.string().optional(),
-    withRole: z.number().optional()
+    withRole: z.string().length(26).optional()
   })
 });
 

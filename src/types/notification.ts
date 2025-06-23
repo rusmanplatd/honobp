@@ -20,6 +20,14 @@ export enum NotificationType {
 }
 
 /**
+ * Notification status enum
+ */
+export enum NotificationStatus {
+  UNREAD = 'unread',
+  READ = 'read'
+}
+
+/**
  * Batch notification options interface
  */
 export interface BatchNotificationOptions {

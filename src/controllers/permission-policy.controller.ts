@@ -18,8 +18,8 @@ export const policyRuleSchema = z.object({
 
 export const createPolicySchema = z.object({
   name: z.string().min(3).max(100),
+  tenantId: z.string().length(26).optional(),
   description: z.string().optional(),
-  tenantId: z.number().optional(),
   priority: z.number().optional(),
   rules: z.array(policyRuleSchema).min(1),
 });
@@ -33,10 +33,10 @@ export const updatePolicySchema = z.object({
 });
 
 export const policySchema = z.object({
-  id: z.number(),
+  id: z.string().length(26),
+  tenantId: z.string().length(26).nullable(),
   name: z.string(),
   description: z.string().nullable(),
-  tenantId: z.number().nullable(),
   active: z.boolean(),
   priority: z.number(),
   rules: z.array(policyRuleSchema),
@@ -55,8 +55,8 @@ export const policiesResponseSchema = z.object({
 });
 
 export const rolePolicyAssignmentSchema = z.object({
-  roleId: z.number(),
-  policyId: z.number(),
+  roleId: z.string().length(26),
+  policyId: z.string().length(26),
 });
 
 /**
@@ -89,9 +89,9 @@ export async function getAllPolicies(c: Context) {
  */
 export async function getPolicyById(c: Context) {
   try {
-    const policyId = Number(c.req.param('id'));
+    const policyId = c.req.param('id');
     
-    if (isNaN(policyId)) {
+    if (!policyId || policyId.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid policy ID' });
     }
     
@@ -154,9 +154,9 @@ export async function createPolicy(c: Context) {
  */
 export async function updatePolicy(c: Context) {
   try {
-    const policyId = Number(c.req.param('id'));
+    const policyId = c.req.param('id');
     
-    if (isNaN(policyId)) {
+    if (!policyId || policyId.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid policy ID' });
     }
     
@@ -210,9 +210,9 @@ export async function updatePolicy(c: Context) {
  */
 export async function deletePolicy(c: Context) {
   try {
-    const policyId = Number(c.req.param('id'));
+    const policyId = c.req.param('id');
     
-    if (isNaN(policyId)) {
+    if (!policyId || policyId.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid policy ID' });
     }
     
@@ -365,9 +365,9 @@ export async function removePolicyFromRole(c: Context) {
  */
 export async function getPoliciesByRoleId(c: Context) {
   try {
-    const roleId = Number(c.req.param('roleId'));
+    const roleId = c.req.param('roleId');
     
-    if (isNaN(roleId)) {
+    if (!roleId || roleId.length !== 26) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
