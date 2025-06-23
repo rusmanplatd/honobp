@@ -587,15 +587,20 @@ export async function getInheritedRoleTemplates(tenantId: string) {
 }
 
 /**
- * Apply default role templates to a new tenant
+ * Apply default role templates to a tenant
  */
 export async function applyDefaultRoleTemplates(tenantId: string): Promise<void> {
   try {
-    // Get default templates (those marked as default)
+    // Get default role templates
     const defaultTemplates = await db
       .select()
       .from(tenantRoleTemplates)
-      .where(eq(tenantRoleTemplates.isDefault, true));
+      .where(
+        and(
+          eq(tenantRoleTemplates.isDefault, true),
+          eq(tenantRoleTemplates.active, true)
+        )
+      );
     
     if (defaultTemplates.length === 0) {
       return;
@@ -603,7 +608,30 @@ export async function applyDefaultRoleTemplates(tenantId: string): Promise<void>
     
     // Apply each default template
     for (const template of defaultTemplates) {
-      await applyRoleTemplate(tenantId, template.id);
+      // Check if template is already applied
+      const existingMapping = await db
+        .select()
+        .from(tenantRoleTemplateMappings)
+        .where(
+          and(
+            eq(tenantRoleTemplateMappings.tenantId, tenantId),
+            eq(tenantRoleTemplateMappings.templateId, template.id)
+          )
+        )
+        .limit(1);
+      
+      if (existingMapping.length === 0) {
+        // Apply template
+        await db.insert(tenantRoleTemplateMappings).values({
+          tenantId,
+          templateId: template.id,
+          appliedAt: new Date(),
+          status: 'active'
+        });
+        
+        // Create roles from template
+        await applyRoleTemplate(tenantId, template.id);
+      }
     }
   } catch (error) {
     logger.error('Error applying default role templates:', {

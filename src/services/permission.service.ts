@@ -589,45 +589,60 @@ export class PermissionService {
   async hasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
     try {
       // Check cache first
-      const cacheResult = await hasPermissionInCache(userId, permissionName, tenantId);
-      if (cacheResult !== undefined) {
-        return cacheResult;
+      const cachedResult = await hasPermissionInCache(userId, permissionName, tenantId);
+      if (cachedResult !== undefined) {
+        return cachedResult;
       }
       
-      // Get permission by name
-      const permission = await this.getPermissionByName(permissionName, tenantId);
-      if (!permission) {
-        // Permission doesn't exist
-        await cachePermissionResult(userId, permissionName, false, tenantId);
-        return false;
-      }
-      
-      // Check direct user permission
-      const directPermission = await db
+      // Check if user has superadmin permission
+      const superadminPermission = await db
         .select()
         .from(userPermissions)
+        .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
         .where(
           and(
             eq(userPermissions.userId, userId),
-            eq(userPermissions.permissionId, permission.id),
+            eq(permissions.name, '*'),
             tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
           )
         )
-        .limit(1)
-        .then(rows => rows[0] || null);
+        .limit(1);
       
-      if (directPermission) {
+      if (superadminPermission.length > 0) {
+        // Cache result
+        await cachePermissionResult(userId, permissionName, true, tenantId);
+        return true;
+      }
+      
+      // Check direct permission assignment
+      const directPermission = await db
+        .select()
+        .from(userPermissions)
+        .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
+        .where(
+          and(
+            eq(userPermissions.userId, userId),
+            eq(permissions.name, permissionName),
+            tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
+          )
+        )
+        .limit(1);
+      
+      if (directPermission.length > 0) {
+        // Cache result
         await cachePermissionResult(userId, permissionName, true, tenantId);
         return true;
       }
       
       // Check role-based permissions
-      // Get user roles
-      const userRolesList = await db
+      const rolePermissionsList = await db
         .select({
-          roleId: userRoles.roleId,
+          permission: permissions
         })
         .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+        .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
         .where(
           and(
             eq(userRoles.userId, userId),
@@ -635,54 +650,20 @@ export class PermissionService {
           )
         );
       
-      const roleIds = userRolesList.map(ur => ur.roleId);
-      
-      if (roleIds.length === 0) {
-        await cachePermissionResult(userId, permissionName, false, tenantId);
-        return false;
+      // Check if any permission matches
+      for (const { permission } of rolePermissionsList) {
+        if (
+          permission.name === permissionName ||
+          permission.name === '*' ||
+          permissionMatchesPattern(permissionName, permission.name)
+        ) {
+          // Cache result
+          await cachePermissionResult(userId, permissionName, true, tenantId);
+          return true;
+        }
       }
       
-      // Check if any of the user's roles has the permission
-      const rolePermission = await db
-        .select()
-        .from(rolePermissions)
-        .where(
-          and(
-            inArray(rolePermissions.roleId, roleIds),
-            eq(rolePermissions.permissionId, permission.id),
-            tenantId ? eq(rolePermissions.tenantId, tenantId) : undefined
-          )
-        )
-        .limit(1)
-        .then(rows => rows[0] || null);
-      
-      if (rolePermission) {
-        await cachePermissionResult(userId, permissionName, true, tenantId);
-        return true;
-      }
-      
-      // Check conditional permissions
-      const conditionalPerms = await db
-        .select()
-        .from(conditionalPermissions)
-        .innerJoin(permissions, eq(conditionalPermissions.permissionId, permissions.id))
-        .where(
-          and(
-            inArray(conditionalPermissions.roleId, roleIds),
-            eq(permissions.name, permissionName),
-            eq(conditionalPermissions.active, true),
-            tenantId ? eq(conditionalPermissions.tenantId, tenantId) : undefined
-          )
-        )
-        .orderBy(desc(conditionalPermissions.priority));
-      
-      if (conditionalPerms.length > 0) {
-        // We found conditional permissions, but we can't evaluate them without context
-        // Don't cache this result as it depends on context
-        return false;
-      }
-      
-      // No permissions found
+      // Cache negative result
       await cachePermissionResult(userId, permissionName, false, tenantId);
       return false;
     } catch (error) {

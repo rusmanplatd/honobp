@@ -463,72 +463,58 @@ export async function cachePermissionResult(
   hasPermission: boolean,
   tenantId?: string
 ): Promise<void> {
-  const cacheKey = formatPermissionCheckKey(userId, permissionName, tenantId);
-  
   try {
-    // Try to use Redis if available
+    const key = formatPermissionCheckKey(userId, permissionName, tenantId);
     const client = await getRedisClient();
+    
+    // Store in Redis if available
     if (client) {
-      await client.set(cacheKey, hasPermission ? '1' : '0', { EX: PERMISSION_CHECK_TTL });
+      await client.set(key, hasPermission ? '1' : '0', { EX: PERMISSION_CHECK_TTL });
     }
     
-    // Always update memory cache regardless of Redis status
-    memoryPermissionCheckCache.set(cacheKey, {
+    // Store in memory cache
+    memoryPermissionCheckCache.set(key, {
       value: hasPermission,
       expiresAt: Date.now() + (PERMISSION_CHECK_TTL * 1000)
     });
   } catch (error) {
-    logger.error('Failed to cache permission check result', {
+    logger.error('Error caching permission result:', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
       userId,
       permissionName,
       tenantId
     });
-    
-    // Still try to update memory cache even if Redis fails
-    try {
-      memoryPermissionCheckCache.set(cacheKey, {
-        value: hasPermission,
-        expiresAt: Date.now() + (PERMISSION_CHECK_TTL * 1000)
-      });
-    } catch (memError) {
-      // If even memory cache fails, just log it
-      logger.error('Failed to update memory cache for permission check', {
-        error: memError instanceof Error ? memError.message : 'Unknown error',
-        userId,
-        permissionName,
-        tenantId
-      });
-    }
   }
 }
 
 /**
- * Check if permission result is cached
+ * Check if permission check result is in cache
  */
 export async function hasPermissionInCache(
   userId: string, 
   permissionName: string,
   tenantId?: string
 ): Promise<boolean | undefined> {
-  const cacheKey = formatPermissionCheckKey(userId, permissionName, tenantId);
-  
-  // Check memory cache first
-  const memoryCached = memoryPermissionCheckCache.get(cacheKey);
-  if (memoryCached && memoryCached.expiresAt > Date.now()) {
-    return memoryCached.value;
-  }
-  
   try {
-    // Try Redis if available
+    const key = formatPermissionCheckKey(userId, permissionName, tenantId);
+    
+    // Check memory cache first
+    const memoryCached = memoryPermissionCheckCache.get(key);
+    if (memoryCached && memoryCached.expiresAt > Date.now()) {
+      return memoryCached.value;
+    }
+    
+    // Check Redis if available
     const client = await getRedisClient();
     if (client) {
-      const result = await client.get(cacheKey);
+      const result = await client.get(key);
+      
       if (result !== null) {
         const hasPermission = result === '1';
         
         // Update memory cache
-        memoryPermissionCheckCache.set(cacheKey, {
+        memoryPermissionCheckCache.set(key, {
           value: hasPermission,
           expiresAt: Date.now() + (PERMISSION_CHECK_TTL * 1000)
         });
@@ -536,16 +522,18 @@ export async function hasPermissionInCache(
         return hasPermission;
       }
     }
+    
+    return undefined;
   } catch (error) {
-    logger.error('Error checking permission in cache', {
+    logger.error('Error checking permission cache:', {
       error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
       userId,
       permissionName,
       tenantId
     });
+    return undefined;
   }
-  
-  return undefined;
 }
 
 /**

@@ -283,36 +283,87 @@ export async function updateUser(
     }
     
     // Update roles if provided
-    if (userData.roles) {
-      // First, remove all existing roles
-      await db.delete(userRoles).where(eq(userRoles.userId, userId));
+    if (userData.roles && Array.isArray(userData.roles)) {
+      // Get user's primary tenant
+      const primaryTenant = await getUserPrimaryTenant(userId);
       
-      // Then, assign new roles
-      for (const roleName of userData.roles) {
-        // Find role by name
-        const role = await db
-          .select()
-          .from(roles)
-          .where(eq(roles.name, roleName))
-          .limit(1)
-          .then(rows => rows[0]);
+      if (primaryTenant) {
+        // Get existing roles
+        const existingRoles = await db
+          .select({
+            role: roles,
+          })
+          .from(userRoles)
+          .innerJoin(roles, eq(userRoles.roleId, roles.id))
+          .where(
+            and(
+              eq(userRoles.userId, userId),
+              eq(userRoles.tenantId, primaryTenant.id)
+            )
+          );
         
-        if (role) {
-          // Assign role to user
-          await db.insert(userRoles).values({
-            userId: userId,
-            roleId: role.id
-          });
+        const existingRoleNames = existingRoles.map(r => r.role.name);
+        
+        // Roles to add
+        const rolesToAdd = userData.roles.filter(r => !existingRoleNames.includes(r));
+        
+        // Roles to remove
+        const rolesToRemove = existingRoleNames.filter(r => !userData.roles!.includes(r));
+        
+        // Add new roles
+        for (const roleName of rolesToAdd) {
+          const role = await db
+            .select()
+            .from(roles)
+            .where(
+              and(
+                eq(roles.name, roleName),
+                eq(roles.tenantId, primaryTenant.id)
+              )
+            )
+            .limit(1)
+            .then(rows => rows[0]);
+          
+          if (role) {
+            await db.insert(userRoles).values({
+              userId,
+              roleId: role.id,
+              tenantId: primaryTenant.id,
+              grantedAt: new Date()
+            });
+          }
         }
+        
+        // Remove roles
+        for (const roleName of rolesToRemove) {
+          const role = existingRoles.find(r => r.role.name === roleName);
+          
+          if (role) {
+            await db
+              .delete(userRoles)
+              .where(
+                and(
+                  eq(userRoles.userId, userId),
+                  eq(userRoles.roleId, role.role.id),
+                  eq(userRoles.tenantId, primaryTenant.id)
+                )
+              );
+          }
+        }
+        
+        // Clear permission cache
+        await clearUserPermissionCache(userId, primaryTenant.id);
       }
-      
-      // Clear permission cache
-      clearUserPermissionCache(userId);
     }
     
     return updatedUser;
   } catch (error) {
-    console.error('Update user error:', error);
+    logger.error('Error updating user:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      userData
+    });
     throw error;
   }
 }
@@ -323,52 +374,29 @@ export async function updateUser(
 export async function deleteUser(id: string): Promise<boolean> {
   try {
     // Check if user exists
-    const user = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, id))
-      .limit(1)
-      .then(rows => rows[0] || null);
-    
-    if (!user) {
-      return false;
+    const existingUser = await getUserById(id);
+    if (!existingUser) {
+      throw new Error('User not found');
     }
     
-    // Start a transaction to ensure all related records are deleted
-    await db.transaction(async (tx) => {
-      // Delete user roles
-      await tx
-        .delete(userRoles)
-        .where(eq(userRoles.userId, id));
-      
-      // Delete user permissions
-      await tx
-        .delete(userPermissions)
-        .where(eq(userPermissions.userId, id));
-      
-      // Delete user tenants
-      await tx
-        .delete(userTenants)
-        .where(eq(userTenants.userId, id));
-      
-      // Delete the user
-      await tx
-        .delete(users)
-        .where(eq(users.id, id));
-    });
+    // Delete user
+    const result = await db
+      .delete(users)
+      .where(eq(users.id, id))
+      .returning();
     
     // Clear permission cache
     await clearUserPermissionCache(id);
     await clearUserRolesCache(id);
     
-    return true;
+    return result.length > 0;
   } catch (error) {
     logger.error('Error deleting user:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       userId: id
     });
-    return false;
+    throw error;
   }
 }
 
@@ -1312,52 +1340,29 @@ export class UserService {
   async deleteUser(id: string): Promise<boolean> {
     try {
       // Check if user exists
-      const user = await db
-        .select()
-        .from(users)
-        .where(eq(users.id, id))
-        .limit(1)
-        .then(rows => rows[0] || null);
-      
-      if (!user) {
-        return false;
+      const existingUser = await getUserById(id);
+      if (!existingUser) {
+        throw new Error('User not found');
       }
       
-      // Start a transaction to ensure all related records are deleted
-      await db.transaction(async (tx) => {
-        // Delete user roles
-        await tx
-          .delete(userRoles)
-          .where(eq(userRoles.userId, id));
-        
-        // Delete user permissions
-        await tx
-          .delete(userPermissions)
-          .where(eq(userPermissions.userId, id));
-        
-        // Delete user tenants
-        await tx
-          .delete(userTenants)
-          .where(eq(userTenants.userId, id));
-        
-        // Delete the user
-        await tx
-          .delete(users)
-          .where(eq(users.id, id));
-      });
+      // Delete user
+      const result = await db
+        .delete(users)
+        .where(eq(users.id, id))
+        .returning();
       
       // Clear permission cache
       await clearUserPermissionCache(id);
       await clearUserRolesCache(id);
       
-      return true;
+      return result.length > 0;
     } catch (error) {
       logger.error('Error deleting user:', {
         error: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
         userId: id
       });
-      return false;
+      throw error;
     }
   }
 

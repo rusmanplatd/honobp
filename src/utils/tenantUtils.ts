@@ -119,10 +119,12 @@ export async function userBelongsToTenant(userId: string, tenantId: string): Pro
 /**
  * Get user's primary tenant
  */
-export async function getUserPrimaryTenant(userId: string): Promise<string | null> {
+export async function getUserPrimaryTenant(userId: string): Promise<{ id: string } | null> {
   try {
     const result = await db
-      .select()
+      .select({
+        tenantId: userTenants.tenantId
+      })
       .from(userTenants)
       .where(
         and(
@@ -132,7 +134,7 @@ export async function getUserPrimaryTenant(userId: string): Promise<string | nul
       )
       .limit(1);
     
-    return result.length > 0 && result[0]?.tenantId ? result[0].tenantId : null;
+    return result.length > 0 && result[0]?.tenantId ? { id: result[0].tenantId } : null;
   } catch (error) {
     logger.error('Error getting user primary tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
