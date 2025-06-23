@@ -8,6 +8,7 @@ import { permissions } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
+import { PermissionSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
 const permissionService = new PermissionService();
 
@@ -23,21 +24,15 @@ export const updatePermissionSchema = z.object({
 });
 
 export const assignPermissionSchema = z.object({
-  permissionId: z.string(),
+  permissionId: z.string().length(26),
 });
 
 export const permissionIdParamSchema = z.object({
-  id: z.string(),
+  id: z.string().length(26),
 });
 
 // OpenAPI schemas
-export const permissionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
+export const permissionSchema = PermissionSchema;
 
 export const permissionResponseSchema = z.object({
   success: z.boolean(),
@@ -47,6 +42,7 @@ export const permissionResponseSchema = z.object({
 export const permissionsResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(permissionSchema),
+  pagination: PaginationSchema.optional(),
 });
 
 export const successResponseSchema = z.object({
@@ -54,9 +50,7 @@ export const successResponseSchema = z.object({
   message: z.string(),
 });
 
-export const errorResponseSchema = z.object({
-  message: z.string()
-});
+export const errorResponseSchema = ErrorSchema;
 
 // Routes
 export async function getAllPermissions(c: Context) {

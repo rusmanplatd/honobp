@@ -4,30 +4,20 @@ import * as tenantService from '../services/tenant.service';
 import { isValidUlid } from '../utils/ulid';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
+import { TenantSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
 // OpenAPI schemas
-export const tenantSchema = z.object({
-  id: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }),
-  name: z.string(),
-  domain: z.string(),
-  status: z.enum(['active', 'inactive', 'suspended']).default('active'),
-  settings: z.string().nullable().optional(),
-  metadata: z.record(z.any()).nullable().optional(),
-  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).nullable().optional(),
-  inheritSettings: z.boolean().default(true).optional(),
-  branding: z.record(z.any()).nullable().optional(),
-  usageQuota: z.number().optional(),
-  usageCount: z.number().optional(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
+export const tenantSchema = TenantSchema;
 
 export const tenantResponseSchema = z.object({
-  tenant: tenantSchema
+  success: z.boolean(),
+  data: tenantSchema
 });
 
 export const tenantsResponseSchema = z.object({
-  tenants: z.array(tenantSchema)
+  success: z.boolean(),
+  data: z.array(tenantSchema),
+  pagination: PaginationSchema.optional()
 });
 
 export const tenantTreeResponseSchema = z.object({
@@ -45,7 +35,7 @@ export const createTenantSchema = z.object({
   status: z.enum(['active', 'inactive']).default('active').optional(),
   settings: z.string().or(z.record(z.any())).optional(),
   metadata: z.record(z.any()).optional(),
-  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).optional(),
+  parentId: z.string().length(26).optional(),
   inheritSettings: z.boolean().default(true).optional(),
   branding: z.record(z.any()).optional(),
   usageQuota: z.number().optional(),
@@ -57,15 +47,13 @@ export const updateTenantSchema = z.object({
   status: z.enum(['active', 'inactive', 'suspended']).optional(),
   settings: z.string().or(z.record(z.any())).optional(),
   metadata: z.record(z.any()).optional(),
-  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).nullable().optional(),
+  parentId: z.string().length(26).nullable().optional(),
   inheritSettings: z.boolean().optional(),
   branding: z.record(z.any()).optional(),
   usageQuota: z.number().optional(),
 });
 
-export const errorResponseSchema = z.object({
-  error: z.string()
-});
+export const errorResponseSchema = ErrorSchema;
 
 export const successResponseSchema = z.object({
   success: z.boolean()

@@ -8,14 +8,10 @@ import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import * as roleHierarchy from '../utils/roleHierarchy';
+import { RoleSchema, PermissionSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
 // Define schemas for OpenAPI
-export const roleSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
+export const roleSchema = RoleSchema.extend({
   permissions: z.array(z.string()).optional(),
   inheritsFrom: z.array(z.string()).optional(),
 });
@@ -27,16 +23,11 @@ export const roleResponseSchema = z.object({
 
 export const rolesResponseSchema = z.object({
   success: z.boolean(),
-  data: z.array(roleSchema)
+  data: z.array(roleSchema),
+  pagination: PaginationSchema.optional()
 });
 
-export const permissionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
-});
+export const permissionSchema = PermissionSchema;
 
 // Create role validation schema
 export const createRoleSchema = z.object({
@@ -54,10 +45,7 @@ export const updateRoleSchema = z.object({
   inheritsFrom: z.array(z.string()).optional(),
 });
 
-export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
+export const errorResponseSchema = ErrorSchema;
 
 // Create OpenAPI routes - export with the correct name pattern for OpenAPI collection
 // The name must match the pattern expected by collectOpenAPIRoutes: ${routeName}Routes

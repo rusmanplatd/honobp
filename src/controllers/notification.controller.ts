@@ -7,6 +7,7 @@ import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
 import { errorResponseSchema } from '../utils/validator';
 import { getUserFromContext } from '../utils/requestUtils';
+import { NotificationSchema, NotificationChannelSchema, NotificationPreferenceSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
 // Validation schemas
 export const createNotificationSchema = z.object({
@@ -67,30 +68,14 @@ export const websocketDeviceSchema = z.object({
 });
 
 // Notification schemas
-export const notificationSchema = z.object({
-  id: z.number(),
-  userId: z.number(),
-  title: z.string(),
-  message: z.string().optional(),
-  content: z.string().optional(),
-  type: z.string(),
-  status: z.string().optional(),
-  isRead: z.boolean().optional(),
-  data: z.record(z.any()).optional(),
-  createdAt: z.string().optional(),
-  readAt: z.string().nullable().optional(),
-});
+export const notificationSchema = NotificationSchema;
 
 export const notificationListResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     notifications: z.array(notificationSchema),
     unreadCount: z.number(),
-    pagination: z.object({
-      limit: z.number(),
-      offset: z.number(),
-      includeRead: z.boolean(),
-    }),
+    pagination: PaginationSchema,
   }),
 });
 
@@ -114,11 +99,7 @@ export const successResponseSchema = z.object({
   data: z.record(z.any()).optional(),
 });
 
-export const notificationPreferenceSchema = z.object({
-  category: z.string(),
-  channels: z.array(z.string()),
-  enabled: z.boolean(),
-});
+export const notificationPreferenceSchema = NotificationPreferenceSchema;
 
 export const notificationPreferenceResponseSchema = z.object({
   success: z.boolean(),
@@ -154,15 +135,11 @@ export const createTenantNotificationSchema = z.object({
 
 // Schema for notification ID
 export const notificationIdSchema = z.object({
-  id: z.coerce.number().int().positive(),
+  id: z.string().length(26),
 });
 
 // Schema for pagination
-export const paginationSchema = z.object({
-  limit: z.coerce.number().int().positive().default(10),
-  offset: z.coerce.number().int().nonnegative().default(0),
-  includeRead: z.coerce.boolean().default(true),
-});
+export const paginationSchema = PaginationSchema;
 
 // Query parameter schema for getUserNotifications
 export const getUserNotificationsQuerySchema = z.object({

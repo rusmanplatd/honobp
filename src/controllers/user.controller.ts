@@ -9,23 +9,12 @@ import type { User } from '../db/schema';
 import { db } from '../db';
 import { roles } from '../db/schema';
 import { eq } from 'drizzle-orm';
+import { UserSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 
 const userServiceInstance = new userServiceModule.UserService();
 
 // Define common schemas for OpenAPI documentation
-export const userSchema = z.object({
-  id: z.string(),
-  email: z.string().email(),
-  name: z.string(),
-  emailVerified: z.boolean().optional(),
-  active: z.boolean().optional(),
-  createdAt: z.string().datetime().optional(),
-  updatedAt: z.string().datetime().optional(),
-  roles: z.array(z.object({
-    id: z.string(),
-    name: z.string()
-  })).optional()
-});
+export const userSchema = UserSchema;
 
 export const userResponseSchema = z.object({
   success: z.boolean(),
@@ -34,17 +23,15 @@ export const userResponseSchema = z.object({
 
 export const usersResponseSchema = z.object({
   success: z.boolean(),
-  data: z.array(userSchema)
+  data: z.array(userSchema),
+  pagination: PaginationSchema.optional()
 });
 
-export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
+export const errorResponseSchema = ErrorSchema;
 
 // Schema for user ID parameter
 export const userIdParamSchema = z.object({
-  id: z.string()
+  id: z.string().length(26)
 });
 
 // Get all users with pagination, filtering and sorting

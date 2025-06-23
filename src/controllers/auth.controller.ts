@@ -15,6 +15,7 @@ import * as passwordService from '../services/password.service';
 import * as emailVerificationService from '../services/email-verification.service';
 import { HTTPException } from 'hono/http-exception';
 import { nanoid } from 'nanoid';
+import { UserSchema, ErrorSchema } from '../utils/openapi';
 
 const userService = new UserService();
 
@@ -32,10 +33,10 @@ export const loginSchema = z.object({
 });
 
 // OpenAPI schemas
-export const userSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  email: z.string().email(),
+export const userSchema = UserSchema.pick({
+  id: true,
+  name: true,
+  email: true,
 });
 
 export const authResponseSchema = z.object({
@@ -49,10 +50,7 @@ export const authResponseSchema = z.object({
   message: z.string().optional(),
 });
 
-export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
+export const errorResponseSchema = ErrorSchema;
 
 // Add login response schema
 export const loginResponseSchema = z.object({
