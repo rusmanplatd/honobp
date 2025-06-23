@@ -159,12 +159,26 @@ class WebPushClient {
   /**
    * Send a test notification
    * 
+   * @param {Object} options - Notification options
+   * @param {string} options.title - Notification title
+   * @param {string} options.body - Notification body
+   * @param {string} options.image - Notification image URL (optional)
+   * @param {Array} options.actions - Notification actions (optional)
    * @returns {Promise<boolean>} Whether test was successful
    */
-  async sendTestNotification() {
+  async sendTestNotification(options = {}) {
     try {
       const response = await fetch('/api/web-push/test', {
-        method: 'POST'
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          title: options.title,
+          body: options.body,
+          image: options.image,
+          actions: options.actions
+        })
       });
 
       const data = await response.json();

@@ -182,15 +182,33 @@ export async function sendTestNotification(c: Context) {
       }, 401);
     }
     
-    // Send test notification to the user
-    const result = await webPushService.sendNotificationToUser(user.id, {
+    // Get custom notification data from request if provided
+    const { title, body, image, actions } = await c.req.json().catch(() => ({
       title: 'Test Notification',
       body: 'This is a test notification from the web push server.',
+    }));
+    
+    // Send test notification to the user
+    const result = await webPushService.sendNotificationToUser(user.id, {
+      title: title || 'Test Notification',
+      body: body || 'This is a test notification from the web push server.',
       icon: '/img/notification-icon.png',
+      image: image, // Support for rich notification with image
       data: {
         url: '/notifications',
         timestamp: new Date().toISOString()
-      }
+      },
+      actions: actions || [
+        {
+          action: 'view',
+          title: 'View All'
+        },
+        {
+          action: 'dismiss',
+          title: 'Dismiss'
+        }
+      ],
+      tag: 'test-notification', // Group test notifications
     });
     
     if (result.success > 0) {

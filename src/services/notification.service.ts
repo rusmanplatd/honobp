@@ -1837,120 +1837,96 @@ export async function cleanupInactiveWebSocketDevices(olderThan: Date): Promise<
 }
 
 /**
- * Send batch notification to multiple users
+ * Send batch notifications to multiple users with retry mechanism
+ * 
+ * @param options Batch notification options
+ * @returns Object with success, failure and total counts
  */
-export async function sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number }> {
-  try {
-    const { userIds, title, content, type, channels = [NotificationChannelType.IN_APP], metadata = {}, tenantId, templateId, expiresAt } = options;
-    
-    if (userIds.length === 0) {
-      return { success: 0, failed: 0 };
-    }
-    
-    // Create notifications for all users
-    const batchSize = 50;
-    let successCount = 0;
-    
-    // Process in batches
-    for (let i = 0; i < userIds.length; i += batchSize) {
-      const batch = userIds.slice(i, i + batchSize);
-      const notificationValues = batch.map(userId => ({
-        userId,
-        title,
-        content,
-        message: content,
-        type,
-        status: 'unread',
-        isRead: false,
-        data: metadata,
-        tenantId,
-        templateId,
-        expiresAt,
-        createdAt: new Date(),
-      }));
-      
-      try {
-        await db.insert(notifications).values(notificationValues);
-        successCount += batch.length;
-      } catch (error) {
-        logger.error('Failed to insert notification batch', {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          batchIndex: i,
-          batchSize: batch.length
-        });
-      }
-    }
-    
-    // Send via selected channels
-    if (channels.includes(NotificationChannelType.WEBSOCKET)) {
-      // Send via WebSocket
-      for (const userId of userIds) {
-        try {
-          const userNotification = {
-            id: generateTempId(), // Generate a temporary ID
-            userId,
-            title,
-            content,
-            type,
-            createdAt: new Date(),
-            isRead: false
-          };
-          webSocketManager.sendToUser(userId, 'notification', userNotification);
-        } catch (error) {
-          logger.error('Failed to send WebSocket notification', {
-            error: error instanceof Error ? error.message : 'Unknown error',
-            userId
-          });
-        }
-      }
-    }
-    
-    if (channels.includes(NotificationChannelType.EMAIL)) {
-      // Send email notifications (in background)
-      for (const userId of userIds) {
-        sendEmailNotification(userId, title, content).catch(error => {
-          logger.error('Failed to send email notification', {
-            error: error instanceof Error ? error.message : 'Unknown error',
-            userId
-          });
-        });
-      }
-    }
-    
-    if (channels.includes(NotificationChannelType.PUSH)) {
-      // Send push notifications (in background)
-      for (const userId of userIds) {
-        webPushService.sendNotificationToUser(userId, {
-          title,
-          body: content,
-          data: metadata
-        }).catch(error => {
-          logger.error('Failed to send push notification', {
-            error: error instanceof Error ? error.message : 'Unknown error',
-            userId
-          });
-        });
-      }
-    }
-    
-    return {
-      success: successCount,
-      failed: userIds.length - successCount
-    };
-  } catch (error) {
-    logger.error('Failed to send batch notification', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      userCount: options.userIds.length
-    });
-    return { success: 0, failed: options.userIds.length };
+export async function sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number; total: number }> {
+  const { userIds, tenantId, templateId, title, content, type, channels = [NotificationChannel.IN_APP], metadata = {}, expiresAt } = options;
+  
+  if (!userIds || userIds.length === 0) {
+    logger.warn('No users specified for batch notification');
+    return { success: 0, failed: 0, total: 0 };
   }
-}
-
-/**
- * Generate a temporary ID for WebSocket notifications
- */
-function generateTempId(): string {
-  return `temp_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+  
+  logger.info(`Sending batch notification to ${userIds.length} users`, {
+    tenantId,
+    templateId,
+    channels
+  });
+  
+  let success = 0;
+  let failed = 0;
+  const total = userIds.length;
+  const batchSize = 100; // Process in batches of 100 users
+  const maxRetries = 3;   // Maximum number of retries for failed notifications
+  
+  // Process users in batches to avoid memory issues
+  for (let i = 0; i < userIds.length; i += batchSize) {
+    const batch = userIds.slice(i, i + batchSize);
+    const results = await Promise.allSettled(
+      batch.map(async (userId) => {
+        let retries = 0;
+        let success = false;
+        
+        // Retry logic for failed notifications
+        while (retries < maxRetries && !success) {
+          try {
+            await sendNotification({
+              userId,
+              tenantId,
+              templateId,
+              title,
+              content,
+              type,
+              channels,
+              metadata,
+              expiresAt
+            });
+            success = true;
+          } catch (error) {
+            retries++;
+            logger.warn(`Failed to send notification to user ${userId}, retry ${retries}/${maxRetries}`, {
+              error: error instanceof Error ? error.message : 'Unknown error'
+            });
+            
+            // Wait before retrying (exponential backoff)
+            if (retries < maxRetries) {
+              await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, retries - 1)));
+            }
+          }
+        }
+        
+        return success;
+      })
+    );
+    
+    // Count successes and failures
+    results.forEach(result => {
+      if (result.status === 'fulfilled' && result.value === true) {
+        success++;
+      } else {
+        failed++;
+      }
+    });
+    
+    // Log progress for large batches
+    if (userIds.length > batchSize) {
+      logger.info(`Batch notification progress: ${i + batch.length}/${userIds.length} processed`, {
+        success,
+        failed
+      });
+    }
+  }
+  
+  logger.info(`Batch notification completed`, {
+    total,
+    success,
+    failed
+  });
+  
+  return { success, failed, total };
 }
 
 /**
@@ -2194,4 +2170,11 @@ export async function setNotificationChannelEnabled(
     });
     return false;
   }
+}
+
+/**
+ * Generate a temporary ID for WebSocket notifications
+ */
+function generateTempId(): string {
+  return `temp_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
 } 

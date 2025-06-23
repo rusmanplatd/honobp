@@ -70,16 +70,23 @@ self.addEventListener('push', event => {
     console.error('[Service Worker] Error parsing notification data', error);
   }
   
-  const title = notificationData.title || 'Notification';
+  // Extract notification details from the payload
+  const notification = notificationData.notification || {};
+  
+  const title = notification.title || 'Notification';
   const options = {
-    body: notificationData.body || 'Something happened!',
-    icon: notificationData.icon || '/img/notification-icon.png',
-    badge: notificationData.badge || '/img/notification-badge.png',
-    data: notificationData.data || {},
-    actions: notificationData.actions || [],
-    timestamp: notificationData.timestamp || Date.now(),
+    body: notification.body || 'Something happened!',
+    icon: notification.icon || '/img/notification-icon.png',
+    badge: notification.badge || '/img/notification-badge.png',
+    image: notification.image, // Rich notification with image
+    data: notification.data || {},
+    actions: notification.actions || [],
+    tag: notification.tag, // Support for notification grouping
+    silent: notification.silent || false, // Support for silent notifications
+    renotify: notification.renotify || false, // Support for renotifying user
+    timestamp: notification.timestamp || Date.now(),
     vibrate: [100, 50, 100],
-    requireInteraction: true
+    requireInteraction: notification.requireInteraction !== false
   };
   
   event.waitUntil(

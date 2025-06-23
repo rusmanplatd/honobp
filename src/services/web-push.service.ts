@@ -186,8 +186,12 @@ export async function sendNotification(
     body: string; 
     icon?: string; 
     badge?: string;
+    image?: string;
     data?: any;
     actions?: Array<{ action: string; title: string; icon?: string }>;
+    tag?: string;
+    silent?: boolean;
+    renotify?: boolean;
   }
 ): Promise<boolean> {
   if (!initialized) {
@@ -203,10 +207,14 @@ export async function sendNotification(
         body: payload.body,
         icon: payload.icon || '/img/notification-icon.png',
         badge: payload.badge || '/img/notification-badge.png',
+        image: payload.image,
         data: payload.data || {},
         actions: payload.actions || [],
         requireInteraction: true,
         vibrate: [100, 50, 100],
+        tag: payload.tag,
+        silent: payload.silent || false,
+        renotify: payload.renotify || false,
       }
     });
 
@@ -251,42 +259,46 @@ export async function sendNotificationToUser(
     body: string; 
     icon?: string; 
     badge?: string;
+    image?: string;
     data?: any;
     actions?: Array<{ action: string; title: string; icon?: string }>;
+    tag?: string;
+    silent?: boolean;
+    renotify?: boolean;
   }
 ): Promise<{ success: number; failure: number }> {
+  if (!initialized) {
+    logger.warn('Web Push service not initialized. Cannot send notification.');
+    return { success: 0, failure: 0 };
+  }
+
   try {
     // Get all subscriptions for the user
     const subscriptions = await getUserSubscriptions(userId);
-    
+
     if (subscriptions.length === 0) {
-      logger.debug('No push subscriptions found for user', { userId });
       return { success: 0, failure: 0 };
     }
-    
+
     // Send notification to each subscription
-    const results = await Promise.all(
-      subscriptions.map(subscription => sendNotification(subscription, payload))
-    );
-    
-    // Count successes and failures
-    const success = results.filter(result => result === true).length;
-    const failure = results.filter(result => result === false).length;
-    
-    logger.info('Push notifications sent to user', {
-      userId,
-      subscriptionCount: subscriptions.length,
-      success,
-      failure
-    });
-    
+    let success = 0;
+    let failure = 0;
+
+    for (const subscription of subscriptions) {
+      const result = await sendNotification(subscription, payload);
+      if (result) {
+        success++;
+      } else {
+        failure++;
+      }
+    }
+
     return { success, failure };
   } catch (error) {
-    logger.error('Failed to send push notifications to user', {
+    logger.error('Failed to send push notification to user', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId
     });
-    
-    return { success: 0, failure: 0 };
+    return { success: 0, failure: 1 };
   }
 } 

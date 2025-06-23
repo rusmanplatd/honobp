@@ -256,35 +256,55 @@
         <input type="password" id="password" placeholder="Enter your password">
       </div>
       <button id="login-button">Login</button>
-      <p id="auth-error" class="error-message"></p>
+      <div id="login-error" class="error-message"></div>
     </div>
     
     <div id="notification-center" style="display: none;">
       <header>
         <h1>Notification Center</h1>
         <div class="actions">
-          <button id="mark-all-read">Mark All as Read</button>
-          <button id="delete-all" class="danger">Delete All</button>
-          <button id="refresh">Refresh</button>
-          <button id="logout" class="secondary">Logout</button>
+          <button id="refresh-button">Refresh</button>
+          <button id="mark-all-read-button" class="secondary">Mark All Read</button>
+          <button id="delete-all-button" class="danger">Delete All</button>
+          <button id="enable-real-time-button">Enable Real-time</button>
         </div>
       </header>
       
       <div class="notification-filters">
         <label>
           <input type="checkbox" id="show-read" checked>
-          Show Read Notifications
+          Show Read
+        </label>
+        <label>
+          <input type="checkbox" id="filter-info" checked>
+          Info
+        </label>
+        <label>
+          <input type="checkbox" id="filter-success" checked>
+          Success
+        </label>
+        <label>
+          <input type="checkbox" id="filter-warning" checked>
+          Warning
+        </label>
+        <label>
+          <input type="checkbox" id="filter-error" checked>
+          Error
         </label>
       </div>
       
-      <div id="loading" class="loading">Loading notifications...</div>
+      <div id="notification-list" class="notification-list">
+        <div class="loading">Loading notifications...</div>
+      </div>
       
-      <div id="notification-list" class="notification-list"></div>
-      
-      <div id="pagination" class="pagination"></div>
+      <div class="pagination">
+        <button id="prev-page" disabled>Previous</button>
+        <span id="page-info">Page 1</span>
+        <button id="next-page">Next</button>
+      </div>
       
       <div class="create-notification">
-        <h2>Create Test Notification</h2>
+        <h2>Create Notification</h2>
         <div class="form-group">
           <label for="notification-title">Title</label>
           <input type="text" id="notification-title" placeholder="Notification title">
@@ -302,397 +322,525 @@
             <option value="error">Error</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>
-            <input type="checkbox" id="send-push" checked>
-            Send Push Notification
-          </label>
+        <button id="create-notification-button">Create</button>
+      </div>
+      
+      <!-- Real-time status indicator -->
+      <div id="realtime-status" style="position: fixed; bottom: 20px; right: 20px; background: #f0f7ff; padding: 10px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div id="connection-indicator" style="width: 12px; height: 12px; border-radius: 50%; background: #ccc;"></div>
+          <span id="connection-status">WebSocket: Disconnected</span>
         </div>
-        <button id="create-notification">Create Notification</button>
       </div>
     </div>
   </div>
   
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const authContainer = document.getElementById('auth-container');
-      const notificationCenter = document.getElementById('notification-center');
-      const loginButton = document.getElementById('login-button');
-      const logoutButton = document.getElementById('logout');
-      const emailInput = document.getElementById('email');
-      const passwordInput = document.getElementById('password');
-      const authError = document.getElementById('auth-error');
-      const notificationList = document.getElementById('notification-list');
-      const loading = document.getElementById('loading');
-      const markAllReadButton = document.getElementById('mark-all-read');
-      const deleteAllButton = document.getElementById('delete-all');
-      const refreshButton = document.getElementById('refresh');
-      const showReadCheckbox = document.getElementById('show-read');
-      const pagination = document.getElementById('pagination');
-      const createNotificationButton = document.getElementById('create-notification');
-      const notificationTitleInput = document.getElementById('notification-title');
-      const notificationMessageInput = document.getElementById('notification-message');
-      const notificationTypeSelect = document.getElementById('notification-type');
-      const sendPushCheckbox = document.getElementById('send-push');
+    // Constants
+    const API_BASE_URL = '/api';
+    const NOTIFICATIONS_PER_PAGE = 10;
+    
+    // State
+    let currentPage = 1;
+    let totalPages = 1;
+    let notifications = [];
+    let token = null;
+    let userId = null;
+    let webSocket = null;
+    let isRealTimeEnabled = false;
+    
+    // DOM Elements
+    const authContainer = document.getElementById('auth-container');
+    const notificationCenter = document.getElementById('notification-center');
+    const notificationList = document.getElementById('notification-list');
+    const loginButton = document.getElementById('login-button');
+    const loginError = document.getElementById('login-error');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const refreshButton = document.getElementById('refresh-button');
+    const markAllReadButton = document.getElementById('mark-all-read-button');
+    const deleteAllButton = document.getElementById('delete-all-button');
+    const enableRealTimeButton = document.getElementById('enable-real-time-button');
+    const prevPageButton = document.getElementById('prev-page');
+    const nextPageButton = document.getElementById('next-page');
+    const pageInfo = document.getElementById('page-info');
+    const showReadCheckbox = document.getElementById('show-read');
+    const filterInfoCheckbox = document.getElementById('filter-info');
+    const filterSuccessCheckbox = document.getElementById('filter-success');
+    const filterWarningCheckbox = document.getElementById('filter-warning');
+    const filterErrorCheckbox = document.getElementById('filter-error');
+    const createNotificationButton = document.getElementById('create-notification-button');
+    const notificationTitleInput = document.getElementById('notification-title');
+    const notificationMessageInput = document.getElementById('notification-message');
+    const notificationTypeSelect = document.getElementById('notification-type');
+    const realtimeStatus = document.getElementById('realtime-status');
+    const connectionIndicator = document.getElementById('connection-indicator');
+    const connectionStatus = document.getElementById('connection-status');
+    
+    // Event Listeners
+    loginButton.addEventListener('click', login);
+    refreshButton.addEventListener('click', loadNotifications);
+    markAllReadButton.addEventListener('click', markAllAsRead);
+    deleteAllButton.addEventListener('click', deleteAllNotifications);
+    enableRealTimeButton.addEventListener('click', toggleRealTime);
+    prevPageButton.addEventListener('click', () => changePage(currentPage - 1));
+    nextPageButton.addEventListener('click', () => changePage(currentPage + 1));
+    showReadCheckbox.addEventListener('change', loadNotifications);
+    filterInfoCheckbox.addEventListener('change', filterNotifications);
+    filterSuccessCheckbox.addEventListener('change', filterNotifications);
+    filterWarningCheckbox.addEventListener('change', filterNotifications);
+    filterErrorCheckbox.addEventListener('change', filterNotifications);
+    createNotificationButton.addEventListener('click', createNotification);
+    
+    // Check for stored token
+    checkAuth();
+    
+    // Functions
+    function checkAuth() {
+      token = localStorage.getItem('token');
+      userId = localStorage.getItem('userId');
       
-      let token = localStorage.getItem('token');
-      let limit = 10;
-      let offset = 0;
-      let includeRead = true;
-      
-      // Check if already logged in
-      if (token) {
+      if (token && userId) {
         authContainer.style.display = 'none';
         notificationCenter.style.display = 'block';
         loadNotifications();
+      } else {
+        authContainer.style.display = 'block';
+        notificationCenter.style.display = 'none';
       }
-      
-      // Login handler
-      loginButton.addEventListener('click', async () => {
+    }
+    
+    async function login() {
+      try {
         const email = emailInput.value;
         const password = passwordInput.value;
         
         if (!email || !password) {
-          authError.textContent = 'Please enter email and password';
+          loginError.textContent = 'Please enter both email and password';
           return;
         }
         
-        try {
-          const response = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ email, password })
-          });
-          
-          const data = await response.json();
-          
-          if (!response.ok) {
-            authError.textContent = data.message || 'Login failed';
-            return;
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (!data.success) {
+          loginError.textContent = data.message || 'Login failed';
+          return;
+        }
+        
+        token = data.accessToken;
+        userId = data.user.id;
+        
+        localStorage.setItem('token', token);
+        localStorage.setItem('userId', userId);
+        
+        authContainer.style.display = 'none';
+        notificationCenter.style.display = 'block';
+        
+        loadNotifications();
+      } catch (error) {
+        console.error('Login error:', error);
+        loginError.textContent = 'An error occurred during login';
+      }
+    }
+    
+    async function loadNotifications() {
+      try {
+        notificationList.innerHTML = '<div class="loading">Loading notifications...</div>';
+        
+        const includeRead = showReadCheckbox.checked;
+        const limit = NOTIFICATIONS_PER_PAGE;
+        const offset = (currentPage - 1) * NOTIFICATIONS_PER_PAGE;
+        
+        const response = await fetch(`${API_BASE_URL}/notifications?limit=${limit}&offset=${offset}&includeRead=${includeRead}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
           }
-          
-          token = data.token;
-          localStorage.setItem('token', token);
-          
-          authContainer.style.display = 'none';
-          notificationCenter.style.display = 'block';
-          loadNotifications();
-        } catch (error) {
-          authError.textContent = 'An error occurred during login';
-          console.error('Login error:', error);
+        });
+        
+        const data = await response.json();
+        
+        if (!data.success) {
+          notificationList.innerHTML = `<div class="empty-state">Error: ${data.message || 'Failed to load notifications'}</div>`;
+          return;
+        }
+        
+        notifications = data.data.notifications;
+        const total = data.data.total;
+        totalPages = Math.ceil(total / NOTIFICATIONS_PER_PAGE);
+        
+        renderNotifications();
+        updatePagination();
+        
+        // Update unread count in title
+        const unreadCount = data.data.unreadCount;
+        document.title = unreadCount > 0 ? `(${unreadCount}) Notification Center` : 'Notification Center';
+      } catch (error) {
+        console.error('Error loading notifications:', error);
+        notificationList.innerHTML = '<div class="empty-state">Failed to load notifications</div>';
+      }
+    }
+    
+    function renderNotifications() {
+      if (notifications.length === 0) {
+        notificationList.innerHTML = '<div class="empty-state">No notifications found</div>';
+        return;
+      }
+      
+      // Filter notifications based on type filters
+      const filteredNotifications = notifications.filter(notification => {
+        switch (notification.type) {
+          case 'info': return filterInfoCheckbox.checked;
+          case 'success': return filterSuccessCheckbox.checked;
+          case 'warning': return filterWarningCheckbox.checked;
+          case 'error': return filterErrorCheckbox.checked;
+          default: return true;
         }
       });
       
-      // Logout handler
-      logoutButton.addEventListener('click', () => {
-        localStorage.removeItem('token');
-        token = null;
-        authContainer.style.display = 'block';
-        notificationCenter.style.display = 'none';
-      });
+      if (filteredNotifications.length === 0) {
+        notificationList.innerHTML = '<div class="empty-state">No notifications match your filters</div>';
+        return;
+      }
       
-      // Load notifications
-      async function loadNotifications() {
-        if (!token) return;
+      notificationList.innerHTML = filteredNotifications.map(notification => `
+        <div class="notification ${notification.isRead ? '' : 'unread'} ${notification.type}" id="notification-${notification.id}">
+          <div class="notification-header">
+            <div>
+              <h3 class="notification-title">${notification.title}</h3>
+              <span class="notification-time">${formatDate(notification.createdAt)}</span>
+            </div>
+            <span class="badge ${notification.type}">${notification.type}</span>
+          </div>
+          <p class="notification-message">${notification.content}</p>
+          <div class="notification-actions">
+            ${!notification.isRead ? `<button onclick="markAsRead('${notification.id}')">Mark Read</button>` : ''}
+            <button class="danger" onclick="deleteNotification('${notification.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    
+    function updatePagination() {
+      pageInfo.textContent = `Page ${currentPage} of ${totalPages || 1}`;
+      prevPageButton.disabled = currentPage <= 1;
+      nextPageButton.disabled = currentPage >= totalPages;
+    }
+    
+    function changePage(page) {
+      currentPage = page;
+      loadNotifications();
+    }
+    
+    function filterNotifications() {
+      renderNotifications();
+    }
+    
+    async function markAsRead(id) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
         
-        loading.style.display = 'block';
-        notificationList.innerHTML = '';
+        const data = await response.json();
         
-        try {
-          const response = await fetch(`/api/notifications?limit=${limit}&offset=${offset}&includeRead=${includeRead}`, {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          const data = await response.json();
-          
-          if (!response.ok) {
-            notificationList.innerHTML = `<div class="error-message">Failed to load notifications: ${data.message}</div>`;
-            loading.style.display = 'none';
-            return;
+        if (data.success) {
+          // Update local state
+          const notification = notifications.find(n => n.id === id);
+          if (notification) {
+            notification.isRead = true;
+            notification.status = 'read';
           }
           
-          const notifications = data.data.notifications;
+          // Update UI
+          const element = document.getElementById(`notification-${id}`);
+          if (element) {
+            element.classList.remove('unread');
+            const actions = element.querySelector('.notification-actions');
+            if (actions) {
+              const markReadButton = actions.querySelector('button:not(.danger)');
+              if (markReadButton) markReadButton.remove();
+            }
+          }
+          
+          // Refresh unread count
+          updateUnreadCount();
+        }
+      } catch (error) {
+        console.error('Error marking notification as read:', error);
+      }
+    }
+    
+    async function markAllAsRead() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Reload notifications
+          loadNotifications();
+        }
+      } catch (error) {
+        console.error('Error marking all notifications as read:', error);
+      }
+    }
+    
+    async function deleteNotification(id) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Remove from local state
+          notifications = notifications.filter(n => n.id !== id);
+          
+          // Update UI
+          const element = document.getElementById(`notification-${id}`);
+          if (element) {
+            element.remove();
+          }
           
           if (notifications.length === 0) {
-            notificationList.innerHTML = `
-              <div class="empty-state">
-                <p>No notifications to display</p>
-              </div>
-            `;
-          } else {
-            notifications.forEach(notification => {
-              const notificationEl = document.createElement('div');
-              notificationEl.className = `notification ${notification.type} ${notification.isRead ? '' : 'unread'}`;
-              notificationEl.dataset.id = notification.id;
-              
-              const createdAt = new Date(notification.createdAt).toLocaleString();
-              
-              notificationEl.innerHTML = `
-                <div class="notification-header">
-                  <h3 class="notification-title">${notification.title}</h3>
-                  <span class="badge ${notification.type}">${notification.type}</span>
-                </div>
-                <div class="notification-time">${createdAt}</div>
-                <p class="notification-message">${notification.content || notification.message}</p>
-                <div class="notification-actions">
-                  ${!notification.isRead ? `<button class="mark-read" data-id="${notification.id}">Mark as Read</button>` : ''}
-                  <button class="delete-notification danger" data-id="${notification.id}">Delete</button>
-                </div>
-              `;
-              
-              notificationList.appendChild(notificationEl);
-            });
-            
-            // Add event listeners to buttons
-            document.querySelectorAll('.mark-read').forEach(button => {
-              button.addEventListener('click', markAsRead);
-            });
-            
-            document.querySelectorAll('.delete-notification').forEach(button => {
-              button.addEventListener('click', deleteNotification);
-            });
+            notificationList.innerHTML = '<div class="empty-state">No notifications found</div>';
           }
           
-          // Update pagination
-          updatePagination(data.data.pagination);
-        } catch (error) {
-          notificationList.innerHTML = `<div class="error-message">An error occurred while loading notifications</div>`;
-          console.error('Error loading notifications:', error);
-        } finally {
-          loading.style.display = 'none';
+          // Refresh unread count
+          updateUnreadCount();
         }
+      } catch (error) {
+        console.error('Error deleting notification:', error);
+      }
+    }
+    
+    async function deleteAllNotifications() {
+      if (!confirm('Are you sure you want to delete all notifications?')) {
+        return;
       }
       
-      // Mark notification as read
-      async function markAsRead(event) {
-        const id = event.target.dataset.id;
-        
-        try {
-          const response = await fetch(`/api/notifications/${id}/read`, {
-            method: 'PATCH',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          if (response.ok) {
-            const notification = document.querySelector(`.notification[data-id="${id}"]`);
-            notification.classList.remove('unread');
-            event.target.remove();
-            
-            // Update unread count
-            loadUnreadCount();
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`
           }
-        } catch (error) {
-          console.error('Error marking notification as read:', error);
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Reload notifications
+          loadNotifications();
         }
+      } catch (error) {
+        console.error('Error deleting all notifications:', error);
       }
-      
-      // Delete notification
-      async function deleteNotification(event) {
-        const id = event.target.dataset.id;
-        
-        if (!confirm('Are you sure you want to delete this notification?')) {
-          return;
-        }
-        
-        try {
-          const response = await fetch(`/api/notifications/${id}`, {
-            method: 'DELETE',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          if (response.ok) {
-            const notification = document.querySelector(`.notification[data-id="${id}"]`);
-            notification.remove();
-            
-            // If no notifications left, reload to show empty state
-            if (notificationList.children.length === 0) {
-              loadNotifications();
-            }
-          }
-        } catch (error) {
-          console.error('Error deleting notification:', error);
-        }
-      }
-      
-      // Mark all as read
-      markAllReadButton.addEventListener('click', async () => {
-        if (!confirm('Mark all notifications as read?')) {
-          return;
-        }
-        
-        try {
-          const response = await fetch('/api/notifications/read-all', {
-            method: 'PATCH',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          if (response.ok) {
-            // Reload notifications
-            loadNotifications();
-          }
-        } catch (error) {
-          console.error('Error marking all notifications as read:', error);
-        }
-      });
-      
-      // Delete all notifications
-      deleteAllButton.addEventListener('click', async () => {
-        if (!confirm('Are you sure you want to delete all notifications? This cannot be undone.')) {
-          return;
-        }
-        
-        try {
-          const response = await fetch('/api/notifications', {
-            method: 'DELETE',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          if (response.ok) {
-            // Reload notifications
-            loadNotifications();
-          }
-        } catch (error) {
-          console.error('Error deleting all notifications:', error);
-        }
-      });
-      
-      // Refresh notifications
-      refreshButton.addEventListener('click', () => {
-        loadNotifications();
-      });
-      
-      // Toggle show read notifications
-      showReadCheckbox.addEventListener('change', () => {
-        includeRead = showReadCheckbox.checked;
-        offset = 0; // Reset pagination
-        loadNotifications();
-      });
-      
-      // Create notification
-      createNotificationButton.addEventListener('click', async () => {
+    }
+    
+    async function createNotification() {
+      try {
         const title = notificationTitleInput.value;
-        const message = notificationMessageInput.value;
+        const content = notificationMessageInput.value;
         const type = notificationTypeSelect.value;
-        const sendPush = sendPushCheckbox.checked;
         
-        if (!title || !message) {
-          alert('Please enter a title and message');
+        if (!title || !content) {
+          alert('Please enter both title and message');
           return;
         }
         
-        try {
-          const response = await fetch('/api/notifications', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              title,
-              message,
-              type,
-              sendPush
-            })
-          });
+        const response = await fetch(`${API_BASE_URL}/notifications`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            title,
+            content,
+            type,
+            channels: ['in_app', 'websocket']
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Clear form
+          notificationTitleInput.value = '';
+          notificationMessageInput.value = '';
           
-          if (response.ok) {
-            // Clear form
-            notificationTitleInput.value = '';
-            notificationMessageInput.value = '';
-            
-            // Reload notifications
-            loadNotifications();
-            
-            alert('Notification created successfully');
-          } else {
-            const data = await response.json();
-            alert(`Failed to create notification: ${data.message}`);
-          }
-        } catch (error) {
-          console.error('Error creating notification:', error);
-          alert('An error occurred while creating the notification');
+          // Reload notifications
+          loadNotifications();
+        } else {
+          alert(`Failed to create notification: ${data.message || 'Unknown error'}`);
         }
-      });
+      } catch (error) {
+        console.error('Error creating notification:', error);
+        alert('Failed to create notification');
+      }
+    }
+    
+    function formatDate(dateString) {
+      const date = new Date(dateString);
+      return date.toLocaleString();
+    }
+    
+    async function updateUnreadCount() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications/unread-count`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          const unreadCount = data.data.unreadCount;
+          document.title = unreadCount > 0 ? `(${unreadCount}) Notification Center` : 'Notification Center';
+        }
+      } catch (error) {
+        console.error('Error updating unread count:', error);
+      }
+    }
+    
+    // WebSocket functionality for real-time updates
+    function toggleRealTime() {
+      if (isRealTimeEnabled) {
+        disconnectWebSocket();
+        enableRealTimeButton.textContent = 'Enable Real-time';
+        isRealTimeEnabled = false;
+        realtimeStatus.style.display = 'none';
+      } else {
+        connectWebSocket();
+        enableRealTimeButton.textContent = 'Disable Real-time';
+        isRealTimeEnabled = true;
+        realtimeStatus.style.display = 'block';
+      }
+    }
+    
+    function connectWebSocket() {
+      // Close existing connection if any
+      if (webSocket && webSocket.readyState !== WebSocket.CLOSED) {
+        webSocket.close();
+      }
       
-      // Load unread count
-      async function loadUnreadCount() {
-        try {
-          const response = await fetch('/api/notifications/unread-count', {
-            headers: {
-              'Authorization': `Bearer ${token}`
+      // Determine WebSocket URL (ws or wss based on current protocol)
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/notifications`;
+      
+      try {
+        webSocket = new WebSocket(wsUrl);
+        
+        webSocket.onopen = () => {
+          console.log('WebSocket connected');
+          connectionIndicator.style.backgroundColor = '#28a745';
+          connectionStatus.textContent = 'WebSocket: Connected';
+          
+          // Send authentication message
+          webSocket.send(JSON.stringify({
+            type: 'auth',
+            token
+          }));
+        };
+        
+        webSocket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === 'notification') {
+              // Show notification
+              showNewNotification(data.notification);
+              
+              // Update unread count
+              updateUnreadCount();
             }
-          });
-          
-          const data = await response.json();
-          
-          if (response.ok) {
-            // Update UI with unread count if needed
-            document.title = `(${data.data.unreadCount}) Notification Center - Hono BP`;
+          } catch (error) {
+            console.error('Error processing WebSocket message:', error);
           }
-        } catch (error) {
-          console.error('Error loading unread count:', error);
-        }
+        };
+        
+        webSocket.onclose = () => {
+          console.log('WebSocket disconnected');
+          connectionIndicator.style.backgroundColor = '#dc3545';
+          connectionStatus.textContent = 'WebSocket: Disconnected';
+        };
+        
+        webSocket.onerror = (error) => {
+          console.error('WebSocket error:', error);
+          connectionIndicator.style.backgroundColor = '#dc3545';
+          connectionStatus.textContent = 'WebSocket: Error';
+        };
+      } catch (error) {
+        console.error('Error creating WebSocket:', error);
+        connectionIndicator.style.backgroundColor = '#dc3545';
+        connectionStatus.textContent = 'WebSocket: Failed to connect';
+      }
+    }
+    
+    function disconnectWebSocket() {
+      if (webSocket) {
+        webSocket.close();
+        webSocket = null;
+      }
+    }
+    
+    function showNewNotification(notification) {
+      // Add to local state
+      notifications.unshift(notification);
+      
+      // If we're on the first page, update the UI
+      if (currentPage === 1) {
+        renderNotifications();
       }
       
-      // Update pagination controls
-      function updatePagination(paginationData) {
-        pagination.innerHTML = '';
+      // Show browser notification if supported
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const browserNotification = new Notification(notification.title, {
+          body: notification.content,
+          icon: '/img/notification-icon.png',
+          tag: notification.id
+        });
         
-        const totalPages = Math.ceil(paginationData.total / paginationData.limit);
-        const currentPage = Math.floor(paginationData.offset / paginationData.limit) + 1;
-        
-        // Previous button
-        if (currentPage > 1) {
-          const prevButton = document.createElement('button');
-          prevButton.textContent = 'Previous';
-          prevButton.addEventListener('click', () => {
-            offset = (currentPage - 2) * limit;
-            loadNotifications();
-          });
-          pagination.appendChild(prevButton);
-        }
-        
-        // Page numbers
-        for (let i = 1; i <= totalPages; i++) {
-          const pageButton = document.createElement('button');
-          pageButton.textContent = i;
-          pageButton.className = i === currentPage ? 'active' : '';
-          pageButton.addEventListener('click', () => {
-            offset = (i - 1) * limit;
-            loadNotifications();
-          });
-          pagination.appendChild(pageButton);
-        }
-        
-        // Next button
-        if (currentPage < totalPages) {
-          const nextButton = document.createElement('button');
-          nextButton.textContent = 'Next';
-          nextButton.addEventListener('click', () => {
-            offset = currentPage * limit;
-            loadNotifications();
-          });
-          pagination.appendChild(nextButton);
-        }
+        browserNotification.onclick = () => {
+          window.focus();
+          const element = document.getElementById(`notification-${notification.id}`);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth' });
+            element.style.animation = 'highlight 2s';
+          }
+        };
       }
-      
-      // Initialize
-      if (token) {
-        loadUnreadCount();
-      }
-    });
+    }
+    
+    // Request notification permission
+    if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+      document.addEventListener('click', function requestPermission() {
+        Notification.requestPermission();
+        document.removeEventListener('click', requestPermission);
+      }, { once: true });
+    }
   </script>
 </body>
 </html> 
