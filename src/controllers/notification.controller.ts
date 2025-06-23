@@ -1,14 +1,12 @@
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { NotificationService, NotificationType, NotificationChannel, NotificationStatus } from '../services/notification.service';
+import * as notificationService from '../services/notification.service';
+import { NotificationType, NotificationChannel, NotificationStatus } from '../services/notification.service';
 import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
 import { errorResponseSchema } from '../utils/validator';
 import { getUserFromContext } from '../utils/requestUtils';
-
-// Get notification service instance
-const notificationService = NotificationService.getInstance();
 
 // Validation schemas
 export const createNotificationSchema = z.object({
@@ -193,36 +191,38 @@ export const getUserNotifications = async (c: Context) => {
     const { limit, offset, includeRead } = c.req.valid('query');
     
     // Get notifications
-    const notifications = await notificationService.getUserNotifications(
+    const { notifications, total } = await notificationService.getUserNotifications(
       user.id,
-      limit,
-      offset,
-      includeRead
+      parseInt(limit || '10'),
+      parseInt(offset || '0'),
+      includeRead === 'true'
     );
 
     // Get unread count
-    const unreadCount = await notificationService.getUnreadCount(user.id);
+    const unreadCount = await notificationService.getUnreadNotificationCount(user.id);
     
     return c.json({
       success: true,
       data: {
         notifications,
+        total,
         unreadCount,
         pagination: {
-          limit,
-          offset,
-          includeRead
-        }
-      }
+          limit: parseInt(limit || '10'),
+          offset: parseInt(offset || '0'),
+          includeRead: includeRead === 'true',
+        },
+      },
     });
   } catch (error) {
     logger.error('Error getting user notifications', {
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
     });
     
     return c.json({
       success: false,
-      message: 'Failed to get notifications'
+      message: 'Failed to get notifications',
     }, 500);
   }
 };
