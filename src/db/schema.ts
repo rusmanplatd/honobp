@@ -94,6 +94,9 @@ export const userTenants = pgTable('user_tenants', {
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.tenantId),
+    userIdIdx: index('idx_user_tenants_user_id').on(table.userId),
+    tenantIdIdx: index('idx_user_tenants_tenant_id').on(table.tenantId),
+    isPrimaryIdx: index('idx_user_tenants_is_primary').on(table.isPrimary),
   };
 });
 
@@ -118,6 +121,11 @@ export const roles = pgTable('roles', {
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_roles_tenant_id').on(table.tenantId),
+    nameIdx: index('idx_roles_name').on(table.name),
+  };
 });
 
 // Define Role type
@@ -149,6 +157,8 @@ export const rolePermissions = pgTable('role_permissions', {
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.permissionId),
+    roleIdIdx: index('idx_role_permissions_role_id').on(table.roleId),
+    permissionIdIdx: index('idx_role_permissions_permission_id').on(table.permissionId),
   };
 });
 
@@ -160,6 +170,8 @@ export const userRoles = pgTable('user_roles', {
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.roleId),
+    userIdIdx: index('idx_user_roles_user_id').on(table.userId),
+    roleIdIdx: index('idx_user_roles_role_id').on(table.roleId),
   };
 });
 
@@ -171,6 +183,8 @@ export const userPermissions = pgTable('user_permissions', {
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.permissionId),
+    userIdIdx: index('idx_user_permissions_user_id').on(table.userId),
+    permissionIdIdx: index('idx_user_permissions_permission_id').on(table.permissionId),
   };
 });
 
@@ -192,6 +206,12 @@ export const permissionGroups = pgTable('permission_groups', {
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_permission_groups_tenant_id').on(table.tenantId),
+    nameIdx: index('idx_permission_groups_name').on(table.name),
+    uniqueNamePerTenant: uniqueIndex('idx_permission_groups_name_tenant_id').on(table.name),
+  };
 });
 
 // Define Permission Group type
@@ -254,10 +274,7 @@ export const permissionPolicies = pgTable('permission_policies', {
   return {
     tenantIdIdx: index('idx_permission_policies_tenant_id').on(table.tenantId),
     activeIdx: index('idx_permission_policies_active').on(table.active),
-    uniqueNamePerTenant: uniqueIndex('idx_permission_policies_name_tenant_id').on(
-      table.name, 
-      sql`COALESCE(${table.tenantId}, '0')`
-    ),
+    uniqueNamePerTenant: uniqueIndex('idx_permission_policies_name_tenant_id').on(table.name),
   };
 });
 
@@ -286,6 +303,12 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   used: boolean('used').default(false),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_password_reset_tokens_user_id').on(table.userId),
+    tokenIdx: index('idx_password_reset_tokens_token').on(table.token),
+    expiresAtIdx: index('idx_password_reset_tokens_expires_at').on(table.expiresAt),
+  };
 });
 
 // SSO Providers
@@ -364,6 +387,11 @@ export const mfaSettings = pgTable('mfa_settings', {
   rememberDeviceToken: varchar('remember_device_token', { length: 64 }),
   rememberDeviceExpires: timestamp('remember_device_expires', { withTimezone: true }),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_mfa_settings_user_id').on(table.userId),
+    uniqueUserIdx: uniqueIndex('idx_mfa_settings_unique_user').on(table.userId),
+  };
 });
 
 // TOTP (Time-based One-Time Password) for MFA
@@ -374,6 +402,10 @@ export const totpDevices = pgTable('totp_devices', {
   secret: varchar('secret', { length: 100 }).notNull(),
   verified: boolean('verified').notNull().default(false),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_totp_devices_user_id').on(table.userId),
+  };
 });
 
 // SMS-based MFA
@@ -446,6 +478,13 @@ export const refreshTokens = pgTable('refresh_tokens', {
   revokedAt: timestamp('revoked_at'),
   revokedByIp: varchar('revoked_by_ip', { length: 45 }),
   replacedByToken: varchar('replaced_by_token', { length: 255 }),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_refresh_tokens_user_id').on(table.userId),
+    familyIdx: index('idx_refresh_tokens_family').on(table.family),
+    expiresAtIdx: index('idx_refresh_tokens_expires_at').on(table.expiresAt),
+    isRevokedIdx: index('idx_refresh_tokens_is_revoked').on(table.isRevoked),
+  };
 });
 
 // Token blacklist for revoked access tokens
@@ -454,6 +493,10 @@ export const tokenBlacklist = pgTable('token_blacklist', {
   jti: varchar('jti', { length: 255 }).notNull().unique(),
   expiresAt: timestamp('expires_at').notNull(),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    expiresAtIdx: index('idx_token_blacklist_expires_at').on(table.expiresAt),
+  };
 });
 
 export const loginAttempts = pgTable('login_attempts', {
@@ -466,6 +509,13 @@ export const loginAttempts = pgTable('login_attempts', {
   geoRegion: varchar('geo_region', { length: 100 }),
   geoCity: varchar('geo_city', { length: 100 }),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_login_attempts_user_id').on(table.userId),
+    createdAtIdx: index('idx_login_attempts_created_at').on(table.createdAt),
+    successIdx: index('idx_login_attempts_success').on(table.success),
+    ipAddressIdx: index('idx_login_attempts_ip_address').on(table.ipAddress),
+  };
 });
 
 // Notification templates
@@ -503,6 +553,15 @@ export const notifications = pgTable('notifications', {
   ...addAuditFields(),
   readAt: timestamp('read_at'),
   expiresAt: timestamp('expires_at'),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_notifications_user_id').on(table.userId),
+    tenantIdIdx: index('idx_notifications_tenant_id').on(table.tenantId),
+    statusIdx: index('idx_notifications_status').on(table.status),
+    isReadIdx: index('idx_notifications_is_read').on(table.isRead),
+    typeIdx: index('idx_notifications_type').on(table.type),
+    expiresAtIdx: index('idx_notifications_expires_at').on(table.expiresAt),
+  };
 });
 
 // Define Notification type
@@ -585,6 +644,12 @@ export const userPreferences = pgTable('user_preferences', {
   accessibility: jsonb('accessibility').default('{}'),
   customSettings: jsonb('custom_settings').default('{}'),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    userIdIdx: index('idx_user_preferences_user_id').on(table.userId),
+    tenantIdIdx: index('idx_user_preferences_tenant_id').on(table.tenantId),
+    uniqueUserTenantIdx: uniqueIndex('idx_user_preferences_user_tenant').on(table.userId),
+  };
 });
 
 // Permission Group Hierarchy table
@@ -610,6 +675,13 @@ export const roleTimeConstraints = pgTable('role_time_constraints', {
   timeOfDayEnd: varchar('time_of_day_end', { length: 10 }), // e.g., "17:00"
   description: text('description'),
   ...addAuditFields(),
+}, (table) => {
+  return {
+    roleIdIdx: index('idx_role_time_constraints_role_id').on(table.roleId),
+    userIdIdx: index('idx_role_time_constraints_user_id').on(table.userId),
+    startTimeIdx: index('idx_role_time_constraints_start_time').on(table.startTime),
+    endTimeIdx: index('idx_role_time_constraints_end_time').on(table.endTime),
+  };
 });
 
 // Permission Audit Log table
@@ -628,4 +700,12 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
   ipAddress: varchar('ip_address', { length: 50 }),
   userAgent: varchar('user_agent', { length: 255 }),
   ...addAuditFields(),
-}); 
+}, (table) => {
+  return {
+    userIdIdx: index('idx_permission_audit_log_user_id').on(table.userId),
+    tenantIdIdx: index('idx_permission_audit_log_tenant_id').on(table.tenantId),
+    actionIdx: index('idx_permission_audit_log_action').on(table.action),
+    timestampIdx: index('idx_permission_audit_log_timestamp').on(table.timestamp),
+    successIdx: index('idx_permission_audit_log_success').on(table.success),
+  };
+});
