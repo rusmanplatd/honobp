@@ -5,7 +5,7 @@ import * as schema from './schema';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
 
-// Create postgres client
+// Create postgres client using Bun's postgres
 const client = postgres(env.DATABASE_URL, {
   max: 10,
   idle_timeout: 20,

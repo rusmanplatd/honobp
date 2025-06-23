@@ -1,32 +1,25 @@
 #!/usr/bin/env bun
-import { spawn } from 'child_process';
+/// <reference types="bun-types" />
 
 async function main() {
   console.log('Generating migration...');
   
   try {
-    // Run drizzle-kit generate command with the updated syntax
-    const process = spawn('bunx', ['drizzle-kit', 'generate'], {
-      stdio: 'inherit',
-      shell: true
+    // Run drizzle-kit generate command using Bun.spawn
+    const proc = Bun.spawn(["bunx", "drizzle-kit", "generate"], {
+      stdout: "inherit",
+      stderr: "inherit",
+      env: process.env
     });
     
-    return new Promise<void>((resolve, reject) => {
-      process.on('close', (code) => {
-        if (code === 0) {
-          console.log('Migration generated successfully!');
-          resolve();
-        } else {
-          console.error(`Migration generation failed with code ${code}`);
-          reject(new Error(`Process exited with code ${code}`));
-        }
-      });
-      
-      process.on('error', (err) => {
-        console.error('Error generating migration:', err);
-        reject(err);
-      });
-    });
+    const exitCode = await proc.exited;
+    
+    if (exitCode === 0) {
+      console.log('Migration generated successfully!');
+    } else {
+      console.error(`Migration generation failed with code ${exitCode}`);
+      throw new Error(`Process exited with code ${exitCode}`);
+    }
   } catch (error) {
     console.error('Error generating migration:', error);
     process.exit(1);

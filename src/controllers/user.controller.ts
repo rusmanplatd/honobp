@@ -5,19 +5,24 @@ import * as userServiceModule from '../services/user.service';
 import * as permissionService from '../services/permission.service';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
+import type { User } from '../db/schema';
+import { db } from '../db';
+import { roles } from '../db/schema';
+import { eq } from 'drizzle-orm';
 
 const userServiceInstance = new userServiceModule.UserService();
 
 // Define common schemas for OpenAPI documentation
 export const userSchema = z.object({
-  id: z.number(),
+  id: z.string(),
   email: z.string().email(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
+  name: z.string(),
+  emailVerified: z.boolean().optional(),
+  active: z.boolean().optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   roles: z.array(z.object({
-    id: z.number(),
+    id: z.string(),
     name: z.string()
   })).optional()
 });
@@ -39,7 +44,7 @@ export const errorResponseSchema = z.object({
 
 // Schema for user ID parameter
 export const userIdParamSchema = z.object({
-  id: z.string().transform(val => parseInt(val, 10))
+  id: z.string()
 });
 
 // Get all users with pagination, filtering and sorting
@@ -52,10 +57,10 @@ export async function getAllUsers(c: Context) {
     const sortBy = c.req.query('sortBy') || 'createdAt';
     const sortOrder = c.req.query('sortOrder') === 'asc' ? 'asc' : 'desc';
     const roleFilter = c.req.query('roles')?.split(',') || [];
-    const tenantId = c.get('tenantId');
+    const tenantId = c.get('tenantId') as string | undefined;
 
     // Get users with options
-    const result = await userServiceModule.getAllUsers({
+    const result = await userServiceInstance.getAllUsers({
       query,
       page,
       limit,
@@ -78,18 +83,15 @@ export async function getAllUsers(c: Context) {
 // Get user by ID
 export async function getUserById(c: Context) {
   try {
-    const userId = Number(c.req.param('id'));
-    if (isNaN(userId)) {
-      throw new HTTPException(400, { message: 'Invalid user ID' });
-    }
-
+    const userId = c.req.param('id');
+    
     const user = await userServiceModule.getUserById(userId);
     if (!user) {
       throw new HTTPException(404, { message: 'User not found' });
     }
 
-    // Remove password from response
-    const { password, ...userWithoutPassword } = user;
+    // Remove password from response if it exists
+    const { password, ...userWithoutPassword } = user as User & { password?: string };
     return c.json(userWithoutPassword);
   } catch (error) {
     if (error instanceof HTTPException) {
@@ -109,7 +111,7 @@ export const createUserSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(100),
   roles: z.array(z.string()).optional(),
-  tenantId: z.number().optional(),
+  tenantId: z.string().optional(),
   externalId: z.string().optional(),
   externalProvider: z.string().optional(),
 });
@@ -130,8 +132,8 @@ export async function createUser(c: Context) {
 
     const newUser = await userServiceModule.createUser(data);
     
-    // Remove password from response
-    const { password, ...userWithoutPassword } = newUser;
+    // Remove password from response if it exists
+    const { password, ...userWithoutPassword } = newUser as User & { password?: string };
     return c.json(userWithoutPassword);
   } catch (error) {
     if (error instanceof HTTPException) {
@@ -152,7 +154,7 @@ export const bulkCreateUsersSchema = z.object({
     email: z.string().email(),
     password: z.string().min(8).max(100).optional(),
     roles: z.array(z.string()).optional(),
-    tenantId: z.number().optional(),
+    tenantId: z.string().optional(),
     externalId: z.string().optional(),
     externalProvider: z.string().optional(),
   }))
@@ -171,7 +173,7 @@ export async function bulkCreateUsers(c: Context) {
     // Remove passwords from successful users
     const sanitizedResult = {
       success: result.success.map(user => {
-        const { password, ...userWithoutPassword } = user;
+        const { password, ...userWithoutPassword } = user as User & { password?: string };
         return userWithoutPassword;
       }),
       failed: result.failed
@@ -193,17 +195,16 @@ export const updateUserSchema = z.object({
   email: z.string().email().optional(),
   password: z.string().min(8).max(100).optional(),
   roles: z.array(z.string()).optional(),
-  tenantId: z.number().optional(),
+  tenantId: z.string().optional(),
   externalId: z.string().optional(),
   externalProvider: z.string().optional(),
+  active: z.boolean().optional(),
+  emailVerified: z.boolean().optional()
 });
 
 // Update a user
 export async function updateUser(c: Context) {
-  const userId = Number(c.req.param('id'));
-  if (isNaN(userId)) {
-    throw new HTTPException(400, { message: 'Invalid user ID' });
-  }
+  const userId = c.req.param('id');
 
   const { success, data, error } = await validateRequest(c, updateUserSchema);
   if (!success || !data) {
@@ -216,8 +217,8 @@ export async function updateUser(c: Context) {
       throw new HTTPException(404, { message: 'User not found' });
     }
 
-    // Remove password from response
-    const { password, ...userWithoutPassword } = updatedUser;
+    // Remove password from response if it exists
+    const { password, ...userWithoutPassword } = updatedUser as User & { password?: string };
     return c.json(userWithoutPassword);
   } catch (error) {
     if (error instanceof Error && error.message === 'User not found') {
@@ -237,13 +238,13 @@ export async function updateUser(c: Context) {
 // Bulk update users schema
 const bulkUpdateUsersSchema = z.object({
   users: z.array(z.object({
-    id: z.number(),
+    id: z.string(),
     data: z.object({
       name: z.string().min(2).max(100).optional(),
       email: z.string().email().optional(),
       password: z.string().min(8).max(100).optional(),
       roles: z.array(z.string()).optional(),
-      tenantId: z.number().optional(),
+      tenantId: z.string().optional(),
       externalId: z.string().optional(),
       externalProvider: z.string().optional(),
     })
@@ -254,22 +255,13 @@ const bulkUpdateUsersSchema = z.object({
 export async function bulkUpdateUsers(c: Context) {
   const { success, data, error } = await validateRequest(c, bulkUpdateUsersSchema);
   if (!success || !data) {
-    return c.json({ error }, 400);
+    return c.json({ error });
   }
 
   try {
     const result = await userServiceInstance.bulkUpdateUsers(data.users);
     
-    // Remove passwords from successful users
-    const sanitizedResult = {
-      success: result.success.map(user => {
-        const { password, ...userWithoutPassword } = user;
-        return userWithoutPassword;
-      }),
-      failed: result.failed
-    };
-    
-    return c.json(sanitizedResult);
+    return c.json(result);
   } catch (error) {
     logger.error('Error bulk updating users:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -281,21 +273,22 @@ export async function bulkUpdateUsers(c: Context) {
 
 // Delete a user
 export async function deleteUser(c: Context) {
-  const userId = Number(c.req.param('id'));
-  if (isNaN(userId)) {
+  const userId = c.req.param('id');
+  if (!userId) {
     throw new HTTPException(400, { message: 'Invalid user ID' });
   }
 
   try {
     const success = await userServiceInstance.deleteUser(userId);
+    
     if (!success) {
       throw new HTTPException(404, { message: 'User not found' });
     }
-
-    return c.json({ message: 'User deleted successfully' });
-  } catch (error: any) {
-    if (error.message === 'User not found') {
-      throw new HTTPException(404, { message: 'User not found' });
+    
+    return c.json({ success: true, message: 'User deleted successfully' });
+  } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
     }
     logger.error('Error deleting user:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -307,14 +300,14 @@ export async function deleteUser(c: Context) {
 
 // Bulk delete users schema
 const bulkDeleteUsersSchema = z.object({
-  userIds: z.array(z.number())
+  userIds: z.array(z.string())
 });
 
 // Bulk delete users
 export async function bulkDeleteUsers(c: Context) {
   const { success, data, error } = await validateRequest(c, bulkDeleteUsersSchema);
   if (!success || !data) {
-    return c.json({ error }, 400);
+    return c.json({ error });
   }
 
   try {
@@ -333,66 +326,73 @@ export async function bulkDeleteUsers(c: Context) {
 // Get current user
 export async function getCurrentUser(c: Context) {
   try {
-    const user = c.get('user');
+    const userId = c.get('userId') as string | undefined;
+    if (!userId) {
+      throw new HTTPException(401, { message: 'Unauthorized' });
+    }
     
-    // Get user with roles and permissions
-    const userWithRolesAndPermissions = await userServiceModule.getUserById(user.id);
-    if (!userWithRolesAndPermissions) {
+    const user = await userServiceModule.getUserById(userId);
+    if (!user) {
       throw new HTTPException(404, { message: 'User not found' });
     }
     
-    // Remove password from response
-    const { password, ...userWithoutPassword } = userWithRolesAndPermissions;
+    // Remove sensitive data
+    const { password, ...userWithoutPassword } = user as User & { password?: string };
     
     return c.json(userWithoutPassword);
   } catch (error) {
     if (error instanceof HTTPException) {
       throw error;
     }
-    logger.error('Error fetching current user:', {
+    logger.error('Error getting current user:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
     });
-    throw new HTTPException(500, { message: 'Failed to fetch current user' });
+    throw new HTTPException(500, { message: 'Failed to get current user' });
   }
 }
 
-// Assign roles schema
-const assignRolesSchema = z.object({
-  roles: z.array(z.string()).min(1),
-});
-
 // Assign roles to a user
 export async function assignRolesToUser(c: Context) {
-  const userId = Number(c.req.param('id'));
-  if (isNaN(userId)) {
+  const userId = c.req.param('id');
+  if (!userId) {
     throw new HTTPException(400, { message: 'Invalid user ID' });
   }
-
-  const { success, data, error } = await validateRequest(c, assignRolesSchema);
+  
+  const { success, data, error } = await validateRequest(c, z.object({
+    roles: z.array(z.string())
+  }));
+  
   if (!success || !data) {
-    return c.json({ error }, 400);
+    return c.json({ error });
   }
-
+  
   try {
-    // Check if user exists
+    // First, check if user exists
     const user = await userServiceModule.getUserById(userId);
     if (!user) {
       throw new HTTPException(404, { message: 'User not found' });
     }
-
-    // Assign roles
-    const result = await userServiceModule.assignRolesToUser(userId, data.roles);
-    if (!result) {
-      throw new HTTPException(500, { message: 'Failed to assign roles' });
+    
+    // Then update roles one by one
+    for (const roleName of data.roles) {
+      // Find role by name
+      const role = await db
+        .select()
+        .from(roles)
+        .where(eq(roles.name, roleName))
+        .limit(1)
+        .then((rows: any[]) => rows[0]);
+      
+      if (role) {
+        // Assign role to user
+        await userServiceInstance.assignRoleToUser(userId, role.id);
+      }
     }
-
-    return c.json({ message: 'Roles assigned successfully' });
-  } catch (error: any) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    logger.error('Error assigning roles:', {
+    
+    return c.json({ success: true, message: 'Roles assigned successfully' });
+  } catch (error) {
+    logger.error('Error assigning roles to user:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
     });
@@ -402,57 +402,58 @@ export async function assignRolesToUser(c: Context) {
 
 // Check user permissions
 export async function checkUserPermissions(c: Context) {
-  const userId = Number(c.req.param('id'));
-  if (isNaN(userId)) {
+  const userId = c.req.param('id');
+  if (!userId) {
     throw new HTTPException(400, { message: 'Invalid user ID' });
   }
-
-  const permissionName = c.req.query('permission');
-  if (!permissionName) {
-    throw new HTTPException(400, { message: 'Permission name is required' });
+  
+  const { success, data, error } = await validateRequest(c, z.object({
+    permission: z.string()
+  }));
+  
+  if (!success || !data) {
+    return c.json({ error });
   }
-
+  
   try {
-    // Check if user exists
-    const user = await userServiceModule.getUserById(userId);
-    if (!user) {
-      throw new HTTPException(404, { message: 'User not found' });
-    }
-
-    // Check permission
-    const hasPermission = await permissionService.hasPermission(userId, permissionName);
-
+    const hasPermission = await permissionService.userHasPermission(
+      userId,
+      data.permission,
+      c.get('tenantId') as string | undefined
+    );
+    
     return c.json({ 
-      userId, 
-      permission: permissionName, 
-      hasPermission 
+      success: true, 
+      hasPermission,
+      permission: data.permission,
+      userId
     });
   } catch (error) {
     logger.error('Error checking user permissions:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
     });
-    throw new HTTPException(500, { message: 'Failed to check user permissions' });
+    throw new HTTPException(500, { message: 'Failed to check permissions' });
   }
 }
 
 // Get users by role
 export async function getUsersByRole(c: Context) {
-  const roleName = c.req.query('role');
-  if (!roleName) {
-    throw new HTTPException(400, { message: 'Role name is required' });
-  }
-
   try {
+    const roleName = c.req.param('role');
+    if (!roleName) {
+      throw new HTTPException(400, { message: 'Role name is required' });
+    }
+    
     const users = await userServiceModule.getUsersByRole(roleName);
     
-    // Remove passwords from response
-    const usersWithoutPasswords = users.map(user => {
-      const { password, ...userWithoutPassword } = user;
-      return userWithoutPassword;
+    return c.json({ 
+      success: true,
+      data: users.map(user => {
+        const { password, ...userWithoutPassword } = user as User & { password?: string };
+        return userWithoutPassword;
+      })
     });
-    
-    return c.json({ users: usersWithoutPasswords });
   } catch (error) {
     logger.error('Error getting users by role:', {
       error: error instanceof Error ? error.message : 'Unknown error',

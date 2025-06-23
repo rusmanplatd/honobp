@@ -1,18 +1,16 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
 import { env } from '../config/env';
 
 async function runMigration() {
   console.log('Starting database migration...');
   
-  // Create a PostgreSQL connection pool
-  const pool = new Pool({
-    connectionString: env.DATABASE_URL,
-  });
+  // Create a PostgreSQL connection using postgres-js
+  const client = postgres(env.DATABASE_URL, { max: 1 });
   
   // Create a Drizzle instance
-  const db = drizzle(pool);
+  const db = drizzle(client);
   
   // Run migrations
   try {
@@ -22,13 +20,13 @@ async function runMigration() {
     console.error('Migration failed:', error);
     process.exit(1);
   } finally {
-    // Close the pool
-    await pool.end();
+    // Close the connection
+    await client.end();
   }
 }
 
 // Run the migration if this file is executed directly
-if (require.main === module) {
+if (import.meta.main) {
   runMigration()
     .then(() => {
       console.log('Migration process completed.');

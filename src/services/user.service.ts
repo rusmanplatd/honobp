@@ -7,11 +7,13 @@ import { clearUserPermissionCache } from '../utils/permissionCache';
 import { logger } from '../utils/observability';
 import { getUserPrimaryTenant } from '../utils/tenantUtils';
 import { hashPassword } from '../utils/auth';
+import type { User, NewUser } from '../db/schema';
+import { ulid } from 'ulid';
 
 /**
  * Get all users with their roles
  */
-export async function getAllUsers(): Promise<any[]> {
+export async function getAllUsers(): Promise<(User & { roles?: string[] })[]> {
   try {
     // Get all users
     const usersList = await db.select().from(users);
@@ -37,7 +39,7 @@ export async function getAllUsers(): Promise<any[]> {
 /**
  * Get user by ID with roles
  */
-export async function getUserById(userId: number): Promise<any | null> {
+export async function getUserById(userId: string): Promise<(User & { roles?: string[], permissions?: string[] }) | null> {
   try {
     // Get user
     const user = await db
@@ -71,14 +73,31 @@ export async function getUserById(userId: number): Promise<any | null> {
 /**
  * Get user by email
  */
-export async function getUserByEmail(email: string): Promise<any | null> {
+export async function getUserByEmail(email: string, tenantId?: string): Promise<User | null> {
   try {
-    return await db
-      .select()
+    if (!tenantId) {
+      return await db
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1)
+        .then(rows => rows[0] || null);
+    }
+    
+    // If tenantId is provided, filter by tenant
+    const result = await db
+      .select({
+        user: users
+      })
       .from(users)
+      .innerJoin(userTenants, and(
+        eq(users.id, userTenants.userId),
+        eq(userTenants.tenantId, tenantId)
+      ))
       .where(eq(users.email, email))
-      .limit(1)
-      .then(rows => rows[0] || null);
+      .limit(1);
+    
+    return result.length > 0 ? result[0].user : null;
   } catch (error) {
     console.error('Error getting user by email:', error);
     throw error;
@@ -91,27 +110,32 @@ export async function getUserByEmail(email: string): Promise<any | null> {
 export async function createUser(userData: { 
   name: string; 
   email: string; 
-  password: string; 
-  roles?: string[] 
-}): Promise<any | null> {
+  password?: string; 
+  roles?: string[];
+  tenantId?: string;
+}): Promise<User | null> {
   try {
     // Check if email is already taken
-    const existingUser = await getUserByEmail(userData.email);
+    const existingUser = await getUserByEmail(userData.email, userData.tenantId);
     if (existingUser) {
       throw new Error('Email already in use');
     }
     
-    // Hash password
-    const hashedPassword = await hashPassword(userData.password);
+    // Prepare user data
+    const newUserData: NewUser = {
+      name: userData.name,
+      email: userData.email,
+    };
+    
+    // Add password if provided
+    if (userData.password) {
+      newUserData.password = await hashPassword(userData.password);
+    }
     
     // Create user
     const newUser = await db
       .insert(users)
-      .values({
-        name: userData.name,
-        email: userData.email,
-        password: hashedPassword,
-      })
+      .values(newUserData)
       .returning()
       .then(rows => rows[0]);
     
@@ -119,12 +143,37 @@ export async function createUser(userData: {
       throw new Error('Failed to create user');
     }
     
+    // Add user to tenant if provided
+    if (userData.tenantId) {
+      await db.insert(userTenants).values({
+        userId: newUser.id,
+        tenantId: userData.tenantId,
+        isPrimary: true
+      });
+    }
+    
     // Assign roles if provided
     if (userData.roles && userData.roles.length > 0) {
-      await permissionService.syncRoles(newUser.id, userData.roles);
-    } else {
-      // Assign default user role
-      await permissionService.assignRoleToUser(newUser.id, 'user');
+      const permissionServiceInstance = new permissionService.PermissionService();
+      
+      for (const roleName of userData.roles) {
+        // Find role by name
+        const role = await db
+          .select()
+          .from(roles)
+          .where(eq(roles.name, roleName))
+          .limit(1)
+          .then(rows => rows[0]);
+        
+        if (role) {
+          // Assign role to user
+          await db.insert(userRoles).values({
+            userId: newUser.id,
+            roleId: role.id,
+            tenantId: userData.tenantId
+          });
+        }
+      }
     }
     
     return newUser;
@@ -138,14 +187,16 @@ export async function createUser(userData: {
  * Update a user
  */
 export async function updateUser(
-  userId: number, 
+  userId: string, 
   userData: { 
     name?: string; 
     email?: string; 
     password?: string; 
-    roles?: string[] 
+    roles?: string[];
+    active?: boolean;
+    emailVerified?: boolean;
   }
-): Promise<any | null> {
+): Promise<User | null> {
   try {
     // Check if user exists
     const existingUser = await getUserById(userId);
@@ -154,13 +205,13 @@ export async function updateUser(
     }
     
     // Prepare update data
-    const updateData: Partial<any> = {};
+    const updateData: Partial<User> = {};
     
-    if (userData.name) {
+    if (userData.name !== undefined) {
       updateData.name = userData.name;
     }
     
-    if (userData.email) {
+    if (userData.email !== undefined) {
       // Check if email is already taken by another user
       const emailExists = await db
         .select()
@@ -175,8 +226,17 @@ export async function updateUser(
       updateData.email = userData.email;
     }
     
-    if (userData.password) {
+    if (userData.password !== undefined) {
       updateData.password = await hashPassword(userData.password);
+      updateData.passwordChangedAt = new Date();
+    }
+    
+    if (userData.active !== undefined) {
+      updateData.active = userData.active;
+    }
+    
+    if (userData.emailVerified !== undefined) {
+      updateData.emailVerified = userData.emailVerified;
     }
     
     // Update timestamp
@@ -196,7 +256,30 @@ export async function updateUser(
     
     // Update roles if provided
     if (userData.roles) {
-      await permissionService.syncRoles(userId, userData.roles);
+      // First, remove all existing roles
+      await db.delete(userRoles).where(eq(userRoles.userId, userId));
+      
+      // Then, assign new roles
+      for (const roleName of userData.roles) {
+        // Find role by name
+        const role = await db
+          .select()
+          .from(roles)
+          .where(eq(roles.name, roleName))
+          .limit(1)
+          .then(rows => rows[0]);
+        
+        if (role) {
+          // Assign role to user
+          await db.insert(userRoles).values({
+            userId: userId,
+            roleId: role.id
+          });
+        }
+      }
+      
+      // Clear permission cache
+      clearUserPermissionCache(userId);
     }
     
     return updatedUser;
@@ -209,7 +292,7 @@ export async function updateUser(
 /**
  * Delete a user
  */
-export async function deleteUser(userId: number): Promise<boolean> {
+export async function deleteUser(userId: string): Promise<boolean> {
   try {
     // Check if user exists
     const existingUser = await getUserById(userId);
@@ -235,21 +318,21 @@ export async function deleteUser(userId: number): Promise<boolean> {
 /**
  * Check if a user has direct permission (not through roles)
  */
-export async function hasDirectPermission(userId: number, permissionName: string): Promise<boolean> {
+export async function hasDirectPermission(userId: string, permissionName: string): Promise<boolean> {
   return permissionService.hasPermission(userId, permissionName);
 }
 
 /**
  * Assign multiple roles to a user
  */
-export async function assignRolesToUser(userId: number, roleNames: string[]): Promise<boolean> {
+export async function assignRolesToUser(userId: string, roleNames: string[]): Promise<boolean> {
   return permissionService.syncRoles(userId, roleNames);
 }
 
 /**
  * Get users with a specific role
  */
-export async function getUsersByRole(roleName: string): Promise<any[]> {
+export async function getUsersByRole(roleName: string): Promise<User[]> {
   try {
     // Find the role
     const role = await db
@@ -282,7 +365,7 @@ export async function getUsersByRole(roleName: string): Promise<any[]> {
 /**
  * Get users with a specific permission
  */
-export async function getUsersByPermission(permissionName: string): Promise<any[]> {
+export async function getUsersByPermission(permissionName: string): Promise<User[]> {
   try {
     // This is more complex as permissions are assigned to roles, not users directly
     // First, we need to find all users and check each one
@@ -296,7 +379,7 @@ export async function getUsersByPermission(permissionName: string): Promise<any[
       })
     );
     
-    return usersWithPermission.filter(Boolean) as any[];
+    return usersWithPermission.filter(Boolean) as User[];
   } catch (error) {
     console.error('Error getting users by permission:', error);
     throw error;
@@ -311,16 +394,16 @@ export interface UserSearchOptions {
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
   roles?: string[];
-  tenantId?: number;
+  tenantId?: string;
 }
 
 // User interface for service operations
 export interface UserData {
-  id: number;
+  id: string;
   name: string;
   email: string;
-  tenantIds?: number[];
-  primaryTenantId?: number | null;
+  tenantIds?: string[];
+  primaryTenantId?: string | null;
   externalId?: string | null;
   externalProvider?: string | null;
   emailVerified: boolean;
@@ -457,7 +540,7 @@ export class UserService {
   /**
    * Get user by ID
    */
-  async getUserById(id: number): Promise<any | null> {
+  async getUserById(id: string): Promise<User | null> {
     try {
       // Get user
       const user = await db
@@ -495,21 +578,41 @@ export class UserService {
   /**
    * Get user by email, optionally filtered by tenant
    */
-  async getUserByEmail(email: string, tenantId?: number): Promise<any | null> {
+  async getUserByEmail(email: string, tenantId?: string): Promise<User | null> {
     try {
-      const result = await db.select().from(users).where(eq(users.email, email));
+      let query = db
+        .select()
+        .from(users)
+        .where(eq(users.email, email));
       
-      if (result.length === 0) {
-        return null;
+      // If tenantId is provided, filter by tenant
+      if (tenantId) {
+        query = db
+          .select({
+            user: users,
+            userTenant: userTenants
+          })
+          .from(users)
+          .innerJoin(userTenants, and(
+            eq(users.id, userTenants.userId),
+            eq(userTenants.tenantId, tenantId)
+          ))
+          .where(eq(users.email, email))
+          .limit(1)
+          .then(rows => rows[0]?.user || null);
       }
       
-      const user = result[0];
+      const result = await query.limit(1).then(rows => rows[0] || null);
+      
+      if (!result) {
+        return null;
+      }
       
       // Get user tenants
       const userTenantsList = await db
         .select({ tenantId: userTenants.tenantId, isPrimary: userTenants.isPrimary })
         .from(userTenants)
-        .where(eq(userTenants.userId, user.id));
+        .where(eq(userTenants.userId, result.id));
       
       const tenantIds = userTenantsList.map(ut => ut.tenantId);
       const primaryTenantId = userTenantsList.find(ut => ut.isPrimary)?.tenantId || null;
@@ -520,13 +623,13 @@ export class UserService {
       }
       
       // Get user roles
-      const userRoleNames = await permissionService.getUserRoles(user.id);
+      const userRoleNames = await permissionService.getUserRoles(result.id);
       
       // Get user permissions
-      const userPermissions = await permissionService.getUserPermissions(user.id);
+      const userPermissions = await permissionService.getUserPermissions(result.id);
       
       return {
-        ...user,
+        ...result,
         tenantIds,
         primaryTenantId,
         roles: userRoleNames,
@@ -550,12 +653,12 @@ export class UserService {
     name: string;
     email: string;
     password?: string;
-    tenantId?: number;
+    tenantId?: string;
     externalId?: string;
     externalProvider?: string;
     emailVerified?: boolean;
     passwordChangedAt?: Date;
-  }): Promise<any | null> {
+  }): Promise<User | null> {
     try {
       // Hash password if provided
       let hashedPassword: string | undefined = undefined;
@@ -615,7 +718,7 @@ export class UserService {
   /**
    * Get user tenants with attributes
    */
-  async getUserTenants(userId: number): Promise<any[]> {
+  async getUserTenants(userId: string): Promise<any[]> {
     try {
       // Get user's tenants
       const userTenantsList = await db
@@ -656,7 +759,7 @@ export class UserService {
   /**
    * Add user to tenant with attributes
    */
-  async addUserToTenant(userId: number, tenantId: number, options: {
+  async addUserToTenant(userId: string, tenantId: string, options: {
     isPrimary?: boolean;
     displayName?: string;
     description?: string;
@@ -774,7 +877,7 @@ export class UserService {
   /**
    * Update user tenant attributes
    */
-  async updateUserTenantAttributes(userId: number, tenantId: number, attributes: Record<string, any>): Promise<boolean> {
+  async updateUserTenantAttributes(userId: string, tenantId: string, attributes: Record<string, any>): Promise<boolean> {
     try {
       // Check if user-tenant relationship exists
       const existingUserTenant = await db
@@ -830,7 +933,7 @@ export class UserService {
   /**
    * Get user tenant attributes
    */
-  async getUserTenantAttributes(userId: number, tenantId: number): Promise<Record<string, any> | null> {
+  async getUserTenantAttributes(userId: string, tenantId: string): Promise<Record<string, any> | null> {
     try {
       // Get user-tenant relationship
       const userTenant = await db
@@ -864,7 +967,7 @@ export class UserService {
   /**
    * Update user tenant status
    */
-  async updateUserTenantStatus(userId: number, tenantId: number, status: string): Promise<boolean> {
+  async updateUserTenantStatus(userId: string, tenantId: string, status: string): Promise<boolean> {
     try {
       // Check if user-tenant relationship exists
       const existingUserTenant = await db
@@ -911,7 +1014,7 @@ export class UserService {
   /**
    * Get all tenants for a user
    */
-  async getUserTenants(userId: number): Promise<{ tenantId: number; isPrimary: boolean }[]> {
+  async getUserTenants(userId: string): Promise<{ tenantId: string; isPrimary: boolean }[]> {
     try {
       const result = await db
         .select({ 
@@ -966,7 +1069,7 @@ export class UserService {
   /**
    * Update a user
    */
-  async updateUser(id: number, data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] }): Promise<any | null> {
+  async updateUser(id: string, data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] }): Promise<User | null> {
     try {
       // Check if user exists
       const existingUser = await this.getUserById(id);
@@ -975,7 +1078,7 @@ export class UserService {
       }
       
       // Prepare update data
-      const updateData: Partial<any> = {};
+      const updateData: Partial<User> = {};
       
       if (data.name !== undefined) {
         updateData.name = data.name;
@@ -1045,10 +1148,10 @@ export class UserService {
   /**
    * Bulk update users
    */
-  async bulkUpdateUsers(updates: Array<{ id: number; data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] } }>): Promise<{ success: any[]; failed: Array<{ id: number; reason: string }> }> {
+  async bulkUpdateUsers(updates: Array<{ id: string; data: Partial<Omit<any, 'createdAt' | 'updatedAt'>> & { roles?: string[] } }>): Promise<{ success: any[]; failed: Array<{ id: string; reason: string }> }> {
     const results = {
       success: [] as any[],
-      failed: [] as Array<{ id: number; reason: string }>
+      failed: [] as Array<{ id: string; reason: string }>
     };
     
     for (const update of updates) {
@@ -1073,7 +1176,7 @@ export class UserService {
   /**
    * Delete a user
    */
-  async deleteUser(id: number): Promise<boolean> {
+  async deleteUser(id: string): Promise<boolean> {
     try {
       // Check if user exists
       const existingUser = await this.getUserById(id);
@@ -1103,10 +1206,10 @@ export class UserService {
   /**
    * Bulk delete users
    */
-  async bulkDeleteUsers(ids: number[]): Promise<{ success: number[]; failed: Array<{ id: number; reason: string }> }> {
+  async bulkDeleteUsers(ids: string[]): Promise<{ success: string[]; failed: Array<{ id: string; reason: string }> }> {
     const results = {
-      success: [] as number[],
-      failed: [] as Array<{ id: number; reason: string }>
+      success: [] as string[],
+      failed: [] as Array<{ id: string; reason: string }>
     };
     
     for (const id of ids) {
@@ -1131,7 +1234,7 @@ export class UserService {
   /**
    * Verify password
    */
-  async verifyPassword(email: string, password: string, tenantId?: number): Promise<boolean> {
+  async verifyPassword(email: string, password: string, tenantId?: string): Promise<boolean> {
     try {
       const user = await this.getUserByEmail(email, tenantId);
       if (!user || !user.password) {
@@ -1152,7 +1255,7 @@ export class UserService {
   /**
    * Verify credentials and return user
    */
-  async verifyCredentials(email: string, password: string, tenantId?: number): Promise<any | null> {
+  async verifyCredentials(email: string, password: string, tenantId?: string): Promise<User | null> {
     try {
       const user = await this.getUserByEmail(email, tenantId);
       if (!user || !user.password) {
@@ -1178,7 +1281,7 @@ export class UserService {
   /**
    * Assign role to user
    */
-  async assignRoleToUser(userId: number, roleId: number): Promise<boolean> {
+  async assignRoleToUser(userId: string, roleId: string): Promise<boolean> {
     try {
       // Check if user exists
       const user = await this.getUserById(userId);
@@ -1238,7 +1341,7 @@ export class UserService {
   /**
    * Remove role from user
    */
-  async removeRoleFromUser(userId: number, roleId: number): Promise<boolean> {
+  async removeRoleFromUser(userId: string, roleId: string): Promise<boolean> {
     try {
       // Delete user role
       await db
@@ -1266,7 +1369,7 @@ export class UserService {
   /**
    * Get user roles
    */
-  async getUserRoles(userId: number) {
+  async getUserRoles(userId: string) {
     try {
       const userRoleEntries = await db
         .select({
@@ -1290,7 +1393,7 @@ export class UserService {
   /**
    * Get users by role
    */
-  async getUsersByRole(roleId: number, tenantId?: number) {
+  async getUsersByRole(roleId: string, tenantId?: string) {
     try {
       let query = db
         .select({
@@ -1321,7 +1424,7 @@ export class UserService {
   /**
    * Get user permissions
    */
-  async getUserPermissions(userId: number): Promise<{ id: number; name: string }[]> {
+  async getUserPermissions(userId: string): Promise<{ id: string; name: string }[]> {
     try {
       // Get direct user permissions
       const directPermissions = await db
@@ -1366,7 +1469,7 @@ export class UserService {
    * Update user profile
    */
   async updateUserProfile(
-    userId: number,
+    userId: string,
     data: {
       name?: string;
       email?: string;
@@ -1378,7 +1481,7 @@ export class UserService {
       socialLinks?: Record<string, string>;
       skills?: string[];
     }
-  ): Promise<any | null> {
+  ): Promise<User | null> {
     try {
       // Prepare update data
       const updateData: any = {};
@@ -1442,8 +1545,8 @@ export class UserService {
    * Update user tenant settings
    */
   async updateUserTenantSettings(
-    userId: number,
-    tenantId: number,
+    userId: string,
+    tenantId: string,
     data: {
       displayName?: string;
       description?: string;
@@ -1503,7 +1606,7 @@ export class UserService {
   /**
    * Get user tenant settings
    */
-  async getUserTenantSettings(userId: number, tenantId: number): Promise<any | null> {
+  async getUserTenantSettings(userId: string, tenantId: string): Promise<any | null> {
     try {
       const result = await db
         .select()
@@ -1535,7 +1638,7 @@ export class UserService {
   /**
    * Get user tenants with settings
    */
-  async getUserTenantsWithSettings(userId: number): Promise<any[]> {
+  async getUserTenantsWithSettings(userId: string): Promise<any[]> {
     try {
       // Get user tenants with settings
       const userTenantsList = await db
