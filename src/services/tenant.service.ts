@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions, userTenants } from '../db/schema';
+import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions, userTenants, tenantFeatureFlags, tenantRoleTemplateMappings } from '../db/schema';
 import { eq, and, ne, sql, isNull, inArray, or } from 'drizzle-orm';
 import type { Tenant, NewTenant, TenantRoleTemplate, NewTenantRoleTemplate } from '../db/schema';
 import { logger } from '../utils/observability';
@@ -89,73 +89,164 @@ export async function getTenantByName(name: string): Promise<Tenant | null> {
  * Create a new tenant
  */
 export async function createTenant(data: NewTenant): Promise<Tenant | null> {
-  const result = await db.insert(tenants).values(data).returning();
-  const tenant = result[0];
-  
-  // Apply default role templates if tenant was created successfully
-  if (tenant) {
+  try {
+    // Prepare tenant data with default values if not provided
+    const tenantData: NewTenant = {
+      ...data,
+      status: data.status || 'active',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    
+    // Create tenant
+    const result = await db
+      .insert(tenants)
+      .values(tenantData)
+      .returning();
+    
+    if (!result || result.length === 0) {
+      return null;
+    }
+    
+    const tenant = result[0];
+    
+    // Apply default role templates if tenant was created successfully
     await applyDefaultRoleTemplates(tenant.id);
+    
+    // Clear domain cache
+    if (tenant.domain) {
+      domainCache.delete(tenant.domain);
+    }
+    
+    return tenant;
+  } catch (error) {
+    logger.error('Error creating tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      data
+    });
+    return null;
   }
-  
-  return tenant;
 }
 
 /**
  * Update tenant
  */
 export async function updateTenant(id: string, data: Partial<NewTenant>): Promise<Tenant | null> {
-  const result = await db
-    .update(tenants)
-    .set({
+  try {
+    // Check if tenant exists
+    const existingTenant = await getTenantById(id);
+    if (!existingTenant) {
+      return null;
+    }
+    
+    // Prepare update data
+    const updateData: Partial<NewTenant> = {
       ...data,
       updatedAt: new Date()
-    })
-    .where(eq(tenants.id, id))
-    .returning();
-  
-  // Clear cache
-  tenantCache.delete(id);
-  
-  // If domain was updated, clear domain cache
-  if (data.domain) {
-    // Find old domain in cache and clear it
-    for (const [key, value] of domainCache.entries()) {
-      if (value.data && value.data.id === id) {
-        domainCache.delete(key);
-        break;
+    };
+    
+    // Update tenant
+    const result = await db
+      .update(tenants)
+      .set(updateData)
+      .where(eq(tenants.id, id))
+      .returning();
+    
+    if (!result || result.length === 0) {
+      return null;
+    }
+    
+    const updatedTenant = result[0];
+    
+    // Clear cache
+    tenantCache.delete(id);
+    
+    // If domain was updated, clear domain cache
+    if (data.domain && existingTenant.domain !== data.domain) {
+      domainCache.delete(existingTenant.domain);
+      if (data.domain) {
+        domainCache.delete(data.domain);
       }
     }
+    
+    return updatedTenant;
+  } catch (error) {
+    logger.error('Error updating tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: id,
+      data
+    });
+    return null;
   }
-  
-  return result[0] || null;
 }
 
 /**
  * Delete tenant
  */
 export async function deleteTenant(id: string): Promise<boolean> {
-  // Check if tenant exists
-  const tenant = await getTenantById(id);
-  if (!tenant) {
+  try {
+    // Check if tenant exists
+    const tenant = await getTenantById(id);
+    if (!tenant) {
+      return false;
+    }
+    
+    // Check if tenant has child tenants
+    const childTenants = await getChildTenants(id);
+    if (childTenants.length > 0) {
+      throw new Error(`Cannot delete tenant with ${childTenants.length} child tenants`);
+    }
+    
+    // Start a transaction to delete all related records
+    await db.transaction(async (tx) => {
+      // Delete tenant feature flags
+      await tx
+        .delete(tenantFeatureFlags)
+        .where(eq(tenantFeatureFlags.tenantId, id));
+      
+      // Delete tenant role templates
+      await tx
+        .delete(tenantRoleTemplateMappings)
+        .where(eq(tenantRoleTemplateMappings.tenantId, id));
+      
+      // Delete tenant permissions
+      await tx
+        .delete(permissions)
+        .where(eq(permissions.tenantId, id));
+      
+      // Delete tenant roles
+      await tx
+        .delete(roles)
+        .where(eq(roles.tenantId, id));
+      
+      // Delete tenant
+      await tx
+        .delete(tenants)
+        .where(eq(tenants.id, id));
+    });
+    
+    // Clear cache
+    tenantCache.delete(id);
+    if (tenant.domain) {
+      domainCache.delete(tenant.domain);
+    }
+    
+    return true;
+  } catch (error) {
+    logger.error('Error deleting tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: id
+    });
+    
+    if (error instanceof Error && error.message.includes('child tenants')) {
+      throw error;
+    }
+    
     return false;
   }
-  
-  // Check if tenant has child tenants
-  const childTenants = await getChildTenants(id);
-  if (childTenants.length > 0) {
-    throw new Error(`Cannot delete tenant with ${childTenants.length} child tenants`);
-  }
-  
-  // Delete tenant
-  await db.delete(tenants).where(eq(tenants.id, id));
-  
-  // Clear cache
-  tenantCache.delete(id);
-  if (tenant.domain) {
-    domainCache.delete(tenant.domain);
-  }
-  
-  return true;
 }
 
 /**
@@ -496,36 +587,31 @@ export async function getInheritedRoleTemplates(tenantId: string) {
 }
 
 /**
- * Apply default role templates to a tenant
+ * Apply default role templates to a new tenant
  */
-export async function applyDefaultRoleTemplates(tenantId: string) {
-  // Get tenant
-  const tenant = await getTenantById(tenantId);
-  if (!tenant) {
-    return false;
-  }
-  
-  // Get default templates
-  const defaultTemplates = await db
-    .select()
-    .from(tenantRoleTemplates)
-    .where(eq(tenantRoleTemplates.isDefault, true));
-  
-  // Apply each default template
-  for (const template of defaultTemplates) {
-    await applyRoleTemplate(tenantId, template.id);
-  }
-  
-  // If tenant inherits roles from parent, apply inherited templates
-  if (tenant.inheritRoles && tenant.parentId) {
-    const inheritedTemplates = await getInheritedRoleTemplates(tenant.parentId);
+export async function applyDefaultRoleTemplates(tenantId: string): Promise<void> {
+  try {
+    // Get default templates (those marked as default)
+    const defaultTemplates = await db
+      .select()
+      .from(tenantRoleTemplates)
+      .where(eq(tenantRoleTemplates.isDefault, true));
     
-    for (const template of inheritedTemplates) {
+    if (defaultTemplates.length === 0) {
+      return;
+    }
+    
+    // Apply each default template
+    for (const template of defaultTemplates) {
       await applyRoleTemplate(tenantId, template.id);
     }
+  } catch (error) {
+    logger.error('Error applying default role templates:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId
+    });
   }
-  
-  return true;
 }
 
 /**

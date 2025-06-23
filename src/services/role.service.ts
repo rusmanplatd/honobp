@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { roles, permissions, rolePermissions, userRoles, roleInheritance, tenants } from '../db/schema';
-import { eq, and, inArray, sql, isNull } from 'drizzle-orm';
+import { eq, and, inArray, sql, isNull, ne } from 'drizzle-orm';
 import * as permissionCache from '../utils/permissionCache';
 import type { Role, NewRole, Permission } from '../db/schema';
 import { logger } from '../utils/observability';
@@ -250,49 +250,57 @@ export async function createRole(roleData: {
     const newRole: NewRole = {
       name: roleData.name,
       description: roleData.description || null,
-      tenantId: roleData.tenantId || null
+      tenantId: roleData.tenantId || null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
     
     // Insert role
-    const insertedRole = await db
-      .insert(roles)
-      .values(newRole)
-      .returning()
-      .then(rows => rows[0]);
+    const result = await db.insert(roles).values(newRole).returning();
     
-    if (!insertedRole) {
+    if (!result || result.length === 0) {
       throw new Error('Failed to create role');
     }
     
+    const createdRole = result[0];
+    
     // Add permissions if provided
     if (roleData.permissions && roleData.permissions.length > 0) {
-      await syncRolePermissions(insertedRole.id, roleData.permissions, roleData.tenantId);
+      await syncRolePermissions(createdRole.id, roleData.permissions, roleData.tenantId);
     }
     
-    // Set inheritance if provided
+    // Set up inheritance if specified
     if (roleData.inheritsFrom && roleData.inheritsFrom.length > 0) {
       for (const parentRoleName of roleData.inheritsFrom) {
+        // Find parent role
         const parentRole = await getRoleByName(parentRoleName, roleData.tenantId);
+        
         if (parentRole) {
-          await setRoleInheritance(insertedRole.id, parentRole.id);
+          await setRoleInheritance(createdRole.id, parentRole.id);
         }
       }
     }
     
-    // Return the role with permissions
-    return await getRoleById(insertedRole.id);
+    // Get the role with permissions
+    const roleWithPermissions = await getRoleById(createdRole.id);
+    return roleWithPermissions;
   } catch (error) {
     logger.error('Error creating role:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      roleName: roleData.name
+      roleData
     });
-    throw error;
+    
+    if (error instanceof Error && error.message.includes('already in use')) {
+      throw error;
+    }
+    
+    return null;
   }
 }
 
 /**
- * Update a role
+ * Update an existing role
  */
 export async function updateRole(
   roleId: string, 
@@ -307,127 +315,88 @@ export async function updateRole(
     // Check if role exists
     const existingRole = await getRoleById(roleId);
     if (!existingRole) {
-      throw new Error('Role not found');
+      return null;
     }
     
     // Prepare update data
-    const updateData: Partial<NewRole> = {};
+    const updateData: Partial<Role> = {
+      updatedAt: new Date(),
+    };
     
-    if (roleData.name) {
-      // Check if name is already taken by another role in the same tenant
+    if (roleData.name !== undefined) {
+      // Check if name is unique
       const nameExists = await db
         .select()
         .from(roles)
         .where(
           and(
             eq(roles.name, roleData.name),
-            eq(roles.id, roleId)
+            ne(roles.id, roleId),
+            existingRole.tenantId ? eq(roles.tenantId, existingRole.tenantId) : isNull(roles.tenantId)
           )
         )
         .limit(1);
       
-      if (nameExists.length === 0) {
-        // Name doesn't belong to this role, check if it's used elsewhere in the same tenant
-        const nameUsed = await db
-          .select()
-          .from(roles)
-          .where(
-            and(
-              eq(roles.name, roleData.name),
-              existingRole.tenantId ? eq(roles.tenantId, existingRole.tenantId) : isNull(roles.tenantId)
-            )
-          )
-          .limit(1);
-        
-        if (nameUsed.length > 0) {
-          throw new Error('Role name already in use in this tenant');
-        }
+      if (nameExists.length > 0) {
+        throw new Error('Role name already in use for this tenant');
       }
       
       updateData.name = roleData.name;
     }
     
     if (roleData.description !== undefined) {
-      updateData.description = roleData.description || null;
+      updateData.description = roleData.description;
     }
     
     // Update role
-    const updatedRole = await db
+    const result = await db
       .update(roles)
       .set(updateData)
       .where(eq(roles.id, roleId))
-      .returning()
-      .then(rows => rows[0]);
+      .returning();
     
-    if (!updatedRole) {
-      throw new Error('Failed to update role');
+    if (!result || result.length === 0) {
+      return null;
     }
     
-    // Collect all permissions including inherited ones
-    let allPermissions: string[] = roleData.permissions || [];
+    const updatedRole = result[0];
     
-    // Handle role inheritance if provided
+    // Update permissions if provided
+    if (roleData.permissions !== undefined) {
+      await syncRolePermissions(roleId, roleData.permissions, updatedRole.tenantId);
+    }
+    
+    // Update inheritance if provided
     if (roleData.inheritsFrom !== undefined) {
       // Clear existing inheritance
       await clearRoleInheritance(roleId);
       
-      // Add new inheritance
-      if (roleData.inheritsFrom.length > 0) {
-        for (const parentRoleName of roleData.inheritsFrom) {
-          // If role has tenantId, try to get the parent role from the same tenant first
-          let parentRole = existingRole.tenantId 
-            ? await getRoleByName(parentRoleName, existingRole.tenantId)
-            : await getRoleByName(parentRoleName);
-          
-          // If not found and tenantId is provided, try to find in parent tenants
-          if (!parentRole && existingRole.tenantId) {
-            const tenant = await tenantService.getTenantById(existingRole.tenantId);
-            
-            if (tenant && tenant.parentId && tenant.inheritSettings) {
-              // Try to find role in parent tenant
-              parentRole = await getRoleByName(parentRoleName, tenant.parentId);
-            }
-          }
-          
-          if (parentRole) {
-            // Check for circular inheritance
-            const childRoles = await getRolesInheritingFrom(roleId);
-            if (childRoles.some(r => r.id === parentRole.id)) {
-              throw new Error(`Circular inheritance detected: ${parentRole.name} already inherits from this role`);
-            }
-            
-            // Add parent role ID to metadata
-            await setRoleInheritance(roleId, parentRole.id);
-            
-            // Add parent permissions to this role
-            if (parentRole.permissions && parentRole.permissions.length > 0) {
-              allPermissions = [...allPermissions, ...parentRole.permissions];
-            }
-          }
+      // Set new inheritance
+      for (const parentRoleName of roleData.inheritsFrom) {
+        const parentRole = await getRoleByName(parentRoleName, updatedRole.tenantId);
+        
+        if (parentRole) {
+          await setRoleInheritance(roleId, parentRole.id);
         }
       }
     }
     
-    // Update permissions if provided
-    if (roleData.permissions !== undefined) {
-      // Remove duplicates
-      const uniquePermissions = [...new Set(allPermissions)];
-      
-      // Sync permissions
-      await syncRolePermissions(roleId, uniquePermissions, existingRole.tenantId);
-      
-      // Clear permission cache
-      permissionCache.clearPermissionCache();
-    }
-    
-    return updatedRole;
+    // Get updated role with permissions
+    const roleWithPermissions = await getRoleById(roleId);
+    return roleWithPermissions;
   } catch (error) {
     logger.error('Error updating role:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      roleId
+      roleId,
+      roleData
     });
-    throw error;
+    
+    if (error instanceof Error && error.message.includes('already in use')) {
+      throw error;
+    }
+    
+    return null;
   }
 }
 
