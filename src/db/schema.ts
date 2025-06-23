@@ -1,16 +1,26 @@
-import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, varchar, timestamp, integer, primaryKey, boolean, jsonb, uniqueIndex, index, char } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 
 // Helper function to generate ULID as default value
 const generateUlid = (): string => ulid();
 
+// Helper function to add standard audit fields to tables
+const addAuditFields = () => {
+  return {
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: char('created_by', { length: 26 }),
+    updatedBy: char('updated_by', { length: 26 }),
+  };
+};
+
 // Define table schemas without references first, then add references later
 // This avoids circular reference issues
 
 // Tenants table - initial definition
 export const tenants = pgTable('tenants', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 255 }).notNull(),
   domain: varchar('domain', { length: 255 }).notNull().unique(),
   settings: text('settings').default('{}'),
@@ -21,14 +31,13 @@ export const tenants = pgTable('tenants', {
   usageCount: integer('usage_count').default(0),
   parentId: varchar('parent_id', { length: 26 }), // Reference added later
   inheritSettings: boolean('inherit_settings').default(true),
-  lastActivityAt: timestamp('last_activity_at').defaultNow(),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).defaultNow(),
+  ...addAuditFields(),
 });
 
 // Users table
 export const users = pgTable('users', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   password: varchar('password', { length: 255 }),
@@ -36,14 +45,14 @@ export const users = pgTable('users', {
   externalProvider: varchar('external_provider', { length: 50 }),
   emailVerified: boolean('email_verified').notNull().default(false),
   emailVerificationToken: varchar('email_verification_token', { length: 64 }),
-  emailVerificationTokenExpiresAt: timestamp('email_verification_token_expires_at'),
-  passwordChangedAt: timestamp('password_changed_at'),
+  emailVerificationTokenExpiresAt: timestamp('email_verification_token_expires_at', { withTimezone: true }),
+  passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
   passwordResetRequired: boolean('password_reset_required').default(false),
   failedLoginAttempts: integer('failed_login_attempts').default(0),
-  lastFailedLoginAt: timestamp('last_failed_login_at'),
-  lockedUntil: timestamp('locked_until'),
-  lastLoginAt: timestamp('last_login_at'),
-  lastActiveAt: timestamp('last_active_at'),
+  lastFailedLoginAt: timestamp('last_failed_login_at', { withTimezone: true }),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
   recoveryCodesCount: integer('recovery_codes_count').default(0),
   active: boolean('active').notNull().default(true),
   avatarUrl: varchar('avatar_url', { length: 255 }),
@@ -53,9 +62,8 @@ export const users = pgTable('users', {
   location: varchar('location', { length: 255 }),
   socialLinks: jsonb('social_links').default('{}'),
   skills: jsonb('skills').default('[]'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  lastWebsocketConnection: timestamp('last_websocket_connection'),
+  lastWebsocketConnection: timestamp('last_websocket_connection', { withTimezone: true }),
+  ...addAuditFields(),
 });
 
 // Now add the self-reference to tenants
@@ -82,8 +90,7 @@ export const userTenants = pgTable('user_tenants', {
   order: integer('order').default(0),
   attributes: jsonb('attributes').$type<Record<string, any>>().default({}),
   status: varchar('status', { length: 50 }).default('active').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.tenantId),
@@ -92,13 +99,12 @@ export const userTenants = pgTable('user_tenants', {
 
 // Tenant Feature Flags
 export const tenantFeatureFlags = pgTable('tenant_feature_flags', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   tenantId: varchar('tenant_id', { length: 26 }).notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   featureKey: varchar('feature_key', { length: 100 }).notNull(),
   enabled: boolean('enabled').notNull().default(true),
   config: jsonb('config').default('{}'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     unq: uniqueIndex('tenant_feature_flags_tenant_id_feature_key_idx').on(table.tenantId, table.featureKey),
@@ -107,12 +113,11 @@ export const tenantFeatureFlags = pgTable('tenant_feature_flags', {
 
 // Roles table
 export const roles = pgTable('roles', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Role type
@@ -121,12 +126,11 @@ export type NewRole = typeof roles.$inferInsert;
 
 // Permissions table
 export const permissions = pgTable('permissions', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     unq: uniqueIndex('permissions_tenant_id_name_idx').on(table.tenantId, table.name),
@@ -141,6 +145,7 @@ export type NewPermission = typeof permissions.$inferInsert;
 export const rolePermissions = pgTable('role_permissions', {
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.permissionId),
@@ -151,6 +156,7 @@ export const rolePermissions = pgTable('role_permissions', {
 export const userRoles = pgTable('user_roles', {
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.roleId),
@@ -161,6 +167,7 @@ export const userRoles = pgTable('user_roles', {
 export const userPermissions = pgTable('user_permissions', {
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.userId, table.permissionId),
@@ -171,7 +178,7 @@ export const userPermissions = pgTable('user_permissions', {
 export const roleInheritance = pgTable('role_inheritance', {
   childRoleId: varchar('child_role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   parentRoleId: varchar('parent_role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.childRoleId, table.parentRoleId),
@@ -180,12 +187,11 @@ export const roleInheritance = pgTable('role_inheritance', {
 
 // Permission Groups table
 export const permissionGroups = pgTable('permission_groups', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Permission Group type
@@ -196,6 +202,7 @@ export type NewPermissionGroup = typeof permissionGroups.$inferInsert;
 export const permissionGroupMappings = pgTable('permission_group_mappings', {
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
   groupId: varchar('group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.permissionId, table.groupId),
@@ -204,7 +211,7 @@ export const permissionGroupMappings = pgTable('permission_group_mappings', {
 
 // Conditional Permissions table
 export const conditionalPermissions = pgTable('conditional_permissions', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   permissionId: varchar('permission_id', { length: 26 }).notNull().references(() => permissions.id, { onDelete: 'cascade' }),
   condition: jsonb('condition').$type<{
@@ -215,8 +222,7 @@ export const conditionalPermissions = pgTable('conditional_permissions', {
     conditions?: Array<any>;
   }>().notNull(),
   description: text('description'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     roleIdIdx: index('idx_conditional_permissions_role_id').on(table.roleId),
@@ -231,7 +237,7 @@ export type NewConditionalPermission = typeof conditionalPermissions.$inferInser
 
 // Permission Policies table
 export const permissionPolicies = pgTable('permission_policies', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
@@ -243,8 +249,7 @@ export const permissionPolicies = pgTable('permission_policies', {
     effect: 'allow' | 'deny';
     condition?: Record<string, any>;
   }>>().notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     tenantIdIdx: index('idx_permission_policies_tenant_id').on(table.tenantId),
@@ -264,7 +269,7 @@ export type NewPermissionPolicy = typeof permissionPolicies.$inferInsert;
 export const rolePolicyAssignments = pgTable('role_policy_assignments', {
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   policyId: varchar('policy_id', { length: 26 }).notNull().references(() => permissionPolicies.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.roleId, table.policyId),
@@ -275,16 +280,17 @@ export const rolePolicyAssignments = pgTable('role_policy_assignments', {
 
 // Password reset tokens
 export const passwordResetTokens = pgTable('password_reset_tokens', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   token: varchar('token', { length: 255 }).notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   used: boolean('used').default(false),
+  ...addAuditFields(),
 });
 
 // SSO Providers
 export const ssoProviders = pgTable('sso_providers', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   tenantId: varchar('tenant_id', { length: 26 }).notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 50 }).notNull(),
   provider: varchar('provider', { length: 50 }).notNull(), // 'google', 'github', 'okta', etc.
@@ -303,8 +309,7 @@ export const ssoProviders = pgTable('sso_providers', {
   deviceAuthorizationEndpoint: varchar('device_authorization_endpoint', { length: 255 }), // OAuth 2.0 device authorization endpoint
   revocationEndpoint: varchar('revocation_endpoint', { length: 255 }), // OAuth 2.0 token revocation endpoint
   supportedFlows: jsonb('supported_flows').default('["authorization_code"]'), // Array of supported OAuth flows
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define SSO Provider type
@@ -313,15 +318,15 @@ export type NewSSOProvider = typeof ssoProviders.$inferInsert;
 
 // OAuth States
 export const oauthStates = pgTable('oauth_states', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   state: varchar('state', { length: 255 }).notNull().unique(),
   tenantId: varchar('tenant_id', { length: 26 }).notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   providerId: varchar('provider_id', { length: 26 }).notNull().references(() => ssoProviders.id, { onDelete: 'cascade' }),
   redirectUrl: text('redirect_url'),
   codeVerifier: varchar('code_verifier', { length: 255 }), // For PKCE
   nonce: varchar('nonce', { length: 255 }), // For OIDC
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ...addAuditFields(),
 });
 
 // Define OAuth State type
@@ -330,7 +335,7 @@ export type NewOAuthState = typeof oauthStates.$inferInsert;
 
 // OAuth Device Codes
 export const oauthDeviceCodes = pgTable('oauth_device_codes', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   deviceCode: varchar('device_code', { length: 255 }).notNull().unique(),
   userCode: varchar('user_code', { length: 20 }).notNull().unique(),
   verificationUri: varchar('verification_uri', { length: 255 }).notNull(),
@@ -340,9 +345,8 @@ export const oauthDeviceCodes = pgTable('oauth_device_codes', {
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
   scope: varchar('scope', { length: 255 }),
   status: varchar('status', { length: 20 }).notNull().default('pending'), // pending, authorized, expired, used
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ...addAuditFields(),
 });
 
 // Define OAuth Device Code type
@@ -351,83 +355,78 @@ export type NewOAuthDeviceCode = typeof oauthDeviceCodes.$inferInsert;
 
 // MFA Settings
 export const mfaSettings = pgTable('mfa_settings', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(false),
   required: boolean('required').notNull().default(false),
   preferredMethod: varchar('preferred_method', { length: 20 }),
   backupCodes: jsonb('backup_codes'),
   rememberDeviceToken: varchar('remember_device_token', { length: 64 }),
-  rememberDeviceExpires: timestamp('remember_device_expires'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  rememberDeviceExpires: timestamp('remember_device_expires', { withTimezone: true }),
+  ...addAuditFields(),
 });
 
 // TOTP (Time-based One-Time Password) for MFA
 export const totpDevices = pgTable('totp_devices', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 100 }),
   secret: varchar('secret', { length: 100 }).notNull(),
   verified: boolean('verified').notNull().default(false),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  ...addAuditFields(),
 });
 
 // SMS-based MFA
 export const smsDevices = pgTable('sms_devices', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   phoneNumber: varchar('phone_number', { length: 20 }).notNull(),
   name: varchar('name', { length: 100 }),
   verified: boolean('verified').notNull().default(false),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  ...addAuditFields(),
 });
 
 // MFA Verification Codes
 export const mfaVerificationCodes = pgTable('mfa_verification_codes', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   code: text('code').notNull(),
   method: text('method').notNull(), // 'sms', 'email', etc.
-  expiresAt: timestamp('expires_at').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   isUsed: boolean('is_used').notNull().default(false),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
+  ...addAuditFields(),
 });
 
 // WebAuthn Credentials
 export const webauthnCredentials = pgTable('webauthn_credentials', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   credentialId: text('credential_id').notNull().unique(),
   publicKey: text('public_key').notNull(),
   counter: integer('counter').notNull().default(0),
   name: text('name').notNull(),
   transports: jsonb('transports'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  ...addAuditFields(),
 });
 
 // WebAuthn Challenges
 export const webauthnChallenges = pgTable('webauthn_challenges', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
   challenge: text('challenge').notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ...addAuditFields(),
 });
 
 // Tenant Role Templates
 export const tenantRoleTemplates = pgTable('tenant_role_templates', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   permissions: jsonb('permissions').default('[]'),
   isDefault: boolean('is_default').default(false),
   isInheritable: boolean('is_inheritable').default(false),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Tenant Role Template type
@@ -436,14 +435,14 @@ export type NewTenantRoleTemplate = typeof tenantRoleTemplates.$inferInsert;
 
 // Refresh tokens table
 export const refreshTokens = pgTable('refresh_tokens', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   token: varchar('token', { length: 255 }).notNull().unique(),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at').notNull(),
   isRevoked: boolean('is_revoked').notNull().default(false),
   family: varchar('family', { length: 64 }).notNull(), // Token family for rotation tracking
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  createdByIp: varchar('created_by_ip', { length: 45 }),
+  ...addAuditFields(),
+  createdByIp: char('created_by_ip', { length: 45 }),
   revokedAt: timestamp('revoked_at'),
   revokedByIp: varchar('revoked_by_ip', { length: 45 }),
   replacedByToken: varchar('replaced_by_token', { length: 255 }),
@@ -451,14 +450,14 @@ export const refreshTokens = pgTable('refresh_tokens', {
 
 // Token blacklist for revoked access tokens
 export const tokenBlacklist = pgTable('token_blacklist', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   jti: varchar('jti', { length: 255 }).notNull().unique(),
   expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  ...addAuditFields(),
 });
 
 export const loginAttempts = pgTable('login_attempts', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   success: boolean('success').notNull().default(false),
   ipAddress: varchar('ip_address', { length: 45 }),
@@ -466,12 +465,12 @@ export const loginAttempts = pgTable('login_attempts', {
   geoCountry: varchar('geo_country', { length: 2 }),
   geoRegion: varchar('geo_region', { length: 100 }),
   geoCity: varchar('geo_city', { length: 100 }),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
+  ...addAuditFields(),
 });
 
 // Notification templates
 export const notificationTemplates = pgTable('notification_templates', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   name: varchar('name', { length: 100 }).notNull(),
   description: text('description'),
   type: varchar('type', { length: 50 }).notNull(), // 'email', 'sms', 'in-app'
@@ -480,8 +479,7 @@ export const notificationTemplates = pgTable('notification_templates', {
   variables: jsonb('variables').default('[]'),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   isSystem: boolean('is_system').default(false),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Notification Template type
@@ -490,7 +488,7 @@ export type NewNotificationTemplate = typeof notificationTemplates.$inferInsert;
 
 // User notifications
 export const notifications = pgTable('notifications', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   templateId: varchar('template_id', { length: 26 }).references(() => notificationTemplates.id, { onDelete: 'set null' }),
@@ -502,7 +500,7 @@ export const notifications = pgTable('notifications', {
   isRead: boolean('is_read').default(false).notNull(), // Additional boolean flag for read status
   metadata: jsonb('metadata').default('{}'),
   data: jsonb('data').default('{}'), // Additional structured data
-  createdAt: timestamp('created_at').defaultNow(),
+  ...addAuditFields(),
   readAt: timestamp('read_at'),
   expiresAt: timestamp('expires_at'),
 });
@@ -513,13 +511,12 @@ export type NewNotification = typeof notifications.$inferInsert;
 
 // Notification channels
 export const notificationChannels = pgTable('notification_channels', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   channel: varchar('channel', { length: 50 }).notNull(), // 'email', 'sms', 'push', 'in-app'
   enabled: boolean('enabled').default(true),
   configuration: jsonb('configuration').default('{}'), // Channel-specific configuration
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Notification Channel type
@@ -528,14 +525,14 @@ export type NewNotificationChannel = typeof notificationChannels.$inferInsert;
 
 // Notification delivery records
 export const notificationDeliveries = pgTable('notification_deliveries', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   notificationId: varchar('notification_id', { length: 26 }).notNull().references(() => notifications.id, { onDelete: 'cascade' }),
   channel: varchar('channel', { length: 50 }).notNull(), // 'email', 'sms', 'push', 'in-app'
   status: varchar('status', { length: 20 }).default('pending').notNull(), // 'pending', 'sent', 'delivered', 'failed'
   error: text('error'),
   sentAt: timestamp('sent_at'),
   deliveredAt: timestamp('delivered_at'),
-  createdAt: timestamp('created_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Notification Delivery type
@@ -544,14 +541,13 @@ export type NewNotificationDelivery = typeof notificationDeliveries.$inferInsert
 
 // User notification preferences
 export const notificationPreferences = pgTable('notification_preferences', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   category: varchar('category', { length: 100 }).notNull(), // 'security', 'marketing', 'updates', etc.
   channels: jsonb('channels').default('[]'), // Array of enabled channels for this category
   enabled: boolean('enabled').default(true),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Define Notification Preference type
@@ -560,15 +556,14 @@ export type NewNotificationPreference = typeof notificationPreferences.$inferIns
 
 // Add WebSocket devices table
 export const notificationWebsocketDevices = pgTable('notification_websocket_devices', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   deviceToken: varchar('device_token', { length: 255 }).notNull().unique(),
   deviceName: varchar('device_name', { length: 255 }),
   deviceType: varchar('device_type', { length: 50 }),
   lastActiveAt: timestamp('last_active_at'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  ...addAuditFields(),
 });
 
 // Types
@@ -577,7 +572,7 @@ export type NewNotificationWebsocketDevice = typeof notificationWebsocketDevices
 
 // User Preferences
 export const userPreferences = pgTable('user_preferences', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   tenantId: varchar('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   theme: varchar('theme', { length: 50 }).default('light'),
@@ -589,15 +584,14 @@ export const userPreferences = pgTable('user_preferences', {
   notifications: jsonb('notifications').default('{}'),
   accessibility: jsonb('accessibility').default('{}'),
   customSettings: jsonb('custom_settings').default('{}'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Permission Group Hierarchy table
 export const permissionGroupHierarchy = pgTable('permission_group_hierarchy', {
   childGroupId: varchar('child_group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
   parentGroupId: varchar('parent_group_id', { length: 26 }).notNull().references(() => permissionGroups.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
+  ...addAuditFields(),
 }, (table) => {
   return {
     pk: primaryKey(table.childGroupId, table.parentGroupId),
@@ -606,7 +600,7 @@ export const permissionGroupHierarchy = pgTable('permission_group_hierarchy', {
 
 // Role Time Constraints table
 export const roleTimeConstraints = pgTable('role_time_constraints', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   roleId: varchar('role_id', { length: 26 }).notNull().references(() => roles.id, { onDelete: 'cascade' }),
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'cascade' }),
   startTime: timestamp('start_time'),
@@ -615,13 +609,12 @@ export const roleTimeConstraints = pgTable('role_time_constraints', {
   timeOfDayStart: varchar('time_of_day_start', { length: 10 }), // e.g., "09:00"
   timeOfDayEnd: varchar('time_of_day_end', { length: 10 }), // e.g., "17:00"
   description: text('description'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
+  ...addAuditFields(),
 });
 
 // Permission Audit Log table
 export const permissionAuditLog = pgTable('permission_audit_log', {
-  id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
   userId: varchar('user_id', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
   action: varchar('action', { length: 50 }).notNull(), // e.g., "check", "grant", "revoke"
   permissionName: varchar('permission_name', { length: 100 }),
@@ -634,4 +627,5 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
   timestamp: timestamp('timestamp').defaultNow(),
   ipAddress: varchar('ip_address', { length: 50 }),
   userAgent: varchar('user_agent', { length: 255 }),
+  ...addAuditFields(),
 }); 
