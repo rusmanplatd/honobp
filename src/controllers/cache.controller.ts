@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { getCache, cacheEvents, CacheEventType } from '../utils/cache';
+import * as cacheService from '../services/cache.service';
 import { logger } from '../utils/observability';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
@@ -104,11 +105,10 @@ export const cacheSetRequestSchema = z.object({
  */
 export const getCacheItem = async (c: Context) => {
   const { key } = c.req.valid('param');
-  const namespace = c.req.query('namespace');
+  const namespace = c.req.query('namespace') || 'default';
   
   try {
-    const cache = getCache(namespace);
-    const value = await cache.get(key);
+    const value = await cacheService.get(namespace, key);
     
     if (value === null) {
       return c.json({ success: false, message: 'Cache key not found' }, 404);
@@ -126,11 +126,10 @@ export const getCacheItem = async (c: Context) => {
  */
 export const setCacheItem = async (c: Context) => {
   const { key, value, ttl, tags } = c.req.valid('json');
-  const namespace = c.req.query('namespace');
+  const namespace = c.req.query('namespace') || 'default';
   
   try {
-    const cache = getCache(namespace);
-    await cache.set(key, value, ttl, tags);
+    await cacheService.set(namespace, key, value, ttl);
     
     return c.json({ success: true, message: 'Cache item set successfully' });
   } catch (error) {
@@ -144,11 +143,10 @@ export const setCacheItem = async (c: Context) => {
  */
 export const deleteCacheItem = async (c: Context) => {
   const { key } = c.req.valid('param');
-  const namespace = c.req.query('namespace');
+  const namespace = c.req.query('namespace') || 'default';
   
   try {
-    const cache = getCache(namespace);
-    await cache.del(key);
+    await cacheService.del(namespace, key);
     
     return c.json({ success: true, message: 'Cache item deleted successfully' });
   } catch (error) {
@@ -162,10 +160,10 @@ export const deleteCacheItem = async (c: Context) => {
  */
 export const listCacheKeys = async (c: Context) => {
   const { pattern } = c.req.valid('query');
-  const namespace = c.req.query('namespace');
+  const namespace = c.req.query('namespace') || 'default';
   
   try {
-    const cache = getCache(namespace);
+    const cache = cacheService.getNamespaceCache(namespace);
     const keys = await cache.keys(pattern);
     
     return c.json({ success: true, data: keys });
@@ -179,10 +177,10 @@ export const listCacheKeys = async (c: Context) => {
  * Flush all cache keys
  */
 export const flushCache = async (c: Context) => {
-  const namespace = c.req.query('namespace');
+  const namespace = c.req.query('namespace') || 'default';
   
   try {
-    const cache = getCache(namespace);
+    const cache = cacheService.getNamespaceCache(namespace);
     await cache.flush();
     
     return c.json({ success: true, message: 'Cache flushed successfully' });
@@ -197,11 +195,9 @@ export const flushCache = async (c: Context) => {
  */
 export const invalidateCacheByTag = async (c: Context) => {
   const { tag } = c.req.valid('param');
-  const namespace = c.req.query('namespace');
   
   try {
-    const cache = getCache(namespace);
-    const count = await cache.invalidateByTag(tag);
+    const count = await cacheService.invalidateByTag(tag);
     
     return c.json({ 
       success: true, 
@@ -218,11 +214,8 @@ export const invalidateCacheByTag = async (c: Context) => {
  * Get cache statistics
  */
 export const getCacheStats = async (c: Context) => {
-  const namespace = c.req.query('namespace');
-  
   try {
-    const cache = getCache(namespace);
-    const stats = cache.getStats();
+    const stats = cacheService.getStats();
     
     return c.json({ success: true, data: stats });
   } catch (error) {
@@ -251,7 +244,6 @@ export const validators = {
   getCacheItem: zValidator('param', cacheKeySchema),
   setCacheItem: zValidator('json', cacheSetSchema),
   deleteCacheItem: zValidator('param', cacheKeySchema),
-  listCacheKeys: zValidator('query', cachePatternSchema),
-  namespace: zValidator('query', cacheNamespaceSchema),
-  invalidateCacheByTag: zValidator('param', cacheTagSchema),
+  listCacheKeys: zValidator('query', listKeysQuerySchema),
+  invalidateCacheByTag: zValidator('param', tagParamsSchema),
 }; 
