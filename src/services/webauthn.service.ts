@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { webauthnCredentials, webauthnChallenges } from '../db/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { webauthnCredentials, webauthnChallenges, users } from '../db/schema';
+import { eq, and, desc, sql, isNull } from 'drizzle-orm';
 import { env } from '../config/env';
 import { nanoid } from 'nanoid';
 import { logger } from '../utils/observability';
@@ -217,7 +217,7 @@ export async function verifyRegistration(
         publicKey,
         counter: 0,
         name: credentialName,
-        transports: transports as string[],
+        transports,
       })
       .returning();
     
@@ -235,7 +235,7 @@ export async function verifyRegistration(
  * Generate authentication options for a user
  */
 export async function generateAuthenticationOptions(
-  userId?: number,
+  userId?: string,
   options: {
     userVerification?: 'required' | 'preferred' | 'discouraged';
   } = {}
@@ -248,34 +248,29 @@ export async function generateAuthenticationOptions(
     const challengeBuffer = base64ToArrayBuffer(challenge);
     
     // Get credentials for this user if userId is provided
-    let allowCredentials;
+    let credentials: WebAuthnCredential[] = [];
     if (userId) {
-      const credentials = await getUserCredentials(userId);
-      
-      if (credentials.length === 0) {
-        throw new Error('No credentials found for this user');
-      }
-      
-      allowCredentials = credentials.map(cred => ({
-        id: base64ToArrayBuffer(cred.credentialId),
-        type: 'public-key' as const,
-        transports: cred.transports || ['usb', 'ble', 'nfc', 'internal'],
-      }));
+      credentials = await getUserCredentials(userId);
     }
     
     // Create authentication options
-    const authenticationOptions: PublicKeyCredentialRequestOptions = {
+    const authOptions: PublicKeyCredentialRequestOptions = {
       challenge: challengeBuffer,
       timeout: challengeTimeout,
       rpId,
       userVerification: options.userVerification || 'preferred',
     };
     
-    if (allowCredentials) {
-      authenticationOptions.allowCredentials = allowCredentials;
+    // Add allowCredentials if we have a userId
+    if (userId && credentials.length > 0) {
+      authOptions.allowCredentials = credentials.map(cred => ({
+        id: base64ToArrayBuffer(cred.credentialId),
+        type: 'public-key',
+        transports: cred.transports || ['usb', 'ble', 'nfc', 'internal'],
+      }));
     }
     
-    return authenticationOptions;
+    return authOptions;
   } catch (error) {
     logger.error('Error generating WebAuthn authentication options', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -342,7 +337,7 @@ export async function verifyAuthentication(
     }
     
     // Update counter
-    // In a real implementation, you would also verify the signature
+    // TODO: In a real implementation, you would also verify the signature
     // and check that the counter value is greater than the stored one
     
     return {
@@ -467,13 +462,12 @@ export async function deleteCredential(credentialId: string, userId: string): Pr
 async function generateChallenge(userId: string | null): Promise<string> {
   try {
     // Generate a random challenge
-    const challenge = nanoid(32);
+    const challenge = nanoid(64);
     
-    // Store challenge in database
-    await db
-      .insert(webauthnChallenges)
+    // Store the challenge in the database
+    await db.insert(webauthnChallenges)
       .values({
-        userId: userId as number | undefined,
+        userId,
         challenge,
         expiresAt: new Date(Date.now() + challengeTimeout),
       });
@@ -494,19 +488,17 @@ async function generateChallenge(userId: string | null): Promise<string> {
 async function getLatestChallenge(userId: string | null): Promise<WebAuthnChallenge | null> {
   try {
     const challenge = await db.query.webauthnChallenges.findFirst({
-      where: userId !== null 
-        ? eq(webauthnChallenges.userId, userId) 
-        : sql`${webauthnChallenges.userId} IS NULL`,
+      where: userId ? eq(webauthnChallenges.userId, userId) : isNull(webauthnChallenges.userId),
       orderBy: [desc(webauthnChallenges.createdAt)],
     });
     
     return challenge as WebAuthnChallenge | null;
   } catch (error) {
-    logger.error('Error getting WebAuthn challenge', {
+    logger.error('Error getting latest WebAuthn challenge', {
       error: error instanceof Error ? error.message : 'Unknown error',
       userId
     });
-    throw error;
+    return null;
   }
 }
 
@@ -548,68 +540,52 @@ function stringToArrayBuffer(str: string): ArrayBufferLike {
 }
 
 /**
- * Generate login options
+ * Generate login options for WebAuthn authentication
  */
 export async function generateLoginOptions(
   email?: string,
-  tenantId?: number,
+  tenantId?: string,
   options: {
     userVerification?: 'required' | 'preferred' | 'discouraged';
   } = {}
 ): Promise<PublicKeyCredentialRequestOptions> {
   try {
-    // Generate a new challenge
+    // Generate a new challenge without a user ID
     const challenge = await generateChallenge(null);
     
     // Convert challenge to ArrayBuffer
     const challengeBuffer = base64ToArrayBuffer(challenge);
     
-    // Get user ID from email if provided
-    let allowCredentials;
-    if (email) {
-      // Query to find user by email
-      const user = await db.query.users.findFirst({
-        where: (users, { eq, and }) => {
-          const conditions = [eq(users.email, email)];
-          if (tenantId) {
-            // Use a join or subquery approach instead of direct property access
-            conditions.push(sql`EXISTS (
-              SELECT 1 FROM user_tenants 
-              WHERE user_tenants.user_id = users.id 
-              AND user_tenants.tenant_id = ${tenantId}
-            )`);
-          }
-          return and(...conditions);
-        },
-      });
-      
-      if (user) {
-        // Get credentials for this user
-        const credentials = await getUserCredentials(user.id);
-        
-        if (credentials.length > 0) {
-          allowCredentials = credentials.map(cred => ({
-            id: base64ToArrayBuffer(cred.credentialId),
-            type: 'public-key' as const,
-            transports: cred.transports || ['usb', 'ble', 'nfc', 'internal'],
-          }));
-        }
-      }
-    }
-    
     // Create authentication options
-    const authenticationOptions: PublicKeyCredentialRequestOptions = {
+    const authOptions: PublicKeyCredentialRequestOptions = {
       challenge: challengeBuffer,
       timeout: challengeTimeout,
       rpId,
       userVerification: options.userVerification || 'preferred',
     };
     
-    if (allowCredentials) {
-      authenticationOptions.allowCredentials = allowCredentials;
+    // If email is provided, try to find the user and their credentials
+    if (email) {
+      // Find user by email
+      const user = await db.query.users.findFirst({
+        where: eq(users.email, email),
+      });
+      
+      if (user) {
+        // Get user's credentials
+        const credentials = await getUserCredentials(user.id);
+        
+        if (credentials.length > 0) {
+          authOptions.allowCredentials = credentials.map(cred => ({
+            id: base64ToArrayBuffer(cred.credentialId),
+            type: 'public-key',
+            transports: cred.transports || ['usb', 'ble', 'nfc', 'internal'],
+          }));
+        }
+      }
     }
     
-    return authenticationOptions;
+    return authOptions;
   } catch (error) {
     logger.error('Error generating WebAuthn login options', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -620,22 +596,20 @@ export async function generateLoginOptions(
 }
 
 /**
- * Find user by credential ID
+ * Find a user by credential ID
  */
-export async function findUserByCredentialId(credentialId: string): Promise<number | null> {
+export async function findUserByCredentialId(credentialId: string): Promise<string | null> {
   try {
-    const credential = await getCredentialById(credentialId);
+    const credential = await db.query.webauthnCredentials.findFirst({
+      where: eq(webauthnCredentials.credentialId, credentialId),
+    });
     
-    if (!credential) {
-      return null;
-    }
-    
-    return credential.userId;
+    return credential ? credential.userId : null;
   } catch (error) {
-    logger.error('Error finding user by WebAuthn credential ID', {
+    logger.error('Error finding user by credential ID', {
       error: error instanceof Error ? error.message : 'Unknown error',
       credentialId
     });
-    throw error;
+    return null;
   }
 } 

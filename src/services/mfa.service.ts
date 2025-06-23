@@ -79,7 +79,7 @@ export async function verifyAndCompleteTOTPSetup(userId: string, deviceId: strin
 export async function verifyTOTP(userId: string, token: string) {
   // Get the user's verified TOTP devices
   const devices = await db.query.totpDevices.findMany({
-    where: (fields) => eq(fields.userId, userId) && eq(fields.verified, true),
+    where: (fields) => and(eq(fields.userId, userId), eq(fields.verified, true)),
   });
   
   if (devices.length === 0) {
@@ -216,7 +216,6 @@ export async function sendSMSVerificationCode(userId: string, deviceId: string) 
     }
     
     // Check rate limiting (no more than 1 SMS per minute)
-    // Note: We need to add lastSentAt to the schema if it doesn't exist
     const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
     const updatedAt = device.updatedAt;
     if (updatedAt && updatedAt > oneMinuteAgo) {
@@ -226,11 +225,14 @@ export async function sendSMSVerificationCode(userId: string, deviceId: string) 
     // Generate a 6-digit code
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     
-    // Store the code in database - using raw SQL as a workaround
-    await db.execute(`
-      INSERT INTO mfa_verification_codes (user_id, code, method, expires_at) 
-      VALUES (${userId}, '${code}', 'sms', NOW() + INTERVAL '10 minutes')
-    `);
+    // Store the code in database
+    await db.insert(mfaVerificationCodes).values({
+      userId,
+      code,
+      method: 'sms' as any,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+      isUsed: false
+    });
     
     // Update last sent timestamp (using updatedAt as a proxy)
     await db.update(smsDevices)
@@ -239,9 +241,11 @@ export async function sendSMSVerificationCode(userId: string, deviceId: string) 
       })
       .where(eq(smsDevices.id, deviceId));
     
-    // In a real implementation, you would send the SMS here
-    // For now, we'll just log it (in production, use a proper SMS service)
-    logger.info(`[DEMO] SMS verification code for user ${userId}: ${code}`);
+    // Send the SMS
+    // In a real implementation, you would use a proper SMS service
+    await sendSMS(device.phoneNumber, `Your verification code is: ${code}`);
+    
+    logger.info(`SMS verification code sent to user ${userId}`);
     
     return { success: true, message: 'Verification code sent' };
   } catch (error) {

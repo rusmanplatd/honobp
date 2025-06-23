@@ -1,4 +1,4 @@
-import { eq, and, desc, isNull, sql, or } from 'drizzle-orm';
+import { eq, and, desc, isNull, sql, or, gt, lt } from 'drizzle-orm';
 import { db } from '../db';
 import { 
   notifications, 
@@ -60,8 +60,8 @@ export enum NotificationDeliveryStatus {
 
 export interface CreateNotificationOptions {
   userId: string;
-  tenantId?: number;
-  templateId?: number;
+  tenantId?: string;
+  templateId?: string;
   title: string;
   content: string;
   type: NotificationType;
@@ -72,8 +72,8 @@ export interface CreateNotificationOptions {
 
 export interface SendNotificationOptions {
   userId: string;
-  tenantId?: number;
-  templateId?: number;
+  tenantId?: string;
+  templateId?: string;
   title: string;
   content: string;
   type: NotificationType;
@@ -104,9 +104,9 @@ export interface UserActivityFilter {
   lastActiveBefore?: Date;
   hasLoggedInSince?: Date;
   hasNotLoggedInSince?: Date;
-  tenantId?: number;
+  tenantId?: string;
   withPermission?: string;
-  withRole?: number;
+  withRole?: string;
 }
 
 // Initialize the notification service
@@ -142,7 +142,7 @@ export async function createNotification(
         type,
         status: 'unread',
         isRead: false,
-        data: JSON.stringify(data),
+        data,
         createdAt: new Date(),
       })
       .returning();
@@ -529,7 +529,7 @@ export async function sendNotification(options: SendNotificationOptions): Promis
 /**
  * Get user's notification preferences
  */
-export async function getUserNotificationPreferences(userId: string, tenantId?: number): Promise<NotificationPreference[]> {
+export async function getUserNotificationPreferences(userId: string, tenantId?: string): Promise<NotificationPreference[]> {
   try {
     let query;
     
@@ -758,7 +758,7 @@ export async function sendApplePushNotification(token: string, payload: any): Pr
       return false;
     }
     
-    // In a real implementation, we would:
+    // TODO: In a real implementation, we would:
     // 1. Load the p8 key file
     // 2. Generate a JWT token for APNs authentication
     // 3. Send the notification to APNs
@@ -779,7 +779,7 @@ export async function sendApplePushNotification(token: string, payload: any): Pr
       }
     });
     
-    // In a real implementation, we would use something like this:
+    // TODO: In a real implementation, we would use something like this:
     // 
     // // Generate JWT token for APNs
     // const jwt = generateApnsJWT(apnsKeyId, apnsTeamId, apnsKeyPath);
@@ -954,7 +954,7 @@ export async function sendWebPushNotification(subscription: string, payload: any
       payload: notificationPayload
     });
     
-    // In a real implementation, we would use the web-push library:
+    // TODO: In a real implementation, we would use the web-push library:
     // const webpush = require('web-push');
     // webpush.setVapidDetails(
     //   'mailto:example@example.com',
@@ -1063,7 +1063,7 @@ export async function getUserNotifications(
   page = 1, 
   limit = 10, 
   status?: NotificationStatus,
-  tenantId?: number
+  tenantId?: string
 ): Promise<{ notifications: Notification[], total: number }> {
   try {
     // Calculate offset
@@ -1262,7 +1262,7 @@ export async function markNotificationAsRead(id: string, userId: string, tenantI
 /**
  * Mark all notifications as read
  */
-export async function markAllNotificationsAsRead(userId: string, tenantId?: number): Promise<boolean> {
+export async function markAllNotificationsAsRead(userId: string, tenantId?: string): Promise<boolean> {
   try {
     if (tenantId !== undefined) {
       await db
@@ -1357,10 +1357,15 @@ export async function deleteNotification(id: string, userId: string, tenantId?: 
 }
 
 /**
- * Get notification templates
+ * Get notification templates for a tenant
+ * 
+ * @param tenantId Tenant ID
+ * @param page Page number
+ * @param limit Items per page
+ * @returns Templates and total count
  */
 export async function getNotificationTemplates(
-  tenantId?: number,
+  tenantId?: string,
   page = 1,
   limit = 10
 ): Promise<{ templates: NotificationTemplate[], total: number }> {
@@ -1368,64 +1373,51 @@ export async function getNotificationTemplates(
     // Calculate offset
     const offset = (page - 1) * limit;
     
-    let query;
-    let countQuery;
+    // Build query
+    let query = db.select()
+      .from(notificationTemplates)
+      .limit(limit)
+      .offset(offset)
+      .orderBy(desc(notificationTemplates.createdAt));
     
+    // Add tenant filter if provided
     if (tenantId !== undefined) {
-      // Get templates that are either system-wide (null tenantId) or specific to this tenant
-      query = await db
-        .select()
-        .from(notificationTemplates)
-        .where(
-          or(
-            eq(notificationTemplates.tenantId, tenantId),
-            isNull(notificationTemplates.tenantId)
-          )
+      query = query.where(
+        or(
+          eq(notificationTemplates.tenantId, tenantId),
+          isNull(notificationTemplates.tenantId)
         )
-        .orderBy(desc(notificationTemplates.createdAt))
-        .limit(limit)
-        .offset(offset);
-      
-      countQuery = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(notificationTemplates)
-        .where(
-          or(
-            eq(notificationTemplates.tenantId, tenantId),
-            isNull(notificationTemplates.tenantId)
-          )
-        );
-    } else {
-      // Get all templates
-      query = await db
-        .select()
-        .from(notificationTemplates)
-        .orderBy(desc(notificationTemplates.createdAt))
-        .limit(limit)
-        .offset(offset);
-      
-      countQuery = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(notificationTemplates);
+      );
     }
     
-    const total = countQuery[0]?.count || 0;
+    // Execute query
+    const templates = await query;
     
-    return {
-      templates: query,
-      total,
-    };
+    // Count total
+    const countQuery = db
+      .select({ count: sql<number>`count(*)` })
+      .from(notificationTemplates);
+    
+    // Add tenant filter to count query if provided
+    if (tenantId !== undefined) {
+      countQuery.where(
+        or(
+          eq(notificationTemplates.tenantId, tenantId),
+          isNull(notificationTemplates.tenantId)
+        )
+      );
+    }
+    
+    const countResult = await countQuery;
+    const total = countResult[0]?.count || 0;
+    
+    return { templates, total };
   } catch (error) {
     logger.error('Failed to get notification templates', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      tenantId,
+      tenantId
     });
-    
-    return {
-      templates: [],
-      total: 0,
-    };
+    return { templates: [], total: 0 };
   }
 }
 
@@ -1593,7 +1585,7 @@ export async function updateNotificationPreferences(
 /**
  * Get unread notification count
  */
-export async function getUnreadNotificationCount(userId: string, tenantId?: number): Promise<number> {
+export async function getUnreadNotificationCount(userId: string, tenantId?: string): Promise<number> {
   try {
     let result;
     
@@ -1771,154 +1763,194 @@ export async function cleanupInactiveWebSocketDevices(olderThan: Date): Promise<
  */
 export async function sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number }> {
   try {
-    const results = {
-      success: 0,
-      failed: 0
-    };
-
-    // Process in batches of 50 to avoid overwhelming the system
-    const batchSize = 50;
-    const userIdBatches = [];
+    const { userIds, title, content, type, channels = [NotificationChannel.IN_APP], metadata = {}, tenantId, templateId, expiresAt } = options;
     
-    for (let i = 0; i < options.userIds.length; i += batchSize) {
-      userIdBatches.push(options.userIds.slice(i, i + batchSize));
+    // Create notifications for all users
+    const notificationValues = userIds.map(userId => ({
+      userId,
+      title,
+      content,
+      message: content,
+      type,
+      status: 'unread',
+      isRead: false,
+      data: metadata,
+      tenantId,
+      templateId,
+      expiresAt,
+      createdAt: new Date(),
+    }));
+    
+    // Insert notifications in batches
+    const batchSize = 100;
+    let successCount = 0;
+    
+    for (let i = 0; i < notificationValues.length; i += batchSize) {
+      const batch = notificationValues.slice(i, i + batchSize);
+      try {
+        await db.insert(notifications).values(batch);
+        successCount += batch.length;
+      } catch (error) {
+        logger.error('Failed to insert notification batch', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          batchIndex: i,
+          batchSize: batch.length
+        });
+      }
     }
-
-    for (const batchUserIds of userIdBatches) {
-      const batchPromises = batchUserIds.map(userId => 
-        sendNotification({
-          userId,
-          tenantId: options.tenantId,
-          templateId: options.templateId,
-          title: options.title,
-          content: options.content,
-          type: options.type,
-          channels: options.channels,
-          metadata: options.metadata,
-          expiresAt: options.expiresAt
-        })
-      );
-
-      const batchResults = await Promise.all(batchPromises);
-      
-      results.success += batchResults.filter(result => result === true).length;
-      results.failed += batchResults.filter(result => result === false).length;
+    
+    // Send via selected channels
+    if (channels.includes(NotificationChannel.WEBSOCKET)) {
+      // Send via WebSocket
+      for (const userId of userIds) {
+        try {
+          const userNotification = {
+            id: '', // Will be populated by WebSocket manager
+            userId,
+            title,
+            content,
+            type,
+            createdAt: new Date(),
+            isRead: false
+          };
+          webSocketManager.sendToUser(userId, 'notification', userNotification);
+        } catch (error) {
+          logger.error('Failed to send WebSocket notification', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            userId
+          });
+        }
+      }
     }
-
-    logger.info('Batch notification completed', {
-      totalUsers: options.userIds.length,
-      successCount: results.success,
-      failedCount: results.failed
-    });
-
-    return results;
+    
+    if (channels.includes(NotificationChannel.EMAIL)) {
+      // Send email notifications (in background)
+      for (const userId of userIds) {
+        sendEmailNotification(userId, title, content).catch(error => {
+          logger.error('Failed to send email notification', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            userId
+          });
+        });
+      }
+    }
+    
+    if (channels.includes(NotificationChannel.PUSH)) {
+      // Send push notifications (in background)
+      for (const userId of userIds) {
+        webPushService.sendNotificationToUser(userId, {
+          title,
+          body: content,
+          data: metadata
+        }).catch(error => {
+          logger.error('Failed to send push notification', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            userId
+          });
+        });
+      }
+    }
+    
+    return {
+      success: successCount,
+      failed: userIds.length - successCount
+    };
   } catch (error) {
     logger.error('Failed to send batch notification', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
       userCount: options.userIds.length
     });
-    
-    return {
-      success: 0,
-      failed: options.userIds.length
-    };
+    return { success: 0, failed: options.userIds.length };
   }
 }
 
 /**
- * Send notifications to users based on activity filters
+ * Send targeted notifications based on user activity filters
  */
 export async function sendTargetedNotificationsByActivity(
   options: Omit<SendNotificationOptions, 'userId'>,
   activityFilter: UserActivityFilter
 ): Promise<{ success: number; failed: number; total: number }> {
   try {
-    // Build query to find users based on activity filters
-    let query = db.select().from(users);
+    // Build query to find matching users
+    let query = db.select({ id: users.id })
+      .from(users)
+      .where(eq(users.active, true));
     
-    // Apply tenant filter if provided
-    if (activityFilter.tenantId !== undefined) {
-      query = query.innerJoin(
-        userTenants,
-        eq(users.id, userTenants.userId)
-      ).where(eq(userTenants.tenantId, activityFilter.tenantId));
-    }
-    
-    // Apply last active filters
+    // Apply activity filters
     if (activityFilter.lastActiveAfter) {
-      query = query.where(
-        sql`${users.lastActiveAt} >= ${activityFilter.lastActiveAfter}`
-      );
+      query = query.where(gt(users.lastActiveAt, activityFilter.lastActiveAfter));
     }
     
     if (activityFilter.lastActiveBefore) {
-      query = query.where(
-        sql`${users.lastActiveAt} <= ${activityFilter.lastActiveBefore}`
-      );
+      query = query.where(lt(users.lastActiveAt, activityFilter.lastActiveBefore));
     }
     
-    // Apply login filters
     if (activityFilter.hasLoggedInSince) {
-      query = query.where(
-        sql`${users.lastLoginAt} >= ${activityFilter.hasLoggedInSince}`
-      );
+      query = query.where(gt(users.lastLoginAt, activityFilter.hasLoggedInSince));
     }
     
     if (activityFilter.hasNotLoggedInSince) {
       query = query.where(
         or(
-          isNull(users.lastLoginAt),
-          sql`${users.lastLoginAt} <= ${activityFilter.hasNotLoggedInSince}`
+          lt(users.lastLoginAt, activityFilter.hasNotLoggedInSince),
+          isNull(users.lastLoginAt)
         )
       );
     }
     
-    // Apply permission filter if provided
+    // Apply tenant filter
+    if (activityFilter.tenantId) {
+      query = query.innerJoin(
+        userTenants,
+        and(
+          eq(users.id, userTenants.userId),
+          eq(userTenants.tenantId, activityFilter.tenantId)
+        )
+      );
+    }
+    
+    // Apply permission filter
     if (activityFilter.withPermission) {
       query = query.innerJoin(
         userPermissions,
         eq(users.id, userPermissions.userId)
       ).innerJoin(
         permissions,
-        eq(userPermissions.permissionId, permissions.id)
-      ).where(
-        eq(permissions.name, activityFilter.withPermission)
+        and(
+          eq(userPermissions.permissionId, permissions.id),
+          eq(permissions.name, activityFilter.withPermission)
+        )
       );
     }
     
-    // Apply role filter if provided
+    // Apply role filter
     if (activityFilter.withRole) {
       query = query.innerJoin(
         userRoles,
         eq(users.id, userRoles.userId)
-      ).where(
-        eq(userRoles.roleId, activityFilter.withRole)
-      );
+      ).where(eq(userRoles.roleId, activityFilter.withRole));
     }
     
-    // Execute query to get filtered users
-    const filteredUsers = await query;
-    
-    // Extract user IDs
-    const userIds = filteredUsers.map(user => user.id);
+    // Execute query to get user IDs
+    const matchingUsers = await query;
+    const userIds = matchingUsers.map(user => user.id);
     
     if (userIds.length === 0) {
-      logger.info('No users match the activity filter criteria', { activityFilter });
       return { success: 0, failed: 0, total: 0 };
     }
     
-    // Send batch notification to filtered users
+    // Send notifications to all matching users
     const result = await sendBatchNotification({
-      ...options,
-      userIds
-    });
-    
-    logger.info('Sent targeted notifications based on user activity', {
-      matchedUsers: userIds.length,
-      successCount: result.success,
-      failedCount: result.failed,
-      activityFilter
+      userIds,
+      title: options.title,
+      content: options.content,
+      type: options.type,
+      channels: options.channels,
+      metadata: options.metadata,
+      tenantId: options.tenantId,
+      templateId: options.templateId,
+      expiresAt: options.expiresAt
     });
     
     return {
@@ -1926,16 +1958,10 @@ export async function sendTargetedNotificationsByActivity(
       total: userIds.length
     };
   } catch (error) {
-    logger.error('Failed to send targeted notifications by activity', {
+    logger.error('Failed to send targeted notifications', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
       activityFilter
     });
-    
-    return {
-      success: 0,
-      failed: 0,
-      total: 0
-    };
+    return { success: 0, failed: 0, total: 0 };
   }
 } 
