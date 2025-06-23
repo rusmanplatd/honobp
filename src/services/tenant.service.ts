@@ -120,7 +120,7 @@ export async function updateTenant(id: number, data: Partial<NewTenant>) {
   if (data.domain) {
     // Find old domain in cache and clear it
     for (const [key, value] of domainCache.entries()) {
-      if (value.data.id === id) {
+      if (value.data && value.data.id === id) {
         domainCache.delete(key);
         break;
       }
@@ -151,7 +151,9 @@ export async function deleteTenant(id: number) {
   
   // Clear cache
   tenantCache.delete(id);
-  domainCache.delete(tenant.domain);
+  if (tenant.domain) {
+    domainCache.delete(tenant.domain);
+  }
   
   return true;
 }
@@ -159,7 +161,7 @@ export async function deleteTenant(id: number) {
 /**
  * Get tenant settings
  */
-export async function getTenantSettings(id: number) {
+export async function getTenantSettings(id: number): Promise<Record<string, any> | null> {
   const tenant = await getTenantById(id);
   if (!tenant) {
     return null;
@@ -171,7 +173,7 @@ export async function getTenantSettings(id: number) {
     
     // If tenant should inherit settings from parent and has a parent
     if (tenant.inheritSettings && tenant.parentId) {
-      const parentSettings = await getTenantSettings(tenant.parentId);
+      const parentSettings: Record<string, any> | null = await getTenantSettings(tenant.parentId);
       if (parentSettings) {
         // Merge parent settings with tenant settings (tenant settings take precedence)
         return { ...parentSettings, ...settings };
@@ -361,7 +363,7 @@ export async function applyRoleTemplate(tenantId: number, templateId: number) {
   // Parse permissions
   let permissionsList: string[] = [];
   try {
-    permissionsList = JSON.parse(template.permissions || '[]');
+    permissionsList = JSON.parse(template.permissions as string || '[]');
   } catch (error) {
     logger.error('Error parsing template permissions', { error, templateId });
   }
@@ -373,7 +375,7 @@ export async function applyRoleTemplate(tenantId: number, templateId: number) {
     .where(
       and(
         eq(roles.tenantId, tenantId),
-        eq(roles.name, template.roleName)
+        eq(roles.name, template.name)
       )
     );
   
@@ -395,17 +397,21 @@ export async function applyRoleTemplate(tenantId: number, templateId: number) {
     await db.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId));
   } else {
     // Create new role
-    const [newRole] = await db
+    const result = await db
       .insert(roles)
       .values({
-        tenantId,
-        name: template.roleName,
+        name: template.name,
         description: template.description,
+        tenantId: tenantId,
         isDefault: template.isDefault || false
       })
       .returning();
     
-    roleId = newRole.id;
+    if (result.length === 0) {
+      throw new Error('Failed to create role');
+    }
+    
+    roleId = result[0].id;
   }
   
   // Add permissions to role
