@@ -1,12 +1,13 @@
 import { db } from './index';
 import { users, roles, permissions, userRoles, rolePermissions, userPermissions, tenants, ssoProviders } from './schema';
 import { hash } from 'bcryptjs';
+import { logger } from '../utils/observability';
 
 /**
  * Seed the database with initial data
  */
 export async function seed() {
-  console.log('Seeding database...');
+  logger.info('Seeding database...');
   
   // Create default tenant
   const [defaultTenant] = await db.insert(tenants).values({
@@ -239,7 +240,7 @@ export async function seed() {
     })
     .where(tenants.id === secondTenant.id);
   
-  console.log('Database seeded successfully!');
+  logger.info('Database seeded successfully!');
 }
 
 /**
@@ -248,11 +249,11 @@ export async function seed() {
 if (require.main === module) {
   seed()
     .then(() => {
-      console.log('Seed completed successfully');
+      logger.info('Seed completed successfully');
       process.exit(0);
     })
     .catch((error) => {
-      console.error('Error seeding database:', error);
+      logger.error('Error seeding database:', { error });
       process.exit(1);
     });
 } 

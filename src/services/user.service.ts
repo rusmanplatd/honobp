@@ -40,7 +40,7 @@ export async function getAllUsers(): Promise<(User & { roles?: string[] })[]> {
     
     return usersWithRoles;
   } catch (error) {
-    console.error('Error getting all users:', error);
+    logger.error('Error getting all users:', { error });
     throw error;
   }
 }
@@ -442,7 +442,7 @@ export async function getUsersByRole(roleName: string): Promise<User[]> {
     
     return usersWithRole.map(entry => entry.user);
   } catch (error) {
-    console.error('Error getting users by role:', error);
+    logger.error('Error getting users by role:', { error, roleName });
     throw error;
   }
 }
@@ -466,7 +466,7 @@ export async function getUsersByPermission(permissionName: string): Promise<User
     
     return usersWithPermission.filter(Boolean) as User[];
   } catch (error) {
-    console.error('Error getting users by permission:', error);
+    logger.error('Error getting users by permission:', { error, permissionName });
     throw error;
   }
 }

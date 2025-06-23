@@ -53,9 +53,8 @@ try {
     await write(jsTarget, await jsFile.arrayBuffer());
   }
   
-  console.log('Swagger UI files copied to docs directory');
+  logger.info('Swagger UI files copied to docs directory');
 } catch (error) {
-  console.error('Failed to copy Swagger UI files:', error);
   logger.error('Failed to copy Swagger UI files', {
     error: error instanceof Error ? error.message : 'Unknown error',
   });
@@ -65,20 +64,18 @@ try {
 async function generateDocs() {
   try {
     // Collect all OpenAPI routes
-    console.log('Collecting OpenAPI routes...');
+    logger.info('Collecting OpenAPI routes...');
     const completeSwaggerDoc = await collectOpenAPIRoutes();
     
     // Write the OpenAPI specification to a file
     await write(OUTPUT_FILE, JSON.stringify(completeSwaggerDoc, null, 2));
     
-    console.log(`OpenAPI documentation generated at ${OUTPUT_FILE}`);
     logger.info('OpenAPI documentation generated', { 
       outputFile: OUTPUT_FILE 
     });
     // Exit successfully after completion
     process.exit(0);
   } catch (error) {
-    console.error('Failed to generate OpenAPI documentation:', error);
     logger.error('Failed to generate OpenAPI documentation', {
       error: error instanceof Error ? error.message : 'Unknown error',
     });
@@ -135,12 +132,10 @@ try {
   
   await write(htmlPath, html);
   
-  console.log(`HTML documentation generated at ${htmlPath}`);
   logger.info('HTML documentation generated', { 
     outputFile: htmlPath 
   });
 } catch (error) {
-  console.error('Failed to generate HTML documentation:', error);
   logger.error('Failed to generate HTML documentation', {
     error: error instanceof Error ? error.message : 'Unknown error',
   });
@@ -148,6 +143,6 @@ try {
 
 // Execute the async function
 generateDocs().catch(error => {
-  console.error('Error in generateDocs:', error);
+  logger.error('Error in generateDocs:', { error });
   process.exit(1);
 }); 

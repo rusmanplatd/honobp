@@ -310,7 +310,7 @@ export async function fetchCachedRoles(
     
     return null;
   } catch (error) {
-    console.error('Error getting cached roles:', error);
+    logger.error('Error getting cached roles:', { error, userId, tenantId });
     
     // Last resort: try memory cache even if expired
     const key = formatCacheKey(ROLE_CACHE_PREFIX, userId, tenantId);
@@ -406,7 +406,7 @@ export async function clearUserRolesCache(userId: string, tenantId?: string): Pr
     
     return true;
   } catch (error) {
-    console.error('Error clearing user roles cache:', error);
+    logger.error('Error clearing user roles cache:', { error, userId, tenantId });
     return false;
   }
 }
@@ -620,7 +620,7 @@ export async function clearAllPermissionCaches(): Promise<boolean> {
     
     return true;
   } catch (error) {
-    console.error('Error clearing all permission caches:', error);
+    logger.error('Error clearing all permission caches:', { error });
     
     // Still try to clear memory cache
     memoryPermissionsCache.clear();

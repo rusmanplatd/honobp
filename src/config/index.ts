@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logger } from '../utils/observability';
 
 // Define environment variable schema
 const envSchema = z.object({
@@ -33,14 +34,14 @@ export const config = {
 export function validateEnv(): void {
   try {
     envSchema.parse(process.env);
-    console.log('✅ Environment variables validated');
+    logger.info('✅ Environment variables validated');
     
     if (process.env.NODE_ENV !== 'production' && config.jwt.secret === 'dev_secret_key_do_not_use_in_production') {
-      console.warn('⚠️  WARNING: Using default JWT secret key. This is insecure for production environments.');
+      logger.warn('⚠️  WARNING: Using default JWT secret key. This is insecure for production environments.');
     }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      console.error('❌ Invalid environment variables:', JSON.stringify(error.format(), null, 2));
+      logger.error('❌ Invalid environment variables:', { error: JSON.stringify(error.format(), null, 2) });
       process.exit(1);
     }
   }

@@ -1,5 +1,6 @@
 import { db } from '../src/db';
 import { sql } from 'drizzle-orm';
+import { logger } from '../src/utils/observability';
 
 // Define interfaces for type safety
 interface TableColumn {
@@ -26,7 +27,7 @@ interface CompositePKTable {
 
 async function verifySchema() {
   try {
-    console.log('Verifying database schema...');
+    logger.info('Verifying database schema...');
     
     // Query to get table information
     const tableQuery = `
@@ -98,8 +99,8 @@ async function verifySchema() {
     let tablesWithoutPK = 0;
     const compositePKTables: CompositePKTable[] = [];
     
-    console.log('\nTables with primary key details:');
-    console.log('--------------------------------');
+    logger.info('\nTables with primary key details:');
+    logger.info('--------------------------------');
     
     // Process each table
     for (const [tableName, table] of tables.entries()) {
@@ -116,11 +117,11 @@ async function verifySchema() {
           nonUlidCount++;
         }
         
-        console.log(`Table: ${tableName}`);
-        console.log(`  Primary Key: ${table.primaryKey.name}`);
-        console.log(`  Data Type: ${table.primaryKey.type}${table.primaryKey.length ? `(${table.primaryKey.length})` : ''}`);
-        console.log(`  Is ULID: ${isUlid ? 'Yes' : 'No'}`);
-        console.log('');
+        logger.info(`Table: ${tableName}`);
+        logger.info(`  Primary Key: ${table.primaryKey.name}`);
+        logger.info(`  Data Type: ${table.primaryKey.type}${table.primaryKey.length ? `(${table.primaryKey.length})` : ''}`);
+        logger.info(`  Is ULID: ${isUlid ? 'Yes' : 'No'}`);
+        logger.info('');
       } else {
         // Check if it might be a composite primary key table
         const pkColumns = table.columns.filter(col => col.isPrimaryKey);
@@ -131,25 +132,25 @@ async function verifySchema() {
           });
         } else {
           tablesWithoutPK++;
-          console.log(`Table: ${tableName}`);
-          console.log(`  No primary key found`);
-          console.log('');
+          logger.info(`Table: ${tableName}`);
+          logger.info(`  No primary key found`);
+          logger.info('');
         }
       }
     }
     
-    console.log(`\nSummary:`);
-    console.log(`  Tables with ULID primary keys: ${ulidCount}`);
-    console.log(`  Tables with non-ULID primary keys: ${nonUlidCount}`);
-    console.log(`  Tables without primary keys: ${tablesWithoutPK}`);
+    logger.info(`\nSummary:`);
+    logger.info(`  Tables with ULID primary keys: ${ulidCount}`);
+    logger.info(`  Tables with non-ULID primary keys: ${nonUlidCount}`);
+    logger.info(`  Tables without primary keys: ${tablesWithoutPK}`);
     
     if (compositePKTables.length > 0) {
-      console.log(`\nTables with composite primary keys:`);
-      console.log('--------------------------------');
+      logger.info(`\nTables with composite primary keys:`);
+      logger.info('--------------------------------');
       for (const table of compositePKTables) {
-        console.log(`Table: ${table.name}`);
-        console.log(`  Primary Key Columns: ${table.primaryKeyColumns}`);
-        console.log('');
+        logger.info(`Table: ${table.name}`);
+        logger.info(`  Primary Key Columns: ${table.primaryKeyColumns}`);
+        logger.info('');
       }
     }
     
@@ -157,14 +158,14 @@ async function verifySchema() {
     await pool.end();
     
   } catch (error) {
-    console.error('Error verifying schema:', error);
+    logger.error('Error verifying schema:', { error });
   }
 }
 
 verifySchema().then(() => {
-  console.log('Schema verification complete');
+  logger.info('Schema verification complete');
   process.exit(0);
 }).catch(err => {
-  console.error('Schema verification failed:', err);
+  logger.error('Schema verification failed:', { error: err });
   process.exit(1);
 }); 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { logger } from 'hono/logger';
+import { logger as honoLogger } from 'hono/logger';
 import { env } from './src/config/env';
 import router from './src/routes';
 import { db } from './src/db';
@@ -8,11 +8,12 @@ import { seed } from './src/db/seed';
 import { createClient } from 'redis';
 import * as tenantService from './src/services/tenant.service';
 import { serveStatic } from 'hono/bun';
+import { logger } from './src/utils/observability';
 
 const app = new Hono();
 
 // Middleware
-app.use('*', logger());
+app.use('*', honoLogger());
 app.use('*', cors({
   origin: env.CORS_ORIGIN,
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -32,10 +33,10 @@ const initRedis = async () => {
       url: env.REDIS_URL,
     });
     
-    client.on('error', (err) => console.error('Redis Client Error', err));
+    client.on('error', (err) => logger.error('Redis Client Error', { error: err }));
     
     await client.connect();
-    console.log('Redis connected');
+    logger.info('Redis connected');
     
     // Set in global scope for use in other modules
     // @ts-ignore - Global type definition issue
@@ -43,7 +44,7 @@ const initRedis = async () => {
     
     return client;
   } catch (error) {
-    console.error('Failed to connect to Redis:', error);
+    logger.error('Failed to connect to Redis:', { error });
     return null;
   }
 };
@@ -56,7 +57,7 @@ const initDefaultTenant = async () => {
     const existingTenant = await tenantService.getTenantByDomain(defaultDomain);
     
     if (!existingTenant) {
-      console.log(`Creating default tenant with domain: ${defaultDomain}`);
+      logger.info(`Creating default tenant with domain: ${defaultDomain}`);
       await tenantService.createTenant({
         name: 'Default Tenant',
         domain: defaultDomain,
@@ -67,7 +68,7 @@ const initDefaultTenant = async () => {
       });
     }
   } catch (error) {
-    console.error('Failed to initialize default tenant:', error);
+    logger.error('Failed to initialize default tenant:', { error });
   }
 };
 

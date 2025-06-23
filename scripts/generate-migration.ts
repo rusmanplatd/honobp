@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 /// <reference types="bun-types" />
 
+import { logger } from '../src/utils/observability';
+
 async function main() {
-  console.log('Generating migration...');
+  logger.info('Generating migration...');
   
   try {
     // Run drizzle-kit generate command using Bun.spawn
@@ -15,18 +17,18 @@ async function main() {
     const exitCode = await proc.exited;
     
     if (exitCode === 0) {
-      console.log('Migration generated successfully!');
+      logger.info('Migration generated successfully!');
     } else {
-      console.error(`Migration generation failed with code ${exitCode}`);
+      logger.error(`Migration generation failed with code ${exitCode}`);
       throw new Error(`Process exited with code ${exitCode}`);
     }
   } catch (error) {
-    console.error('Error generating migration:', error);
+    logger.error('Error generating migration:', { error });
     process.exit(1);
   }
 }
 
 main().catch((error) => {
-  console.error('Failed to generate migration:', error);
+  logger.error('Failed to generate migration:', { error });
   process.exit(1);
 });

@@ -87,7 +87,7 @@ export async function createProvider(data: {
       
       return result[0];
     } catch (error) {
-      console.error('Failed to discover OIDC endpoints:', error);
+      logger.error('Failed to discover OIDC endpoints:', { error, issuerUrl: data.issuerUrl });
       // Fall back to manual configuration
     }
   }
@@ -140,7 +140,7 @@ export async function updateProvider(id: string, data: Partial<{
       
       return result[0] || null;
     } catch (error) {
-      console.error('Failed to discover OIDC endpoints:', error);
+      logger.error('Failed to discover OIDC endpoints:', { error, issuerUrl: data.issuerUrl });
       // Fall back to manual update
     }
   }
@@ -416,7 +416,7 @@ export async function handleOAuthCallback(
       const issuer = provider.issuerUrl || config.issuer;
       
       if (!jwksUri || !issuer) {
-        console.warn('Missing JWKS URI or issuer for OIDC token validation');
+        logger.warn('Missing JWKS URI or issuer for OIDC token validation', { providerId: provider.id });
       } else {
         // Validate the ID token
         const idTokenPayload = await validateIdToken(
@@ -457,7 +457,7 @@ export async function handleOAuthCallback(
         };
       }
     } catch (error) {
-      console.error('Error validating ID token:', error);
+      logger.error('Error validating ID token:', { error, providerId: provider.id });
       // Fall back to userinfo endpoint
     }
   }
@@ -546,7 +546,7 @@ export async function discoverAndUpdateProviderEndpoints(providerId: string) {
     
     return true;
   } catch (error) {
-    console.error('Failed to discover OIDC endpoints:', error);
+    logger.error('Failed to discover OIDC endpoints:', { error, providerId, issuerUrl: provider.issuerUrl });
     throw new Error(`Failed to discover OIDC endpoints: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

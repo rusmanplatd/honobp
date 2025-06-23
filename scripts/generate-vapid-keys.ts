@@ -9,16 +9,17 @@
  */
 
 import webPush from 'web-push';
+import { logger } from '../src/utils/observability';
 
 // Generate VAPID keys
 const vapidKeys = webPush.generateVAPIDKeys();
 
-console.log('\n=== VAPID Keys for Web Push Notifications ===\n');
-console.log('Public Key:');
-console.log(vapidKeys.publicKey);
-console.log('\nPrivate Key:');
-console.log(vapidKeys.privateKey);
-console.log('\n=== Add these to your .env file ===\n');
-console.log('WEB_PUSH_PUBLIC_KEY=' + vapidKeys.publicKey);
-console.log('WEB_PUSH_PRIVATE_KEY=' + vapidKeys.privateKey);
-console.log('\n'); 
+logger.info('\n=== VAPID Keys for Web Push Notifications ===\n');
+logger.info('Public Key:');
+logger.info(vapidKeys.publicKey);
+logger.info('\nPrivate Key:');
+logger.info(vapidKeys.privateKey);
+logger.info('\n=== Add these to your .env file ===\n');
+logger.info('WEB_PUSH_PUBLIC_KEY=' + vapidKeys.publicKey);
+logger.info('WEB_PUSH_PRIVATE_KEY=' + vapidKeys.privateKey);
+logger.info('\n'); 

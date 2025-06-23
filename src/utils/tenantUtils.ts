@@ -59,7 +59,7 @@ export async function getTenantSetting<T>(
     
     return (settings as any)[key] ?? defaultValue;
   } catch (error) {
-    console.error(`Error getting tenant setting ${key}:`, error);
+    logger.error(`Error getting tenant setting ${key}:`, { error, tenantId, key });
     return defaultValue;
   }
 }
