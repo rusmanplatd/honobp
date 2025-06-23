@@ -1,11 +1,9 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
-import { UserPreferencesService } from '../services/user-preferences.service';
+import * as userPreferencesService from '../services/user-preferences.service';
 import { logger } from '../utils/observability/logger';
 import { getTenantId } from '../utils/tenantUtils';
-
-const userPreferencesService = new UserPreferencesService();
 
 // Validation schemas
 export const updatePreferencesSchema = z.object({
