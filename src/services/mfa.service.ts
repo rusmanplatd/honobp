@@ -19,6 +19,9 @@ export const MFAMethod = {
   WEBAUTHN: 'webauthn'
 } as const;
 
+// MFA method type
+export type MFAMethodType = typeof MFAMethod[keyof typeof MFAMethod];
+
 /**
  * Initialize TOTP setup for a user
  */
@@ -229,7 +232,7 @@ export async function sendSMSVerificationCode(userId: string, deviceId: string) 
     await db.insert(mfaVerificationCodes).values({
       userId,
       code,
-      method: 'sms' as any,
+      method: MFAMethod.SMS,
       expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
       isUsed: false
     });

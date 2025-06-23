@@ -559,7 +559,7 @@ export const mfaVerificationCodes = pgTable('mfa_verification_codes', {
   tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
   userId: char('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   code: text('code').notNull(),
-  method: text('method').notNull(), // 'sms', 'email', etc.
+  method: varchar('method', { length: 20 }).notNull(), // 'totp', 'sms', 'email', 'backup', 'webauthn'
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   isUsed: boolean('is_used').notNull().default(false),
   ...addAuditFields(),
@@ -571,6 +571,10 @@ export const mfaVerificationCodes = pgTable('mfa_verification_codes', {
     methodIdx: index('idx_mfa_verification_codes_method').on(table.method),
   };
 });
+
+// Define MFA Verification Code type
+export type MfaVerificationCode = typeof mfaVerificationCodes.$inferSelect;
+export type NewMfaVerificationCode = typeof mfaVerificationCodes.$inferInsert;
 
 // WebAuthn Credentials
 export const webauthnCredentials = pgTable('webauthn_credentials', {

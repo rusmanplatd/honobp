@@ -1056,7 +1056,14 @@ export async function sendTenantNotification(
 }
 
 /**
- * Get user's notifications
+ * Get user notifications with pagination
+ * 
+ * @param userId User ID
+ * @param page Page number
+ * @param limit Items per page
+ * @param status Filter by status
+ * @param tenantId Filter by tenant ID
+ * @returns Notifications and total count
  */
 export async function getUserNotifications(
   userId: string, 
@@ -1070,137 +1077,56 @@ export async function getUserNotifications(
     const offset = (page - 1) * limit;
     
     // Build query
-    let query;
-    let countQuery;
+    let query = db.select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit)
+      .offset(offset);
     
-    if (tenantId !== undefined) {
-      if (status) {
-        // Filter by userId, tenantId, and status
-        query = db
-          .select()
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              eq(notifications.status, status),
-              or(
-                eq(notifications.tenantId, tenantId),
-                isNull(notifications.tenantId)
-              )
-            )
-          )
-          .orderBy(desc(notifications.createdAt))
-          .limit(limit)
-          .offset(offset);
-        
-        countQuery = db
-          .select({ count: sql<number>`count(*)` })
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              eq(notifications.status, status),
-              or(
-                eq(notifications.tenantId, tenantId),
-                isNull(notifications.tenantId)
-              )
-            )
-          );
-      } else {
-        // Filter by userId and tenantId
-        query = db
-          .select()
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              or(
-                eq(notifications.tenantId, tenantId),
-                isNull(notifications.tenantId)
-              )
-            )
-          )
-          .orderBy(desc(notifications.createdAt))
-          .limit(limit)
-          .offset(offset);
-        
-        countQuery = db
-          .select({ count: sql<number>`count(*)` })
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              or(
-                eq(notifications.tenantId, tenantId),
-                isNull(notifications.tenantId)
-              )
-            )
-          );
-      }
-    } else {
-      if (status) {
-        // Filter by userId and status
-        query = db
-          .select()
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              eq(notifications.status, status)
-            )
-          )
-          .orderBy(desc(notifications.createdAt))
-          .limit(limit)
-          .offset(offset);
-        
-        countQuery = db
-          .select({ count: sql<number>`count(*)` })
-          .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, userId),
-              eq(notifications.status, status)
-            )
-          );
-      } else {
-        // Filter by userId only
-        query = db
-          .select()
-          .from(notifications)
-          .where(eq(notifications.userId, userId))
-          .orderBy(desc(notifications.createdAt))
-          .limit(limit)
-          .offset(offset);
-        
-        countQuery = db
-          .select({ count: sql<number>`count(*)` })
-          .from(notifications)
-          .where(eq(notifications.userId, userId));
-      }
+    // Add status filter if provided
+    if (status) {
+      query = query.where(eq(notifications.status, status));
     }
     
-    // Execute queries
-    const results = await query;
-    const countResult = await countQuery;
+    // Add tenant filter if provided
+    if (tenantId !== undefined) {
+      query = query.where(eq(notifications.tenantId, tenantId));
+    }
     
+    // Execute query
+    const results = await query;
+    
+    // Get total count
+    const countQuery = db
+      .select({ count: sql<number>`count(*)` })
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    
+    // Add status filter to count query if provided
+    if (status) {
+      countQuery.where(eq(notifications.status, status));
+    }
+    
+    // Add tenant filter to count query if provided
+    if (tenantId !== undefined) {
+      countQuery.where(eq(notifications.tenantId, tenantId));
+    }
+    
+    const countResult = await countQuery;
     const total = countResult[0]?.count || 0;
     
-    return {
-      notifications: results,
-      total,
-    };
+    return { notifications: results, total };
   } catch (error) {
     logger.error('Failed to get user notifications', {
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
       userId,
-      tenantId,
+      page,
+      limit,
+      status,
+      tenantId
     });
-    
-    return {
-      notifications: [],
-      total: 0,
-    };
+    return { notifications: [], total: 0 };
   }
 }
 
@@ -1759,7 +1685,7 @@ export async function cleanupInactiveWebSocketDevices(olderThan: Date): Promise<
 }
 
 /**
- * Send a batch notification to multiple users
+ * Send batch notification to multiple users
  */
 export async function sendBatchNotification(options: BatchNotificationOptions): Promise<{ success: number; failed: number }> {
   try {
