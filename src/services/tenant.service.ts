@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions } from '../db/schema';
+import { tenants, tenantRoleTemplates, roles, rolePermissions, permissions, userTenants } from '../db/schema';
 import { eq, and, ne, sql, isNull, inArray, or } from 'drizzle-orm';
 import type { Tenant, NewTenant, TenantRoleTemplate, NewTenantRoleTemplate } from '../db/schema';
 import { logger } from '../utils/observability';
@@ -379,7 +379,7 @@ export async function applyRoleTemplate(tenantId: string, templateId: string) {
       )
     );
   
-  let roleId: number;
+  let roleId: string;
   
   if (existingRole.length > 0) {
     // Update existing role
@@ -402,8 +402,7 @@ export async function applyRoleTemplate(tenantId: string, templateId: string) {
       .values({
         name: template.name,
         description: template.description,
-        tenantId: tenantId,
-        isDefault: template.isDefault || false
+        tenantId: tenantId
       })
       .returning();
     
@@ -426,7 +425,8 @@ export async function applyRoleTemplate(tenantId: string, templateId: string) {
     for (const perm of permissionRecords) {
       await db.insert(rolePermissions).values({
         roleId,
-        permissionId: perm.id
+        permissionId: perm.id,
+        tenantId
       });
     }
   }
@@ -526,4 +526,196 @@ export async function applyDefaultRoleTemplates(tenantId: string) {
   }
   
   return true;
+}
+
+/**
+ * Increment tenant usage count
+ */
+export async function incrementUsageCount(id: string): Promise<void> {
+  try {
+    await db
+      .update(tenants)
+      .set({
+        usageCount: sql`${tenants.usageCount} + 1`,
+        lastActivityAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(tenants.id, id));
+    
+    // Clear cache to ensure fresh data on next fetch
+    tenantCache.delete(id);
+  } catch (error) {
+    logger.error('Error incrementing tenant usage count', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: id
+    });
+  }
+}
+
+/**
+ * Check if user has access to tenant
+ */
+export async function userHasAccessToTenant(userId: string, tenantId: string): Promise<boolean> {
+  const result = await db
+    .select()
+    .from(userTenants)
+    .where(
+      and(
+        eq(userTenants.userId, userId),
+        eq(userTenants.tenantId, tenantId)
+      )
+    );
+  
+  return result.length > 0;
+}
+
+/**
+ * Add user to tenant
+ */
+export async function addUserToTenant(userId: string, tenantId: string, isPrimary: boolean = false): Promise<boolean> {
+  try {
+    // Check if user is already in tenant
+    const existing = await db
+      .select()
+      .from(userTenants)
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.tenantId, tenantId)
+        )
+      );
+    
+    if (existing.length > 0) {
+      // Update existing record if isPrimary is changing
+      if (existing[0].isPrimary !== isPrimary) {
+        await db
+          .update(userTenants)
+          .set({ isPrimary })
+          .where(
+            and(
+              eq(userTenants.userId, userId),
+              eq(userTenants.tenantId, tenantId)
+            )
+          );
+      }
+      return true;
+    }
+    
+    // If making this tenant primary, unset any existing primary tenant
+    if (isPrimary) {
+      await db
+        .update(userTenants)
+        .set({ isPrimary: false })
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.isPrimary, true)
+          )
+        );
+    }
+    
+    // Insert new record
+    await db
+      .insert(userTenants)
+      .values({
+        userId,
+        tenantId,
+        isPrimary,
+        status: 'active',
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+    
+    return true;
+  } catch (error) {
+    logger.error('Error adding user to tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      tenantId
+    });
+    return false;
+  }
+}
+
+/**
+ * Remove user from tenant
+ */
+export async function removeUserFromTenant(userId: string, tenantId: string): Promise<boolean> {
+  try {
+    await db
+      .delete(userTenants)
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.tenantId, tenantId)
+        )
+      );
+    
+    return true;
+  } catch (error) {
+    logger.error('Error removing user from tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      tenantId
+    });
+    return false;
+  }
+}
+
+/**
+ * Set user's primary tenant
+ */
+export async function setUserPrimaryTenant(userId: string, tenantId: string): Promise<boolean> {
+  try {
+    // First, unset any existing primary tenant
+    await db
+      .update(userTenants)
+      .set({ isPrimary: false })
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.isPrimary, true)
+        )
+      );
+    
+    // Check if user is in the tenant
+    const existing = await db
+      .select()
+      .from(userTenants)
+      .where(
+        and(
+          eq(userTenants.userId, userId),
+          eq(userTenants.tenantId, tenantId)
+        )
+      );
+    
+    if (existing.length > 0) {
+      // Update existing record
+      await db
+        .update(userTenants)
+        .set({ isPrimary: true })
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        );
+    } else {
+      // Add user to tenant as primary
+      await addUserToTenant(userId, tenantId, true);
+    }
+    
+    return true;
+  } catch (error) {
+    logger.error('Error setting primary tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId,
+      tenantId
+    });
+    return false;
+  }
 } 

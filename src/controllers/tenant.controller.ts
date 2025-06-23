@@ -1,67 +1,33 @@
 import type { Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import * as tenantService from '../services/tenant.service';
+import { isValidUlid } from '../utils/ulid';
+import { logger } from '../utils/observability';
 import { z } from 'zod';
-import { zValidator } from '@hono/zod-validator';
-import { UserService } from '../services/user.service';
-import { logger } from '../utils/observability/logger';
-
-const userService = new UserService();
-
-// Validation schemas
-export const createTenantSchema = z.object({
-  name: z.string().min(3).max(255),
-  domain: z.string().min(3).max(255),
-  settings: z.string().optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  metadata: z.record(z.any()).optional(),
-  branding: z.record(z.any()).optional(),
-  usageQuota: z.number().optional(),
-  parentId: z.number().optional(),
-  inheritSettings: z.boolean().optional(),
-});
-
-export const updateTenantSchema = z.object({
-  name: z.string().min(3).max(255).optional(),
-  domain: z.string().min(3).max(255).optional(),
-  settings: z.string().optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  metadata: z.record(z.any()).optional(),
-  branding: z.record(z.any()).optional(),
-  usageQuota: z.number().optional(),
-  parentId: z.number().optional(),
-  inheritSettings: z.boolean().optional(),
-});
 
 // OpenAPI schemas
 export const tenantSchema = z.object({
-  id: z.number(),
+  id: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }),
   name: z.string(),
-  slug: z.string(),
-  plan: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'suspended']),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  settings: z.record(z.any()).optional(),
-  metadata: z.record(z.any()).optional(),
-  parentId: z.number().nullable().optional(),
-  inheritSettings: z.boolean().optional(),
-  branding: z.object({
-    logo: z.string().url().optional(),
-    colors: z.object({
-      primary: z.string().optional(),
-      secondary: z.string().optional(),
-    }).optional(),
-  }).optional(),
+  domain: z.string(),
+  status: z.enum(['active', 'inactive', 'suspended']).default('active'),
+  settings: z.string().nullable().optional(),
+  metadata: z.record(z.any()).nullable().optional(),
+  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).nullable().optional(),
+  inheritSettings: z.boolean().default(true).optional(),
+  branding: z.record(z.any()).nullable().optional(),
+  usageQuota: z.number().optional(),
+  usageCount: z.number().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 
 export const tenantResponseSchema = z.object({
-  success: z.boolean(),
-  data: tenantSchema,
+  tenant: tenantSchema
 });
 
 export const tenantsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(tenantSchema),
+  tenants: z.array(tenantSchema)
 });
 
 export const tenantTreeResponseSchema = z.object({
@@ -73,431 +39,415 @@ export const tenantTreeResponseSchema = z.object({
   })
 });
 
+export const createTenantSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  domain: z.string().min(1, 'Domain is required'),
+  status: z.enum(['active', 'inactive']).default('active').optional(),
+  settings: z.string().or(z.record(z.any())).optional(),
+  metadata: z.record(z.any()).optional(),
+  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).optional(),
+  inheritSettings: z.boolean().default(true).optional(),
+  branding: z.record(z.any()).optional(),
+  usageQuota: z.number().optional(),
+});
+
+export const updateTenantSchema = z.object({
+  name: z.string().optional(),
+  domain: z.string().optional(),
+  status: z.enum(['active', 'inactive', 'suspended']).optional(),
+  settings: z.string().or(z.record(z.any())).optional(),
+  metadata: z.record(z.any()).optional(),
+  parentId: z.string().refine(isValidUlid, { message: 'Invalid ULID format' }).nullable().optional(),
+  inheritSettings: z.boolean().optional(),
+  branding: z.record(z.any()).optional(),
+  usageQuota: z.number().optional(),
+});
+
 export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
+  error: z.string()
 });
 
 export const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
+  success: z.boolean()
 });
 
-// Routes
 /**
  * Get all tenants
  */
-export async function getAllTenants(c: Context) {
+export const getAllTenants = async (c: Context) => {
   try {
-    const tenants = await tenantService.getAllTenants();
-    return c.json({
-      success: true,
-      data: tenants
-    });
+    // Check if we should include inactive tenants
+    const includeInactive = c.req.query('includeInactive') === 'true';
+    
+    const tenants = await tenantService.getAllTenants(includeInactive);
+    return c.json({ tenants });
   } catch (error) {
-    logger.error('Error getting all tenants', { error });
-    return c.json({ success: false, message: 'Failed to get tenants' }, 500);
+    logger.error('Error getting all tenants', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenants' });
   }
-}
+};
 
 /**
  * Get tenant by ID
  */
-export async function getTenantById(c: Context) {
+export const getTenantById = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    const id = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
-
-    const tenant = await tenantService.getTenantById(tenantId);
+    
+    const tenant = await tenantService.getTenantById(id);
+    
     if (!tenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
+      return c.json({ error: 'Tenant not found' }, 404);
     }
-
-    return c.json({
-      success: true,
-      data: tenant
-    });
+    
+    return c.json({ tenant });
   } catch (error) {
-    logger.error('Error getting tenant by ID', { error, tenantId: c.req.param('tenantId') });
-    return c.json({ success: false, message: 'Failed to get tenant' }, 500);
+    logger.error('Error getting tenant by ID', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenant' });
   }
-}
+};
 
 /**
  * Create a new tenant
  */
-export async function createTenant(c: Context) {
+export const createTenant = async (c: Context) => {
   try {
     const data = await c.req.json();
     
-    // Validate data
-    const validatedData = createTenantSchema.parse(data);
-    
-    // Check if parent tenant exists if parentId is provided
-    if (validatedData.parentId) {
-      const parentTenant = await tenantService.getTenantById(validatedData.parentId);
-      if (!parentTenant) {
-        return c.json({ success: false, message: 'Parent tenant not found' }, 404);
-      }
+    // Validate request body
+    const validationResult = createTenantSchema.safeParse(data);
+    if (!validationResult.success) {
+      return c.json({ error: validationResult.error.message }, 400);
     }
     
-    // Create tenant
-    const tenant = await tenantService.createTenant(validatedData);
+    // Convert settings to string if it's an object
+    const tenantData = {
+      ...validationResult.data,
+      settings: validationResult.data.settings ? 
+        (typeof validationResult.data.settings === 'string' ? 
+          validationResult.data.settings : 
+          JSON.stringify(validationResult.data.settings)) : 
+        null
+    };
     
-    return c.json({
-      success: true,
-      data: tenant
-    }, 201);
+    const tenant = await tenantService.createTenant(tenantData);
+    return c.json({ tenant }, 201);
   } catch (error) {
-    logger.error('Error creating tenant', { error });
-    
-    if (error instanceof z.ZodError) {
-      return c.json({ success: false, message: 'Validation error', errors: error.errors }, 400);
-    }
-    
-    return c.json({ success: false, message: 'Failed to create tenant' }, 500);
+    logger.error('Error creating tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new HTTPException(500, { message: 'Failed to create tenant' });
   }
-}
+};
 
 /**
  * Update a tenant
  */
-export async function updateTenant(c: Context) {
+export const updateTenant = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    const id = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
     
     const data = await c.req.json();
     
-    // Validate data
-    const validatedData = updateTenantSchema.parse(data);
-    
-    // Check if tenant exists
-    const existingTenant = await tenantService.getTenantById(tenantId);
-    if (!existingTenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    // Validate request body
+    const validationResult = updateTenantSchema.safeParse(data);
+    if (!validationResult.success) {
+      return c.json({ error: validationResult.error.message }, 400);
     }
     
-    // Check if parent tenant exists if parentId is provided
-    if (validatedData.parentId) {
-      // Prevent circular references
-      if (validatedData.parentId === tenantId) {
-        return c.json({ success: false, message: 'Tenant cannot be its own parent' }, 400);
-      }
-      
-      const parentTenant = await tenantService.getTenantById(validatedData.parentId);
-      if (!parentTenant) {
-        return c.json({ success: false, message: 'Parent tenant not found' }, 404);
-      }
-      
-      // Check if the new parent is not a descendant of this tenant (to prevent circular references)
-      const descendants = await tenantService.getTenantDescendants(tenantId);
-      if (descendants.some(descendant => descendant.id === validatedData.parentId)) {
-        return c.json({ success: false, message: 'Cannot set a descendant as parent (circular reference)' }, 400);
-      }
+    // Convert settings to string if it's an object
+    const tenantData = {
+      ...validationResult.data,
+      settings: validationResult.data.settings ? 
+        (typeof validationResult.data.settings === 'string' ? 
+          validationResult.data.settings : 
+          JSON.stringify(validationResult.data.settings)) : 
+        undefined
+    };
+    
+    const tenant = await tenantService.updateTenant(id, tenantData);
+    
+    if (!tenant) {
+      return c.json({ error: 'Tenant not found' }, 404);
     }
     
-    // Update tenant
-    const updatedTenant = await tenantService.updateTenant(tenantId, validatedData);
-    
-    return c.json({
-      success: true,
-      data: updatedTenant
-    });
+    return c.json({ tenant });
   } catch (error) {
-    logger.error('Error updating tenant', { error, tenantId: c.req.param('tenantId') });
-    
-    if (error instanceof z.ZodError) {
-      return c.json({ success: false, message: 'Validation error', errors: error.errors }, 400);
-    }
-    
-    return c.json({ success: false, message: 'Failed to update tenant' }, 500);
+    logger.error('Error updating tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to update tenant' });
   }
-}
+};
 
 /**
  * Delete a tenant
  */
-export async function deleteTenant(c: Context) {
+export const deleteTenant = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    const id = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ error: 'Invalid tenant ID format' }, 400);
     }
     
-    // Check if tenant exists
-    const existingTenant = await tenantService.getTenantById(tenantId);
-    if (!existingTenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    const result = await tenantService.deleteTenant(id);
+    
+    if (!result) {
+      return c.json({ error: 'Tenant not found' }, 404);
     }
     
-    // Delete tenant
-    await tenantService.deleteTenant(tenantId);
-    
-    return c.json({
-      success: true,
-      message: 'Tenant deleted successfully'
-    });
+    return c.json({ success: true });
   } catch (error) {
-    logger.error('Error deleting tenant', { error, tenantId: c.req.param('tenantId') });
-    
-    if (error instanceof Error && error.message.includes('child tenants')) {
-      return c.json({ success: false, message: error.message }, 400);
-    }
-    
-    return c.json({ success: false, message: 'Failed to delete tenant' }, 500);
+    logger.error('Error deleting tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to delete tenant' });
   }
-}
+};
 
 /**
- * Get tenant hierarchy (children)
+ * Get tenant children
  */
-export async function getTenantChildren(c: Context) {
+export const getTenantChildren = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
-    }
+    const id = c.req.param('id');
     
-    // Check if tenant exists
-    const existingTenant = await tenantService.getTenantById(tenantId);
-    if (!existingTenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
     // Get child tenants
-    const children = await tenantService.getChildTenants(tenantId);
-    
-    return c.json({
-      success: true,
-      data: children
-    });
+    const children = await tenantService.getChildTenants(id);
+    return c.json({ success: true, data: children });
   } catch (error) {
-    logger.error('Error getting tenant children', { error, tenantId: c.req.param('tenantId') });
-    return c.json({ success: false, message: 'Failed to get tenant children' }, 500);
+    logger.error('Error getting tenant children', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenant children' });
   }
-}
+};
 
 /**
- * Get tenant hierarchy (ancestors)
+ * Get tenant ancestors
  */
-export async function getTenantAncestors(c: Context) {
+export const getTenantAncestors = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
+    const id = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
-    // Check if tenant exists
-    const existingTenant = await tenantService.getTenantById(tenantId);
-    if (!existingTenant) {
+    const ancestors = await tenantService.getTenantAncestors(id);
+    return c.json({ success: true, data: ancestors });
+  } catch (error) {
+    logger.error('Error getting tenant ancestors', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenant ancestors' });
+  }
+};
+
+/**
+ * Get tenant tree (ancestors and descendants)
+ */
+export const getTenantTree = async (c: Context) => {
+  try {
+    const id = c.req.param('id');
+    
+    // Validate ULID format
+    if (!isValidUlid(id)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
+    }
+    
+    const tenant = await tenantService.getTenantById(id);
+    
+    if (!tenant) {
       return c.json({ success: false, message: 'Tenant not found' }, 404);
     }
     
-    // Get tenant ancestors
-    const ancestors = await tenantService.getTenantAncestors(tenantId);
-    
-    return c.json({
-      success: true,
-      data: ancestors
-    });
-  } catch (error) {
-    logger.error('Error getting tenant ancestors', { error, tenantId: c.req.param('tenantId') });
-    return c.json({ success: false, message: 'Failed to get tenant ancestors' }, 500);
-  }
-}
-
-/**
- * Get tenant hierarchy (full tree)
- */
-export async function getTenantTree(c: Context) {
-  try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
-    }
-    
-    // Check if tenant exists
-    const existingTenant = await tenantService.getTenantById(tenantId);
-    if (!existingTenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
-    }
-    
-    // Get tenant ancestors
-    const ancestors = await tenantService.getTenantAncestors(tenantId);
-    
-    // Get tenant descendants
-    const descendants = await tenantService.getTenantDescendants(tenantId);
+    const ancestors = await tenantService.getTenantAncestors(id);
+    const descendants = await tenantService.getTenantDescendants(id);
     
     return c.json({
       success: true,
       data: {
-        tenant: existingTenant,
+        tenant,
         ancestors,
         descendants
       }
     });
   } catch (error) {
-    logger.error('Error getting tenant tree', { error, tenantId: c.req.param('tenantId') });
-    return c.json({ success: false, message: 'Failed to get tenant tree' }, 500);
+    logger.error('Error getting tenant tree', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('id')
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve tenant tree' });
   }
-}
+};
 
 /**
  * Get root tenants (tenants without parents)
  */
-export async function getRootTenants(c: Context) {
+export const getRootTenants = async (c: Context) => {
   try {
     const rootTenants = await tenantService.getRootTenants();
-    
-    return c.json({
-      success: true,
-      data: rootTenants
-    });
+    return c.json({ success: true, data: rootTenants });
   } catch (error) {
-    logger.error('Error getting root tenants', { error });
-    return c.json({ success: false, message: 'Failed to get root tenants' }, 500);
+    logger.error('Error getting root tenants', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new HTTPException(500, { message: 'Failed to retrieve root tenants' });
   }
-}
+};
 
 /**
  * Add user to tenant
  */
-export async function addUserToTenant(c: Context) {
+export const addUserToTenant = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    if (isNaN(tenantId)) {
-      return c.json({ success: false, message: 'Invalid tenant ID' }, 400);
-    }
-
-    const { userId, isPrimary = false } = await c.req.json();
+    const tenantId = c.req.param('tenantId');
+    const userId = c.req.param('userId') || '';
+    const body = await c.req.json();
+    const isPrimary = body.isPrimary === true;
     
-    if (!userId || isNaN(parseInt(userId))) {
-      return c.json({ success: false, message: 'Invalid user ID' }, 400);
-    }
-    
-    // Check if tenant exists
-    const tenant = await tenantService.getTenantById(tenantId);
-    if (!tenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
-    // Check if user exists
-    const user = await userService.getUserById(parseInt(userId));
-    if (!user) {
-      return c.json({ success: false, message: 'User not found' }, 404);
+    if (!isValidUlid(userId)) {
+      return c.json({ success: false, message: 'Invalid user ID format' }, 400);
     }
     
     // Add user to tenant
-    const result = await userService.addUserToTenant(parseInt(userId), tenantId, isPrimary);
+    const result = await tenantService.addUserToTenant(userId, tenantId, isPrimary);
     
     if (result) {
       return c.json({
         success: true,
-        message: `User ${userId} added to tenant ${tenantId} successfully`
+        message: `User added to tenant successfully`
       });
     } else {
       return c.json({ success: false, message: 'Failed to add user to tenant' }, 500);
     }
   } catch (error) {
-    logger.error('Error adding user to tenant', { 
-      error, 
-      tenantId: c.req.param('tenantId')
+    logger.error('Error adding user to tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: c.req.param('tenantId'),
+      userId: c.req.param('userId')
     });
-    return c.json({ success: false, message: 'Failed to add user to tenant' }, 500);
+    throw new HTTPException(500, { message: 'Failed to add user to tenant' });
   }
-}
+};
 
 /**
  * Remove user from tenant
  */
-export async function removeUserFromTenant(c: Context) {
+export const removeUserFromTenant = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const userId = parseInt(c.req.param('userId'));
+    const tenantId = c.req.param('tenantId');
+    const userId = c.req.param('userId');
     
-    if (isNaN(tenantId) || isNaN(userId)) {
-      return c.json({ success: false, message: 'Invalid tenant or user ID' }, 400);
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
-    // Check if tenant exists
-    const tenant = await tenantService.getTenantById(tenantId);
-    if (!tenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
-    }
-    
-    // Check if user exists
-    const user = await userService.getUserById(userId);
-    if (!user) {
-      return c.json({ success: false, message: 'User not found' }, 404);
+    if (!isValidUlid(userId)) {
+      return c.json({ success: false, message: 'Invalid user ID format' }, 400);
     }
     
     // Remove user from tenant
-    const result = await userService.removeUserFromTenant(userId, tenantId);
+    const result = await tenantService.removeUserFromTenant(userId, tenantId);
     
     if (result) {
       return c.json({
         success: true,
-        message: `User ${userId} removed from tenant ${tenantId} successfully`
+        message: `User removed from tenant successfully`
       });
     } else {
       return c.json({ success: false, message: 'Failed to remove user from tenant' }, 500);
     }
   } catch (error) {
-    logger.error('Error removing user from tenant', { 
-      error, 
+    logger.error('Error removing user from tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
       tenantId: c.req.param('tenantId'),
       userId: c.req.param('userId')
     });
-    return c.json({ success: false, message: 'Failed to remove user from tenant' }, 500);
+    throw new HTTPException(500, { message: 'Failed to remove user from tenant' });
   }
-}
+};
 
 /**
  * Set user's primary tenant
  */
-export async function setUserPrimaryTenant(c: Context) {
+export const setUserPrimaryTenant = async (c: Context) => {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const userId = parseInt(c.req.param('userId'));
+    const tenantId = c.req.param('tenantId');
+    const userId = c.req.param('userId');
     
-    if (isNaN(tenantId) || isNaN(userId)) {
-      return c.json({ success: false, message: 'Invalid tenant or user ID' }, 400);
+    // Validate ULID format
+    if (!isValidUlid(tenantId)) {
+      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
     }
     
-    // Check if tenant exists
-    const tenant = await tenantService.getTenantById(tenantId);
-    if (!tenant) {
-      return c.json({ success: false, message: 'Tenant not found' }, 404);
-    }
-    
-    // Check if user exists
-    const user = await userService.getUserById(userId);
-    if (!user) {
-      return c.json({ success: false, message: 'User not found' }, 404);
+    if (!isValidUlid(userId)) {
+      return c.json({ success: false, message: 'Invalid user ID format' }, 400);
     }
     
     // Set primary tenant
-    const result = await userService.setUserPrimaryTenant(userId, tenantId);
+    const result = await tenantService.setUserPrimaryTenant(userId, tenantId);
     
     if (result) {
       return c.json({
         success: true,
-        message: `Tenant ${tenantId} set as primary for user ${userId} successfully`
+        message: `Tenant set as primary for user successfully`
       });
     } else {
       return c.json({ success: false, message: 'Failed to set primary tenant' }, 500);
     }
   } catch (error) {
-    logger.error('Error setting primary tenant', { 
-      error, 
+    logger.error('Error setting primary tenant', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
       tenantId: c.req.param('tenantId'),
       userId: c.req.param('userId')
     });
-    return c.json({ success: false, message: 'Failed to set primary tenant' }, 500);
+    throw new HTTPException(500, { message: 'Failed to set primary tenant' });
   }
-}
+}; 
