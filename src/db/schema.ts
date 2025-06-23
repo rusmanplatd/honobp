@@ -352,8 +352,6 @@ export type NewOAuthDeviceCode = typeof oauthDeviceCodes.$inferInsert;
 // MFA Settings
 export const mfaSettings = pgTable('mfa_settings', {
   id: varchar('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
   userId: varchar('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(false),
   required: boolean('required').notNull().default(false),
@@ -361,6 +359,8 @@ export const mfaSettings = pgTable('mfa_settings', {
   backupCodes: jsonb('backup_codes'),
   rememberDeviceToken: varchar('remember_device_token', { length: 64 }),
   rememberDeviceExpires: timestamp('remember_device_expires'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
 // TOTP (Time-based One-Time Password) for MFA
