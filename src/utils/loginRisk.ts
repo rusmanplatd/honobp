@@ -23,7 +23,7 @@ const getRiskThreshold = (): number => {
 };
 
 interface LoginHistoryEntry {
-  userId: number;
+  userId: string;
   success: boolean;
   ipAddress: string | null;
   userAgent: string | null;
@@ -43,7 +43,7 @@ interface LoginHistoryEntry {
  * @returns Risk score and factors that contributed to it
  */
 export async function calculateLoginRisk(
-  userId: number,
+  userId: string,
   ipAddress: string,
   userAgent: string,
   geoLocation?: { country?: string; region?: string; city?: string }
@@ -178,7 +178,7 @@ export function requiresAdditionalVerification(riskScore: number): boolean {
  * @param geoLocation Geographic location data (if available)
  */
 export async function recordLoginAttempt(
-  userId: number,
+  userId: string,
   success: boolean,
   ipAddress: string,
   userAgent: string,

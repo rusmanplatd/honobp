@@ -51,8 +51,8 @@ export interface PublicKeyCredentialRequestOptions {
 }
 
 export interface WebAuthnCredential {
-  id: number;
-  userId: number;
+  id: string;
+  userId: string;
   credentialId: string;
   publicKey: string;
   counter: number;
@@ -63,8 +63,8 @@ export interface WebAuthnCredential {
 }
 
 export interface WebAuthnChallenge {
-  id: number;
-  userId: number | null;
+  id: string;
+  userId: string | null;
   challenge: string;
   expiresAt: Date;
   createdAt: Date;
@@ -80,7 +80,7 @@ const challengeTimeout = 5 * 60 * 1000; // 5 minutes
  * Generate registration options for a user
  */
 export async function generateRegistrationOptions(
-  userId: number,
+  userId: string,
   username: string,
   displayName: string,
   options: {
@@ -148,7 +148,7 @@ export async function generateRegistrationOptions(
  * Verify registration response and store credential
  */
 export async function verifyRegistration(
-  userId: number,
+  userId: string,
   credentialName: string,
   credential: {
     id: string;
@@ -300,7 +300,7 @@ export async function verifyAuthentication(
       userHandle?: string;
     };
   }
-): Promise<{ userId: number; credentialId: string }> {
+): Promise<{ userId: string; credentialId: string }> {
   try {
     // Verify challenge
     const clientData = JSON.parse(
@@ -361,7 +361,7 @@ export async function verifyAuthentication(
 /**
  * Get all credentials for a user
  */
-export async function getUserCredentials(userId: number): Promise<WebAuthnCredential[]> {
+export async function getUserCredentials(userId: string): Promise<WebAuthnCredential[]> {
   try {
     const credentials = await db.query.webauthnCredentials.findMany({
       where: eq(webauthnCredentials.userId, userId),
@@ -400,7 +400,7 @@ export async function getCredentialById(credentialId: string): Promise<WebAuthnC
 /**
  * Rename a credential
  */
-export async function renameCredential(credentialId: string, userId: number, name: string): Promise<WebAuthnCredential | null> {
+export async function renameCredential(credentialId: string, userId: string, name: string): Promise<WebAuthnCredential | null> {
   try {
     // Check if credential exists and belongs to user
     const credential = await db.query.webauthnCredentials.findFirst({
@@ -438,7 +438,7 @@ export async function renameCredential(credentialId: string, userId: number, nam
 /**
  * Delete a credential
  */
-export async function deleteCredential(credentialId: string, userId: number): Promise<boolean> {
+export async function deleteCredential(credentialId: string, userId: string): Promise<boolean> {
   try {
     const result = await db
       .delete(webauthnCredentials)
@@ -464,7 +464,7 @@ export async function deleteCredential(credentialId: string, userId: number): Pr
 /**
  * Generate a new challenge
  */
-async function generateChallenge(userId: number | null): Promise<string> {
+async function generateChallenge(userId: string | null): Promise<string> {
   try {
     // Generate a random challenge
     const challenge = nanoid(32);
@@ -491,7 +491,7 @@ async function generateChallenge(userId: number | null): Promise<string> {
 /**
  * Get the latest challenge for a user
  */
-async function getLatestChallenge(userId: number | null): Promise<WebAuthnChallenge | null> {
+async function getLatestChallenge(userId: string | null): Promise<WebAuthnChallenge | null> {
   try {
     const challenge = await db.query.webauthnChallenges.findFirst({
       where: userId !== null 

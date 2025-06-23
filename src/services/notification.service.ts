@@ -59,7 +59,7 @@ export enum NotificationDeliveryStatus {
 }
 
 export interface CreateNotificationOptions {
-  userId: number;
+  userId: string;
   tenantId?: number;
   templateId?: number;
   title: string;
@@ -71,7 +71,7 @@ export interface CreateNotificationOptions {
 }
 
 export interface SendNotificationOptions {
-  userId: number;
+  userId: string;
   tenantId?: number;
   templateId?: number;
   title: string;
@@ -83,14 +83,14 @@ export interface SendNotificationOptions {
 }
 
 export interface RenderTemplateOptions {
-  templateId: number;
+  templateId: string;
   data: Record<string, any>;
 }
 
 export interface BatchNotificationOptions {
-  userIds: number[];
-  tenantId?: number;
-  templateId?: number;
+  userIds: string[];
+  tenantId?: string;
+  templateId?: string;
   title: string;
   content: string;
   type: NotificationType;
@@ -124,7 +124,7 @@ logger.info('Notification service initialized');
  * @returns The created notification
  */
 export async function createNotification(
-  userId: number,
+  userId: string,
   title: string,
   message: string,
   type: 'info' | 'warning' | 'error' | 'success' = 'info',
@@ -180,7 +180,7 @@ export async function createNotification(
  * @returns Array of notifications
  */
 export async function getNotifications(
-  userId: number,
+  userId: string,
   limit: number = 10,
   offset: number = 0,
   includeRead: boolean = true
@@ -213,7 +213,7 @@ export async function getNotifications(
  * @param userId User ID
  * @returns Count of unread notifications
  */
-export async function getUnreadCount(userId: number): Promise<number> {
+export async function getUnreadCount(userId: string): Promise<number> {
   try {
     const result = await db
       .select({ count: sql<number>`count(*)` })
@@ -242,7 +242,7 @@ export async function getUnreadCount(userId: number): Promise<number> {
  * @param userId User ID
  * @returns Whether the operation was successful
  */
-export async function markAsRead(notificationId: number, userId: number): Promise<boolean> {
+export async function markAsRead(notificationId: string, userId: string): Promise<boolean> {
   try {
     const result = await db
       .update(notifications)
@@ -275,7 +275,7 @@ export async function markAsRead(notificationId: number, userId: number): Promis
  * @param userId User ID
  * @returns Number of notifications marked as read
  */
-export async function markAllAsRead(userId: number): Promise<number> {
+export async function markAllAsRead(userId: string): Promise<number> {
   try {
     const now = new Date();
     const result = await db
@@ -309,7 +309,7 @@ export async function markAllAsRead(userId: number): Promise<number> {
  * @param userId User ID
  * @returns Whether the operation was successful
  */
-export async function deleteNotification(notificationId: number, userId: number): Promise<boolean> {
+export async function deleteNotification(notificationId: string, userId: string): Promise<boolean> {
   try {
     const result = await db
       .delete(notifications)
@@ -337,7 +337,7 @@ export async function deleteNotification(notificationId: number, userId: number)
  * @param userId User ID
  * @returns Number of notifications deleted
  */
-export async function deleteAllNotifications(userId: number): Promise<number> {
+export async function deleteAllNotifications(userId: string): Promise<number> {
   try {
     const result = await db
       .delete(notifications)
@@ -529,7 +529,7 @@ export async function sendNotification(options: SendNotificationOptions): Promis
 /**
  * Get user's notification preferences
  */
-export async function getUserNotificationPreferences(userId: number, tenantId?: number): Promise<NotificationPreference[]> {
+export async function getUserNotificationPreferences(userId: string, tenantId?: number): Promise<NotificationPreference[]> {
   try {
     let query;
     
@@ -591,7 +591,7 @@ export function isChannelEnabledForUser(
 /**
  * Send email notification
  */
-export async function sendEmailNotification(userId: number, subject: string, content: string): Promise<boolean> {
+export async function sendEmailNotification(userId: string, subject: string, content: string): Promise<boolean> {
   try {
     // Get user email
     const user = await db.query.users.findFirst({
@@ -621,7 +621,7 @@ export async function sendEmailNotification(userId: number, subject: string, con
 /**
  * Send SMS notification
  */
-export async function sendSMSNotification(userId: number, content: string): Promise<boolean> {
+export async function sendSMSNotification(userId: string, content: string): Promise<boolean> {
   try {
     // Get user's SMS device
     const smsDevice = await db.query.smsDevices.findFirst({
@@ -649,7 +649,7 @@ export async function sendSMSNotification(userId: number, content: string): Prom
 /**
  * Send push notification (placeholder)
  */
-export async function sendPushNotification(userId: number, title: string, content: string): Promise<boolean> {
+export async function sendPushNotification(userId: string, title: string, content: string): Promise<boolean> {
   try {
     // Get user's push notification devices
     const devices = await getUserPushDevices(userId);
@@ -677,7 +677,7 @@ export async function sendPushNotification(userId: number, title: string, conten
 /**
  * Get user's push notification devices
  */
-export async function getUserPushDevices(userId: number): Promise<any[]> {
+export async function getUserPushDevices(userId: string): Promise<any[]> {
   try {
     // Query the database for user's push notification devices
     const devices = await db.select().from(notificationChannels)
@@ -978,7 +978,7 @@ export async function sendWebPushNotification(subscription: string, payload: any
 /**
  * Send WebSocket notification
  */
-export function sendWebSocketNotification(userId: number, notification: Notification): boolean {
+export function sendWebSocketNotification(userId: string, notification: Notification): boolean {
   try {
     // Send notification via WebSocket
     webSocketManager.sendNotificationToUser(userId, {
@@ -1004,7 +1004,7 @@ export function sendWebSocketNotification(userId: number, notification: Notifica
  * Send notification to all users in a tenant
  */
 export async function sendTenantNotification(
-  tenantId: number,
+  tenantId: string,
   title: string,
   content: string,
   type: NotificationType = NotificationType.INFO,
@@ -1059,7 +1059,7 @@ export async function sendTenantNotification(
  * Get user's notifications
  */
 export async function getUserNotifications(
-  userId: number, 
+  userId: string, 
   page = 1, 
   limit = 10, 
   status?: NotificationStatus,
@@ -1207,7 +1207,7 @@ export async function getUserNotifications(
 /**
  * Mark notification as read
  */
-export async function markNotificationAsRead(id: number, userId: number, tenantId?: number): Promise<boolean> {
+export async function markNotificationAsRead(id: string, userId: string, tenantId?: string): Promise<boolean> {
   try {
     let result;
     
@@ -1262,7 +1262,7 @@ export async function markNotificationAsRead(id: number, userId: number, tenantI
 /**
  * Mark all notifications as read
  */
-export async function markAllNotificationsAsRead(userId: number, tenantId?: number): Promise<boolean> {
+export async function markAllNotificationsAsRead(userId: string, tenantId?: number): Promise<boolean> {
   try {
     if (tenantId !== undefined) {
       await db
@@ -1312,7 +1312,7 @@ export async function markAllNotificationsAsRead(userId: number, tenantId?: numb
 /**
  * Delete notification
  */
-export async function deleteNotification(id: number, userId: number, tenantId?: number): Promise<boolean> {
+export async function deleteNotification(id: string, userId: string, tenantId?: string): Promise<boolean> {
   try {
     let result;
     
@@ -1453,7 +1453,7 @@ export async function createNotificationTemplate(template: NewNotificationTempla
  * Update notification template
  */
 export async function updateNotificationTemplate(
-  id: number, 
+  id: string, 
   template: Partial<NotificationTemplate>
 ): Promise<NotificationTemplate | null> {
   try {
@@ -1479,7 +1479,7 @@ export async function updateNotificationTemplate(
 /**
  * Delete notification template
  */
-export async function deleteNotificationTemplate(id: number): Promise<boolean> {
+export async function deleteNotificationTemplate(id: string): Promise<boolean> {
   try {
     await db.delete(notificationTemplates)
       .where(eq(notificationTemplates.id, id));
@@ -1498,7 +1498,7 @@ export async function deleteNotificationTemplate(id: number): Promise<boolean> {
 /**
  * Get user's notification channels
  */
-export async function getUserNotificationChannels(userId: number): Promise<DbNotificationChannel[]> {
+export async function getUserNotificationChannels(userId: string): Promise<DbNotificationChannel[]> {
   try {
     return await db.select()
       .from(notificationChannels)
@@ -1517,11 +1517,11 @@ export async function getUserNotificationChannels(userId: number): Promise<DbNot
  * Update notification preferences
  */
 export async function updateNotificationPreferences(
-  userId: number,
+  userId: string,
   category: string,
   channels: string[],
   enabled: boolean,
-  tenantId?: number
+  tenantId?: string
 ): Promise<NotificationPreference | null> {
   try {
     // Check if preference already exists
@@ -1593,7 +1593,7 @@ export async function updateNotificationPreferences(
 /**
  * Get unread notification count
  */
-export async function getUnreadNotificationCount(userId: number, tenantId?: number): Promise<number> {
+export async function getUnreadNotificationCount(userId: string, tenantId?: number): Promise<number> {
   try {
     let result;
     
@@ -1681,7 +1681,7 @@ export async function registerWebSocketDevice(device: NewNotificationWebsocketDe
  * Update WebSocket device
  */
 export async function updateWebSocketDevice(
-  id: number, 
+  id: string, 
   updates: Partial<NotificationWebsocketDevice>
 ): Promise<NotificationWebsocketDevice | null> {
   try {
@@ -1707,7 +1707,7 @@ export async function updateWebSocketDevice(
 /**
  * Unregister WebSocket device
  */
-export async function unregisterWebSocketDevice(deviceToken: string, userId: number): Promise<boolean> {
+export async function unregisterWebSocketDevice(deviceToken: string, userId: string): Promise<boolean> {
   try {
     await db.delete(notificationWebsocketDevices)
       .where(
@@ -1732,7 +1732,7 @@ export async function unregisterWebSocketDevice(deviceToken: string, userId: num
 /**
  * Get user's WebSocket devices
  */
-export async function getUserWebSocketDevices(userId: number): Promise<NotificationWebsocketDevice[]> {
+export async function getUserWebSocketDevices(userId: string): Promise<NotificationWebsocketDevice[]> {
   try {
     return await db.select()
       .from(notificationWebsocketDevices)

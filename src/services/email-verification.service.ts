@@ -9,7 +9,7 @@ import { env } from '../config/env';
 /**
  * Generate a verification token for a user
  */
-export async function generateVerificationToken(userId: number): Promise<string | null> {
+export async function generateVerificationToken(userId: string): Promise<string | null> {
   try {
     // Get the user
     const user = await db.query.users.findFirst({
@@ -50,7 +50,7 @@ export async function generateVerificationToken(userId: number): Promise<string 
 /**
  * Send verification email to user
  */
-export async function sendVerificationEmail(userId: number, verificationUrl: string): Promise<boolean> {
+export async function sendVerificationEmail(userId: string, verificationUrl: string): Promise<boolean> {
   try {
     // Get the user
     const user = await db.query.users.findFirst({
@@ -142,7 +142,7 @@ export async function verifyEmail(token: string): Promise<boolean> {
 /**
  * Check if user's email is verified
  */
-export async function isEmailVerified(userId: number): Promise<boolean> {
+export async function isEmailVerified(userId: string): Promise<boolean> {
   try {
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
@@ -165,7 +165,7 @@ export async function isEmailVerified(userId: number): Promise<boolean> {
 /**
  * Resend verification email
  */
-export async function resendVerificationEmail(userId: number, verificationUrl: string): Promise<boolean> {
+export async function resendVerificationEmail(userId: string, verificationUrl: string): Promise<boolean> {
   try {
     // Invalidate any existing token
     const token = await generateVerificationToken(userId);

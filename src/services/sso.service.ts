@@ -24,7 +24,7 @@ import { logger } from '../utils/observability';
 /**
  * Get all SSO providers for a tenant
  */
-export async function getProvidersByTenantId(tenantId: number) {
+export async function getProvidersByTenantId(tenantId: string) {
   return await db.select().from(ssoProviders)
     .where(and(
       eq(ssoProviders.tenantId, tenantId),
@@ -35,7 +35,7 @@ export async function getProvidersByTenantId(tenantId: number) {
 /**
  * Get SSO provider by ID
  */
-export async function getProviderById(id: number) {
+export async function getProviderById(id: string) {
   const result = await db.select().from(ssoProviders).where(eq(ssoProviders.id, id));
   return result[0] || null;
 }
@@ -43,7 +43,7 @@ export async function getProviderById(id: number) {
 /**
  * Get SSO provider by tenant and provider name
  */
-export async function getProviderByName(tenantId: number, provider: string) {
+export async function getProviderByName(tenantId: string, provider: string) {
   const result = await db.select().from(ssoProviders).where(
     and(
       eq(ssoProviders.tenantId, tenantId),
@@ -58,7 +58,7 @@ export async function getProviderByName(tenantId: number, provider: string) {
  * Create a new SSO provider
  */
 export async function createProvider(data: {
-  tenantId: number;
+  tenantId: string;
   name: string;
   provider: string;
   clientId: string;
@@ -104,7 +104,7 @@ export async function createProvider(data: {
 /**
  * Update an SSO provider
  */
-export async function updateProvider(id: number, data: Partial<{
+export async function updateProvider(id: string, data: Partial<{
   name: string;
   clientId: string;
   clientSecret: string;
@@ -160,7 +160,7 @@ export async function updateProvider(id: number, data: Partial<{
 /**
  * Delete an SSO provider
  */
-export async function deleteProvider(id: number) {
+export async function deleteProvider(id: string) {
   const result = await db.delete(ssoProviders)
     .where(eq(ssoProviders.id, id))
     .returning();
@@ -171,7 +171,7 @@ export async function deleteProvider(id: number) {
 /**
  * Find user by external ID and provider
  */
-export async function findUserByExternalId(externalId: string, provider: string, tenantId: number) {
+export async function findUserByExternalId(externalId: string, provider: string, tenantId: string) {
   const result = await db.select().from(users).where(
     and(
       eq(users.externalId, externalId),
@@ -186,7 +186,7 @@ export async function findUserByExternalId(externalId: string, provider: string,
  * Handle SSO authentication
  */
 export async function handleSSOAuth(
-  tenantId: number,
+  tenantId: string,
   provider: string,
   externalId: string,
   email: string,
@@ -271,7 +271,7 @@ export async function handleSSOAuth(
 /**
  * Get provider configuration
  */
-export async function getProviderConfig(providerId: number) {
+export async function getProviderConfig(providerId: string) {
   const provider = await getProviderById(providerId);
   if (!provider) return null;
   
@@ -290,8 +290,8 @@ export async function getProviderConfig(providerId: number) {
  * Generate OAuth authorization URL
  */
 export async function generateAuthorizationUrl(
-  tenantId: number, 
-  providerId: number, 
+  tenantId: string, 
+  providerId: string, 
   redirectUrl: string
 ) {
   const provider = await getProviderById(providerId);
@@ -526,7 +526,7 @@ export async function deleteState(state: string) {
 /**
  * Discover and update provider endpoints from OIDC discovery URL
  */
-export async function discoverAndUpdateProviderEndpoints(providerId: number) {
+export async function discoverAndUpdateProviderEndpoints(providerId: string) {
   const provider = await getProviderById(providerId);
   if (!provider || !provider.isOidc || !provider.issuerUrl) {
     throw new Error('Provider is not an OIDC provider or missing issuer URL');
@@ -554,7 +554,7 @@ export async function discoverAndUpdateProviderEndpoints(providerId: number) {
 /**
  * Handle OIDC logout
  */
-export async function handleLogout(userId: number, providerId: number) {
+export async function handleLogout(userId: string, providerId: string) {
   const provider = await getProviderById(providerId);
   if (!provider || !provider.isOidc) {
     // For non-OIDC providers, just return null
@@ -586,8 +586,8 @@ export async function handleLogout(userId: number, providerId: number) {
  * Generate OAuth implicit flow URL
  */
 export async function generateImplicitFlowUrl(
-  tenantId: number, 
-  providerId: number, 
+  tenantId: string, 
+  providerId: string, 
   redirectUrl: string
 ) {
   const provider = await getProviderById(providerId);
@@ -653,8 +653,8 @@ export async function generateImplicitFlowUrl(
  * Initialize device flow
  */
 export async function initializeDeviceFlow(
-  tenantId: number,
-  providerId: number,
+  tenantId: string,
+  providerId: string,
   scope: string = ''
 ) {
   const provider = await getProviderById(providerId);
@@ -718,7 +718,7 @@ export async function initializeDeviceFlow(
  * Check device flow status and complete authentication if authorized
  */
 export async function checkDeviceFlowStatus(
-  tenantId: number,
+  tenantId: string,
   userCode: string
 ) {
   // Get device code from database
@@ -992,7 +992,7 @@ export async function handleImplicitCallback(
  * Revoke OAuth token
  */
 export async function revokeToken(
-  providerId: number,
+  providerId: string,
   token: string,
   tokenType: 'access_token' | 'refresh_token' = 'access_token'
 ): Promise<boolean> {
@@ -1024,7 +1024,7 @@ export async function revokeToken(
  * Refresh an access token
  */
 export async function refreshAccessToken(
-  providerId: number,
+  providerId: string,
   refreshToken: string
 ): Promise<any> {
   const provider = await getProviderById(providerId);
@@ -1055,7 +1055,7 @@ export async function refreshAccessToken(
 /**
  * Get supported flows for a provider
  */
-export async function getProviderSupportedFlows(providerId: number): Promise<string[]> {
+export async function getProviderSupportedFlows(providerId: string): Promise<string[]> {
   const provider = await getProviderById(providerId);
   if (!provider) {
     throw new Error('Provider not found');
@@ -1068,7 +1068,7 @@ export async function getProviderSupportedFlows(providerId: number): Promise<str
  * Update supported flows for a provider
  */
 export async function updateProviderSupportedFlows(
-  providerId: number, 
+  providerId: string, 
   flows: string[]
 ): Promise<boolean> {
   const validFlows = [

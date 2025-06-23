@@ -15,7 +15,7 @@ export async function comparePassword(password: string, hash: string): Promise<b
 }
 
 // Generate JWT token
-export function generateToken(user: { id: number, email: string }): string {
+export function generateToken(user: { id: string, email: string }): string {
   return jwt.sign(
     { 
       id: user.id,

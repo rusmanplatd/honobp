@@ -21,7 +21,7 @@ export interface PermissionCheckResult {
  * @returns Permission check result with details
  */
 export async function checkResourceAccess(
-  userId: number,
+  userId: string,
   resource: string,
   action: string,
   context: Record<string, any> = {},
@@ -144,11 +144,11 @@ export async function checkResourceAccess(
  * @returns Permission check result
  */
 export async function checkCrossUserAccess(
-  userId: number,
-  ownerId: number,
+  userId: string,
+  ownerId: string,
   resource: string,
   action: string,
-  tenantId?: number
+  tenantId?: string
 ): Promise<PermissionCheckResult> {
   // If the user is the owner, use simple ownership check
   if (userId === ownerId) {
@@ -197,9 +197,9 @@ export async function checkCrossUserAccess(
  * @returns Permission check result
  */
 export async function checkCrossTenantAccess(
-  userId: number,
-  userTenantId: number,
-  resourceTenantId: number,
+  userId: string,
+  userTenantId: string,
+  resourceTenantId: string,
   resource: string,
   action: string
 ): Promise<PermissionCheckResult> {

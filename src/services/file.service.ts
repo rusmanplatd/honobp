@@ -477,7 +477,7 @@ export async function getFileMetadata(fileId: string): Promise<FileMetadata | nu
  */
 export async function checkFileAccess(
   fileId: string,
-  userId: number,
+  userId: string,
   requiredPermission: string,
   tenantId?: number
 ): Promise<boolean> {

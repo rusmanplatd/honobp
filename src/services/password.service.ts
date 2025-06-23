@@ -105,7 +105,7 @@ export async function verifyPassword(password: string, hashedPassword: string): 
  * Check if password needs to be changed
  */
 export async function isPasswordChangeRequired(
-  userId: number,
+  userId: string,
   customPolicy?: Partial<typeof PASSWORD_POLICY>
 ): Promise<boolean> {
   const policy = { ...PASSWORD_POLICY, ...customPolicy };
@@ -205,7 +205,7 @@ export async function recordFailedLoginAttempt(
 /**
  * Reset failed login attempts
  */
-export async function resetFailedLoginAttempts(userId: number): Promise<void> {
+export async function resetFailedLoginAttempts(userId: string): Promise<void> {
   try {
     await db.update(users)
       .set({
@@ -224,7 +224,7 @@ export async function resetFailedLoginAttempts(userId: number): Promise<void> {
 /**
  * Check if account is locked
  */
-export async function isAccountLocked(userId: number): Promise<boolean> {
+export async function isAccountLocked(userId: string): Promise<boolean> {
   try {
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
@@ -412,7 +412,7 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
  * Change password
  */
 export async function changePassword(
-  userId: number, 
+  userId: string, 
   currentPassword: string, 
   newPassword: string
 ): Promise<{ success: boolean; message?: string }> {
@@ -472,7 +472,7 @@ export async function changePassword(
 /**
  * Require password reset on next login
  */
-export async function requirePasswordReset(userId: number): Promise<boolean> {
+export async function requirePasswordReset(userId: string): Promise<boolean> {
   try {
     await db.update(users)
       .set({

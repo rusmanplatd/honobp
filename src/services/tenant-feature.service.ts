@@ -5,8 +5,8 @@ import { logger } from '../utils/observability';
 import * as tenantService from './tenant.service';
 
 export interface TenantFeatureFlag {
-  id: number;
-  tenantId: number;
+  id: string;
+  tenantId: string;
   featureKey: string;
   enabled: boolean;
   config: Record<string, any>;
@@ -19,7 +19,7 @@ export class TenantFeatureService {
   /**
    * Get all feature flags for a tenant
    */
-  async getTenantFeatureFlags(tenantId: number, includeInherited = true): Promise<TenantFeatureFlag[]> {
+  async getTenantFeatureFlags(tenantId: string, includeInherited = true): Promise<TenantFeatureFlag[]> {
     try {
       // Get direct tenant feature flags
       const featureFlags = await db
@@ -67,7 +67,7 @@ export class TenantFeatureService {
   /**
    * Get a specific feature flag for a tenant
    */
-  async getTenantFeatureFlag(tenantId: number, featureKey: string, includeInherited = true): Promise<TenantFeatureFlag | null> {
+  async getTenantFeatureFlag(tenantId: string, featureKey: string, includeInherited = true): Promise<TenantFeatureFlag | null> {
     try {
       // Try to get direct tenant feature flag
       const featureFlag = await db
@@ -118,7 +118,7 @@ export class TenantFeatureService {
   /**
    * Check if a feature is enabled for a tenant
    */
-  async isFeatureEnabled(tenantId: number, featureKey: string, defaultValue = false): Promise<boolean> {
+  async isFeatureEnabled(tenantId: string, featureKey: string, defaultValue = false): Promise<boolean> {
     try {
       const featureFlag = await this.getTenantFeatureFlag(tenantId, featureKey, true);
       
@@ -140,7 +140,7 @@ export class TenantFeatureService {
   /**
    * Get feature configuration for a tenant
    */
-  async getFeatureConfig(tenantId: number, featureKey: string): Promise<Record<string, any>> {
+  async getFeatureConfig(tenantId: string, featureKey: string): Promise<Record<string, any>> {
     try {
       const featureFlag = await this.getTenantFeatureFlag(tenantId, featureKey, true);
       
@@ -162,7 +162,7 @@ export class TenantFeatureService {
   /**
    * Set a feature flag for a tenant
    */
-  async setFeatureFlag(tenantId: number, featureKey: string, enabled: boolean, config = {}): Promise<TenantFeatureFlag | null> {
+  async setFeatureFlag(tenantId: string, featureKey: string, enabled: boolean, config = {}): Promise<TenantFeatureFlag | null> {
     try {
       // Check if feature flag already exists
       const existingFlag = await db
@@ -217,7 +217,7 @@ export class TenantFeatureService {
   /**
    * Delete a feature flag for a tenant
    */
-  async deleteFeatureFlag(tenantId: number, featureKey: string): Promise<boolean> {
+  async deleteFeatureFlag(tenantId: string, featureKey: string): Promise<boolean> {
     try {
       await db
         .delete(tenantFeatureFlags)
@@ -243,7 +243,7 @@ export class TenantFeatureService {
    * Bulk set feature flags for a tenant
    */
   async bulkSetFeatureFlags(
-    tenantId: number, 
+    tenantId: string, 
     flags: Record<string, boolean | { enabled: boolean; config?: Record<string, any> }>
   ): Promise<TenantFeatureFlag[]> {
     try {
@@ -279,7 +279,7 @@ export class TenantFeatureService {
   /**
    * Get features that are overridden from parent
    */
-  async getOverriddenFeatures(tenantId: number): Promise<any[]> {
+  async getOverriddenFeatures(tenantId: string): Promise<any[]> {
     try {
       // Get tenant to check if it has a parent
       const tenant = await tenantService.getTenantById(tenantId);
@@ -332,7 +332,7 @@ export class TenantFeatureService {
   /**
    * Reset feature flag to inherit from parent
    */
-  async resetFeatureFlag(tenantId: number, featureKey: string): Promise<TenantFeatureFlag | null> {
+  async resetFeatureFlag(tenantId: string, featureKey: string): Promise<TenantFeatureFlag | null> {
     try {
       // Delete the feature flag to allow inheritance from parent
       await this.deleteFeatureFlag(tenantId, featureKey);
@@ -352,7 +352,7 @@ export class TenantFeatureService {
   /**
    * Propagate feature flag to child tenants
    */
-  async propagateFeatureFlag(tenantId: number, featureKey: string, force = false): Promise<boolean> {
+  async propagateFeatureFlag(tenantId: string, featureKey: string, force = false): Promise<boolean> {
     try {
       // Get the feature flag
       const featureFlag = await this.getTenantFeatureFlag(tenantId, featureKey, false);

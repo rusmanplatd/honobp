@@ -70,7 +70,7 @@ export function getPublicKey(): string {
  * @param userAgent User agent string
  * @returns The stored subscription
  */
-export async function storeSubscription(userId: number, subscription: webPush.PushSubscription, userAgent?: string): Promise<any> {
+export async function storeSubscription(userId: string, subscription: webPush.PushSubscription, userAgent?: string): Promise<any> {
   try {
     // Store the subscription in the database
     const result = await db.insert(notificationWebsocketDevices).values({
@@ -144,7 +144,7 @@ export async function removeSubscription(endpoint: string): Promise<boolean> {
  * @param userId User ID
  * @returns Array of push subscriptions
  */
-export async function getUserSubscriptions(userId: number): Promise<webPush.PushSubscription[]> {
+export async function getUserSubscriptions(userId: string): Promise<webPush.PushSubscription[]> {
   try {
     const devices = await db.select()
       .from(notificationWebsocketDevices)
@@ -245,7 +245,7 @@ export async function sendNotification(
  * @returns Object with success and failure counts
  */
 export async function sendNotificationToUser(
-  userId: number, 
+  userId: string, 
   payload: { 
     title: string; 
     body: string; 

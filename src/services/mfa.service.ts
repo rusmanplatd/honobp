@@ -22,7 +22,7 @@ export const MFAMethod = {
 /**
  * Initialize TOTP setup for a user
  */
-export async function initializeTOTP(userId: number, deviceName: string = 'Default Device') {
+export async function initializeTOTP(userId: string, deviceName: string = 'Default Device') {
   // Generate a secret
   const secret = authenticator.generateSecret();
   
@@ -42,7 +42,7 @@ export async function initializeTOTP(userId: number, deviceName: string = 'Defau
 /**
  * Verify TOTP token and complete setup
  */
-export async function verifyAndCompleteTOTPSetup(userId: number, deviceId: number, token: string) {
+export async function verifyAndCompleteTOTPSetup(userId: string, deviceId: string, token: string) {
   // Get the device
   const device = await db.query.totpDevices.findFirst({
     where: eq(totpDevices.id, deviceId),
@@ -76,7 +76,7 @@ export async function verifyAndCompleteTOTPSetup(userId: number, deviceId: numbe
 /**
  * Verify TOTP token for authentication
  */
-export async function verifyTOTP(userId: number, token: string) {
+export async function verifyTOTP(userId: string, token: string) {
   // Get the user's verified TOTP devices
   const devices = await db.query.totpDevices.findMany({
     where: (fields) => eq(fields.userId, userId) && eq(fields.verified, true),
@@ -104,7 +104,7 @@ export async function verifyTOTP(userId: number, token: string) {
 /**
  * Generate QR code for TOTP setup
  */
-export async function generateTOTPQRCode(userId: number, deviceId: number, email: string) {
+export async function generateTOTPQRCode(userId: string, deviceId: string, email: string) {
   // Get the device
   const device = await db.query.totpDevices.findFirst({
     where: eq(totpDevices.id, deviceId),
@@ -138,7 +138,7 @@ export async function generateTOTPQRCode(userId: number, deviceId: number, email
 /**
  * Initialize SMS-based MFA for a user
  */
-export async function initializeSMS(userId: number, phoneNumber: string) {
+export async function initializeSMS(userId: string, phoneNumber: string) {
   try {
     // Validate phone number (basic validation)
     if (!phoneNumber.match(/^\+[1-9]\d{1,14}$/)) {
@@ -204,7 +204,7 @@ export async function initializeSMS(userId: number, phoneNumber: string) {
 /**
  * Send SMS verification code
  */
-export async function sendSMSVerificationCode(userId: number, deviceId: number) {
+export async function sendSMSVerificationCode(userId: string, deviceId: string) {
   try {
     // Get the device
     const device = await db.query.smsDevices.findFirst({
@@ -257,7 +257,7 @@ export async function sendSMSVerificationCode(userId: number, deviceId: number) 
 /**
  * Verify SMS code and complete setup
  */
-export async function verifyAndCompleteSMSSetup(userId: number, deviceId: number, code: string) {
+export async function verifyAndCompleteSMSSetup(userId: string, deviceId: string, code: string) {
   try {
     // Get the device
     const device = await db.query.smsDevices.findFirst({
@@ -300,7 +300,7 @@ export async function verifyAndCompleteSMSSetup(userId: number, deviceId: number
 /**
  * Verify a verification code
  */
-export async function verifyCode(userId: number, code: string, method: string) {
+export async function verifyCode(userId: string, code: string, method: string) {
   try {
     // Find the most recent valid code
     const verificationCode = await db.query.mfaVerificationCodes.findFirst({
@@ -337,7 +337,7 @@ export async function verifyCode(userId: number, code: string, method: string) {
 /**
  * Enable MFA for a user
  */
-export async function enableMFA(userId: number, preferredMethod: string = MFAMethod.TOTP) {
+export async function enableMFA(userId: string, preferredMethod: string = MFAMethod.TOTP) {
   try {
     // Check if MFA settings exist
     const settings = await db.query.mfaSettings.findFirst({
@@ -381,7 +381,7 @@ export async function enableMFA(userId: number, preferredMethod: string = MFAMet
 /**
  * Disable MFA for a user
  */
-export async function disableMFA(userId: number) {
+export async function disableMFA(userId: string) {
   try {
     await db.update(mfaSettings)
       .set({
@@ -403,7 +403,7 @@ export async function disableMFA(userId: number) {
 /**
  * Check if MFA is enabled for a user
  */
-export async function isMFAEnabled(userId: number): Promise<boolean> {
+export async function isMFAEnabled(userId: string): Promise<boolean> {
   try {
     const settings = await db.query.mfaSettings.findFirst({
       where: eq(mfaSettings.userId, userId),
@@ -425,7 +425,7 @@ export async function isMFAEnabled(userId: number): Promise<boolean> {
 /**
  * Get MFA settings for a user
  */
-export async function getMFASettings(userId: number) {
+export async function getMFASettings(userId: string) {
   return db.query.mfaSettings.findFirst({
     where: eq(mfaSettings.userId, userId),
   });
@@ -434,7 +434,7 @@ export async function getMFASettings(userId: number) {
 /**
  * Get TOTP devices for a user
  */
-export async function getTOTPDevices(userId: number) {
+export async function getTOTPDevices(userId: string) {
   return db.query.totpDevices.findMany({
     where: eq(totpDevices.userId, userId),
   });
@@ -443,7 +443,7 @@ export async function getTOTPDevices(userId: number) {
 /**
  * Get SMS devices for a user
  */
-export async function getSMSDevices(userId: number) {
+export async function getSMSDevices(userId: string) {
   return db.query.smsDevices.findMany({
     where: eq(smsDevices.userId, userId),
   });
@@ -452,7 +452,7 @@ export async function getSMSDevices(userId: number) {
 /**
  * Get available MFA methods for a user
  */
-export async function getAvailableMFAMethods(userId: number): Promise<string[]> {
+export async function getAvailableMFAMethods(userId: string): Promise<string[]> {
   const methods: string[] = [];
   
   // Check TOTP devices
@@ -501,7 +501,7 @@ function generateBackupCodes(count: number = 10): string[] {
 /**
  * Verify a backup code
  */
-export async function verifyBackupCode(userId: number, code: string) {
+export async function verifyBackupCode(userId: string, code: string) {
   try {
     // Get user's MFA settings
     const settings = await getMFASettings(userId);
@@ -543,7 +543,7 @@ export async function verifyBackupCode(userId: number, code: string) {
 /**
  * Regenerate backup codes
  */
-export async function regenerateBackupCodes(userId: number) {
+export async function regenerateBackupCodes(userId: string) {
   try {
     // Generate new backup codes
     const backupCodes = generateBackupCodes();
@@ -571,7 +571,7 @@ export async function regenerateBackupCodes(userId: number) {
  * This considers both user settings and risk-based authentication
  */
 export async function isMFARequired(
-  userId: number,
+  userId: string,
   ipAddress: string,
   userAgent: string,
   geoLocation?: { country?: string; region?: string; city?: string }
@@ -610,7 +610,7 @@ export async function isMFARequired(
 /**
  * Get available MFA methods for a user
  */
-export async function getAvailableMethods(userId: number): Promise<string[]> {
+export async function getAvailableMethods(userId: string): Promise<string[]> {
   try {
     const methods: string[] = [];
     
@@ -664,7 +664,7 @@ export async function getAvailableMethods(userId: number): Promise<string[]> {
 /**
  * Generate a device token for remembering trusted devices
  */
-export async function generateRememberDeviceToken(userId: number): Promise<string> {
+export async function generateRememberDeviceToken(userId: string): Promise<string> {
   const token = nanoid(32);
   
   try {
@@ -703,7 +703,7 @@ export async function generateRememberDeviceToken(userId: number): Promise<strin
 /**
  * Verify a remember device token
  */
-export async function verifyRememberDeviceToken(userId: number, token: string): Promise<boolean> {
+export async function verifyRememberDeviceToken(userId: string, token: string): Promise<boolean> {
   try {
     const settings = await db.query.mfaSettings.findFirst({
       where: eq(mfaSettings.userId, userId),

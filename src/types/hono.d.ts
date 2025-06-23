@@ -3,8 +3,8 @@ import { JWTPayload } from 'jose';
 
 type Variables = {
   user: User;
-  userId: number;
-  tenantId: number;
+  userId: string;
+  tenantId: string;
   tenant: Tenant;
   jwtPayload: JWTPayload;
 };

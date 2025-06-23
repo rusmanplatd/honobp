@@ -40,7 +40,7 @@ export async function generateRoleHierarchy(): Promise<any> {
   }
   
   // Build the tree structure
-  const buildTree = (roleId: number): any => {
+  const buildTree = (roleId: string): any => {
     const role = rolesMap.get(roleId);
     if (!role) return null;
     

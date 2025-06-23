@@ -805,7 +805,7 @@ async function verifyMFASessionToken(token: string) {
   try {
     const secret = new TextEncoder().encode(env.JWT_SECRET);
     const { payload } = await jose.jwtVerify(token, secret);
-    return payload as { userId: number; email: string; tenantId: number; rememberMe?: boolean };
+    return payload as { userId: string; email: string; tenantId: string; rememberMe?: boolean };
   } catch (error) {
     return null;
   }

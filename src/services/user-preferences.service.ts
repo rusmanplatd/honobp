@@ -4,15 +4,15 @@ import { eq, and, or, isNull } from 'drizzle-orm';
 import { logger } from '../utils/observability/logger';
 
 export interface UserPreference {
-  id: number;
-  userId: number;
-  tenantId: number | null;
+  id: string;
+  userId: string;
+  tenantId: string | null;
   theme: string;
   language: string;
   timezone: string;
   dateFormat: string;
   timeFormat: string;
-  defaultTenantId: number | null;
+  defaultTenantId: string | null;
   notifications: Record<string, any>;
   accessibility: Record<string, any>;
   customSettings: Record<string, any>;
@@ -23,7 +23,7 @@ export interface UserPreference {
 /**
  * Get user preferences
  */
-export async function getUserPreferences(userId: number, tenantId?: number): Promise<UserPreference | null> {
+export async function getUserPreferences(userId: string, tenantId?: string): Promise<UserPreference | null> {
   try {
     let preferences;
     
@@ -71,7 +71,7 @@ export async function getUserPreferences(userId: number, tenantId?: number): Pro
 /**
  * Create default preferences for a user
  */
-export async function createDefaultPreferences(userId: number, tenantId: number | null = null): Promise<UserPreference | null> {
+export async function createDefaultPreferences(userId: string, tenantId: string | null = null): Promise<UserPreference | null> {
   try {
     const [preferences] = await db
       .insert(userPreferences)
@@ -105,7 +105,7 @@ export async function createDefaultPreferences(userId: number, tenantId: number 
  * Update user preferences
  */
 export async function updateUserPreferences(
-  userId: number, 
+  userId: string, 
   data: Partial<Omit<UserPreference, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>,
   tenantId?: number
 ): Promise<UserPreference | null> {
@@ -201,7 +201,7 @@ export async function updateUserPreferences(
 /**
  * Set default tenant for user
  */
-export async function setDefaultTenant(userId: number, defaultTenantId: number | null, currentTenantId?: number): Promise<boolean> {
+export async function setDefaultTenant(userId: string, defaultTenantId: string | null, currentTenantId?: string): Promise<boolean> {
   try {
     let existingPreferences;
     
@@ -287,7 +287,7 @@ export async function setDefaultTenant(userId: number, defaultTenantId: number |
 /**
  * Update theme
  */
-export async function updateTheme(userId: number, theme: string, tenantId?: number): Promise<boolean> {
+export async function updateTheme(userId: string, theme: string, tenantId?: number): Promise<boolean> {
   try {
     const result = await updateUserPreferences(userId, { theme }, tenantId);
     return !!result;
@@ -305,7 +305,7 @@ export async function updateTheme(userId: number, theme: string, tenantId?: numb
 /**
  * Update language
  */
-export async function updateLanguage(userId: number, language: string, tenantId?: number): Promise<boolean> {
+export async function updateLanguage(userId: string, language: string, tenantId?: number): Promise<boolean> {
   try {
     const result = await updateUserPreferences(userId, { language }, tenantId);
     return !!result;
@@ -323,7 +323,7 @@ export async function updateLanguage(userId: number, language: string, tenantId?
 /**
  * Update timezone
  */
-export async function updateTimezone(userId: number, timezone: string, tenantId?: number): Promise<boolean> {
+export async function updateTimezone(userId: string, timezone: string, tenantId?: number): Promise<boolean> {
   try {
     const result = await updateUserPreferences(userId, { timezone }, tenantId);
     return !!result;
@@ -342,7 +342,7 @@ export async function updateTimezone(userId: number, timezone: string, tenantId?
  * Update date and time formats
  */
 export async function updateDateTimeFormats(
-  userId: number, 
+  userId: string, 
   dateFormat: string, 
   timeFormat: string,
   tenantId?: number
@@ -365,7 +365,7 @@ export async function updateDateTimeFormats(
  * Update accessibility settings
  */
 export async function updateAccessibilitySettings(
-  userId: number, 
+  userId: string, 
   accessibilitySettings: Record<string, any>,
   tenantId?: number
 ): Promise<boolean> {
@@ -387,7 +387,7 @@ export async function updateAccessibilitySettings(
  * Update custom settings
  */
 export async function updateCustomSettings(
-  userId: number, 
+  userId: string, 
   customSettings: Record<string, any>,
   tenantId?: number
 ): Promise<boolean> {

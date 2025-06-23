@@ -233,7 +233,7 @@ export const rateLimitMiddlewareWithTenant = (options?: {
 /**
  * Handle tenant-specific rate limiting
  */
-async function handleTenantRateLimit(c: Context, tenantId: number, key: string, path: string) {
+async function handleTenantRateLimit(c: Context, tenantId: string, key: string, path: string) {
   // Get or create tenant rate limiters
   let tenantLimiters = tenantRateLimiters.get(tenantId);
   

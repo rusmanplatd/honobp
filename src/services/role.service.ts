@@ -295,7 +295,7 @@ export async function createRole(roleData: {
  * Update a role
  */
 export async function updateRole(
-  roleId: number, 
+  roleId: string, 
   roleData: { 
     name?: string; 
     description?: string;
@@ -434,7 +434,7 @@ export async function updateRole(
 /**
  * Delete a role
  */
-export async function deleteRole(roleId: number): Promise<boolean> {
+export async function deleteRole(roleId: string): Promise<boolean> {
   try {
     // Check if role exists
     const existingRole = await getRoleById(roleId);
@@ -481,7 +481,7 @@ export async function deleteRole(roleId: number): Promise<boolean> {
 /**
  * Count users with a specific role
  */
-export async function countUsersWithRole(roleId: number): Promise<number> {
+export async function countUsersWithRole(roleId: string): Promise<number> {
   try {
     const result = await db
       .select({ count: sql<number>`count(*)` })
@@ -502,7 +502,7 @@ export async function countUsersWithRole(roleId: number): Promise<number> {
 /**
  * Set role inheritance
  */
-export async function setRoleInheritance(childRoleId: number, parentRoleId: number): Promise<boolean> {
+export async function setRoleInheritance(childRoleId: string, parentRoleId: string): Promise<boolean> {
   try {
     // Check for circular inheritance
     const parentInherits = await getInheritedRoles(parentRoleId);
@@ -530,7 +530,7 @@ export async function setRoleInheritance(childRoleId: number, parentRoleId: numb
 /**
  * Clear role inheritance
  */
-export async function clearRoleInheritance(roleId: number): Promise<boolean> {
+export async function clearRoleInheritance(roleId: string): Promise<boolean> {
   try {
     // Delete where this role is a child
     await db
@@ -551,7 +551,7 @@ export async function clearRoleInheritance(roleId: number): Promise<boolean> {
 /**
  * Get inherited roles
  */
-export async function getInheritedRoles(roleId: number): Promise<Role[]> {
+export async function getInheritedRoles(roleId: string): Promise<Role[]> {
   try {
     // Get parent role IDs from the roleInheritance table
     const parentRoleIds = await db
@@ -592,7 +592,7 @@ export async function getInheritedRoles(roleId: number): Promise<Role[]> {
 /**
  * Sync role permissions
  */
-export async function syncRolePermissions(roleId: number, permissionNames: string[], tenantId?: number): Promise<boolean> {
+export async function syncRolePermissions(roleId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
   try {
     // Delete existing permissions for the role
     await db
@@ -662,7 +662,7 @@ export async function syncRolePermissions(roleId: number, permissionNames: strin
 /**
  * Get all permissions for a role (including inherited)
  */
-export async function getAllRolePermissions(roleId: number): Promise<Permission[]> {
+export async function getAllRolePermissions(roleId: string): Promise<Permission[]> {
   try {
     // Get direct permissions
     const directPermissions = await db
@@ -739,7 +739,7 @@ export async function createRoleFromTemplate(template: RoleTemplate, tenantId?: 
 /**
  * Get roles inheriting from a specific role
  */
-export async function getRolesInheritingFrom(parentRoleId: number): Promise<Role[]> {
+export async function getRolesInheritingFrom(parentRoleId: string): Promise<Role[]> {
   try {
     // Get child roles from the roleInheritance table
     const childRoleIds = await db
@@ -771,7 +771,7 @@ export async function getRolesInheritingFrom(parentRoleId: number): Promise<Role
 /**
  * Copy roles from one tenant to another
  */
-export async function copyTenantRoles(sourceTenantId: number, targetTenantId: number): Promise<boolean> {
+export async function copyTenantRoles(sourceTenantId: string, targetTenantId: string): Promise<boolean> {
   try {
     // Get source tenant's roles
     const sourceRoles = await getTenantRoles(sourceTenantId, false);
@@ -817,7 +817,7 @@ export async function copyTenantRoles(sourceTenantId: number, targetTenantId: nu
 /**
  * Inherit roles from parent tenant
  */
-export async function inheritRolesFromParentTenant(tenantId: number): Promise<boolean> {
+export async function inheritRolesFromParentTenant(tenantId: string): Promise<boolean> {
   try {
     // Get tenant
     const tenant = await tenantService.getTenantById(tenantId);
@@ -869,7 +869,7 @@ export async function inheritRolesFromParentTenant(tenantId: number): Promise<bo
 /**
  * Add a permission to a role
  */
-export async function addPermissionToRole(roleId: number, permissionName: string): Promise<boolean> {
+export async function addPermissionToRole(roleId: string, permissionName: string): Promise<boolean> {
   try {
     // Check if role exists
     const role = await db
@@ -978,7 +978,7 @@ export async function addPermissionToRole(roleId: number, permissionName: string
 /**
  * Remove a permission from a role
  */
-export async function removePermissionFromRole(roleId: number, permissionName: string): Promise<boolean> {
+export async function removePermissionFromRole(roleId: string, permissionName: string): Promise<boolean> {
   try {
     // Check if role exists
     const role = await db

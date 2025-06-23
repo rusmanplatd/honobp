@@ -6,7 +6,7 @@ import { env } from '../config/env';
 
 // Define the WebSocket data type
 export interface WebSocketData {
-  userId: number;
+  userId: string;
   tenantId?: number;
   clientId: string;
   token: string;
@@ -17,8 +17,8 @@ export interface WebSocketData {
 }
 
 interface WebSocketClient {
-  userId: number;
-  tenantId?: number;
+  userId: string;
+  tenantId?: string;
   socket: ServerWebSocket<WebSocketData>;
   lastActivity: Date;
   deviceId?: string;
@@ -34,8 +34,8 @@ interface WebSocketClient {
 }
 
 interface TokenPayload extends JWTPayload {
-  id: number;
-  tenantId?: number;
+  id: string;
+  tenantId?: string;
   permissions?: string[];
 }
 
@@ -545,7 +545,7 @@ class WebSocketManager {
   /**
    * Send notification to a specific user
    */
-  sendNotificationToUser(userId: number, notification: any): boolean {
+  sendNotificationToUser(userId: string, notification: any): boolean {
     let sent = false;
     
     for (const [clientId, client] of this.clients.entries()) {
@@ -569,7 +569,7 @@ class WebSocketManager {
   /**
    * Send notification to all users in a tenant
    */
-  sendNotificationToTenant(tenantId: number, notification: any): number {
+  sendNotificationToTenant(tenantId: string, notification: any): number {
     let sentCount = 0;
     
     for (const [clientId, client] of this.clients.entries()) {

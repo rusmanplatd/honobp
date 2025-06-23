@@ -367,7 +367,7 @@ export async function deletePermissionGroup(c: Context) {
 }
 
 // Helper function to get permission group with permissions
-async function getPermissionGroupWithPermissions(groupId: number) {
+async function getPermissionGroupWithPermissions(groupId: string) {
   const group = await db
     .select()
     .from(permissionGroups)

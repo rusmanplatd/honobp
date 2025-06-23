@@ -13,7 +13,7 @@ import { logger } from './observability/logger';
 export function withTenantQuery<T extends { tenantId: any }>(
   query: any,
   table: T,
-  tenantId: number | null | undefined
+  tenantId: string | null | undefined
 ): any {
   try {
     if (tenantId === undefined || tenantId === null) {
@@ -69,7 +69,7 @@ export function withTenantQueryFromContext<T extends { tenantId: any }>(
  */
 export function getTenantCondition<T extends { tenantId: any }>(
   table: T,
-  tenantId: number | null | undefined
+  tenantId: string | null | undefined
 ): SQL<unknown> | undefined {
   if (tenantId === undefined || tenantId === null) {
     return undefined;
@@ -89,7 +89,7 @@ export function getTenantCondition<T extends { tenantId: any }>(
  */
 export function getStrictTenantCondition<T extends { tenantId: any }>(
   table: T,
-  tenantId: number | null | undefined
+  tenantId: string | null | undefined
 ): SQL<unknown> | undefined {
   if (tenantId === undefined || tenantId === null) {
     return undefined;
@@ -133,7 +133,7 @@ export function getStrictTenantConditionFromContext<T extends { tenantId: any }>
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The query with tenant isolation applied
  */
-export function applyTenantIsolation(query: any, tenantId: number, tenantColumn = 'tenant_id') {
+export function applyTenantIsolation(query: any, tenantId: string, tenantColumn = 'tenant_id') {
   if (!query || !tenantId) return query;
   
   // Apply tenant isolation based on query type
@@ -165,7 +165,7 @@ export function applyTenantIsolationFromContext(c: Context, query: any, tenantCo
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The data with tenant ID added
  */
-export function prepareTenantData(data: Record<string, any>, tenantId: number, tenantColumn = 'tenant_id') {
+export function prepareTenantData(data: Record<string, any>, tenantId: string, tenantColumn = 'tenant_id') {
   if (!data || !tenantId) return data;
   
   return {
@@ -194,7 +194,7 @@ export function prepareTenantDataFromContext(c: Context, data: Record<string, an
  * @param tenantId The tenant ID to check against
  * @returns True if the resource belongs to the tenant
  */
-export function isResourceOwnedByTenant(resourceTenantId: number | null | undefined, tenantId: number | null | undefined): boolean {
+export function isResourceOwnedByTenant(resourceTenantId: string | null | undefined, tenantId: string | null | undefined): boolean {
   if (!resourceTenantId || !tenantId) return false;
   return resourceTenantId === tenantId;
 }
@@ -205,7 +205,7 @@ export function isResourceOwnedByTenant(resourceTenantId: number | null | undefi
  * @param resourceTenantId The tenant ID of the resource
  * @returns True if the resource belongs to the tenant in the context
  */
-export function isResourceOwnedByContextTenant(c: Context, resourceTenantId: number | null | undefined): boolean {
+export function isResourceOwnedByContextTenant(c: Context, resourceTenantId: string | null | undefined): boolean {
   const tenantId = getTenantId(c);
   return isResourceOwnedByTenant(resourceTenantId, tenantId);
 } 
