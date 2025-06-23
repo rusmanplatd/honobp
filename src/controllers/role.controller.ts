@@ -11,7 +11,7 @@ import * as roleHierarchy from '../utils/roleHierarchy';
 
 // Define schemas for OpenAPI
 export const roleSchema = z.object({
-  id: z.number(),
+  id: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
   createdAt: z.string().datetime().optional(),
@@ -31,7 +31,7 @@ export const rolesResponseSchema = z.object({
 });
 
 export const permissionSchema = z.object({
-  id: z.number(),
+  id: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
   createdAt: z.string().datetime().optional(),
@@ -42,8 +42,8 @@ export const permissionSchema = z.object({
 export const createRoleSchema = z.object({
   name: z.string().min(2).max(50),
   description: z.string().optional(),
-  inheritsFrom: z.array(z.number()).optional(),
-  permissions: z.array(z.number()).optional(),
+  inheritsFrom: z.array(z.string()).optional(),
+  permissions: z.array(z.string()).optional(),
 });
 
 // Update role validation schema
@@ -78,9 +78,9 @@ export async function getAllRoles(c: Context) {
 // Get role by ID
 export async function getRoleById(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
@@ -152,9 +152,9 @@ export async function createRole(c: Context) {
 // Update role
 export async function updateRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
@@ -219,9 +219,9 @@ export async function updateRole(c: Context) {
 // Delete role
 export async function deleteRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
@@ -232,18 +232,25 @@ export async function deleteRole(c: Context) {
       throw new HTTPException(404, { message: 'Role not found' });
     }
     
-    // Try to delete the role
-    try {
-      await roleService.deleteRole(roleId);
-    } catch (error: any) {
-      // Handle specific errors from the service
-      if (error.message && error.message.includes('Cannot delete role that is assigned to')) {
-        throw new HTTPException(409, { message: error.message });
-      }
-      if (error.message && error.message.includes('Cannot delete role that is inherited by')) {
-        throw new HTTPException(409, { message: error.message });
-      }
-      throw error;
+    // Check if any users have this role
+    const usersWithRole = await roleService.countUsersWithRole(roleId);
+    
+    if (usersWithRole > 0) {
+      throw new HTTPException(400, { message: `Cannot delete role that is assigned to ${usersWithRole} users` });
+    }
+    
+    // Check if any roles inherit from this role
+    const inheritingRoles = await roleService.getRolesInheritingFrom(roleId);
+    
+    if (inheritingRoles.length > 0) {
+      throw new HTTPException(400, { message: `Cannot delete role that is inherited by ${inheritingRoles.length} other roles` });
+    }
+    
+    // Delete role
+    const deleted = await roleService.deleteRole(roleId);
+    
+    if (!deleted) {
+      throw new HTTPException(500, { message: 'Failed to delete role' });
     }
     
     return c.json({
@@ -276,46 +283,32 @@ export async function getAllPermissions(c: Context) {
   }
 }
 
-// Create role from template schema
-const createRoleFromTemplateSchema = z.object({
-  template: z.object({
-    name: z.string().min(2).max(50),
-    description: z.string().optional(),
-    permissions: z.array(z.string()),
-    inheritsFrom: z.array(z.string()).optional(),
-  }),
-  tenantId: z.number().optional(),
-});
-
 // Create role from template
 export async function createRoleFromTemplate(c: Context) {
   try {
-    const { success, data, error } = await validateRequest(c, createRoleFromTemplateSchema);
+    const { success, data, error } = await validateRequest(c, z.object({
+      templateName: z.string(),
+      tenantId: z.string().optional(),
+    }));
     
     if (!success || !data) {
       return c.json({ error }, 400);
     }
     
-    // Ensure description is provided as required by RoleTemplate
-    const template: roleService.RoleTemplate = {
-      name: data.template.name,
-      description: data.template.description || '', // Provide empty string if undefined
-      permissions: data.template.permissions,
-      inheritsFrom: data.template.inheritsFrom
-    };
+    // Create role from template
+    const role = await roleService.createRoleFromTemplate({
+      name: data.templateName,
+      description: `Role created from template ${data.templateName}`,
+      permissions: [],
+    }, data.tenantId);
     
-    const newRole = await roleService.createRoleFromTemplate(template, data.tenantId);
-    
-    if (!newRole) {
+    if (!role) {
       throw new HTTPException(500, { message: 'Failed to create role from template' });
     }
     
-    // Get the created role with permissions and inheritance
-    const roleWithDetails = await roleService.getRoleById(newRole.id);
-    
     return c.json({
-      message: 'Role created successfully from template',
-      role: roleWithDetails
+      message: 'Role created successfully',
+      role
     }, 201);
   } catch (error) {
     if (error instanceof HTTPException) {
@@ -332,18 +325,15 @@ export async function createRoleFromTemplate(c: Context) {
 // Get inherited roles
 export async function getInheritedRoles(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
     const inheritedRoles = await roleService.getInheritedRoles(roleId);
     
-    return c.json({
-      roleId,
-      inheritedRoles
-    });
+    return c.json(inheritedRoles);
   } catch (error) {
     logger.error('Get inherited roles error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -353,21 +343,18 @@ export async function getInheritedRoles(c: Context) {
   }
 }
 
-// Get roles inheriting from
+// Get roles inheriting from this role
 export async function getRolesInheritingFrom(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
     const inheritingRoles = await roleService.getRolesInheritingFrom(roleId);
     
-    return c.json({
-      roleId,
-      inheritingRoles
-    });
+    return c.json(inheritingRoles);
   } catch (error) {
     logger.error('Get roles inheriting from error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -380,27 +367,34 @@ export async function getRolesInheritingFrom(c: Context) {
 // Add permission to role
 export async function addPermissionToRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
-    const permissionName = c.req.param('permission');
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
-    if (!permissionName) {
-      throw new HTTPException(400, { message: 'Permission name is required' });
+    const { success, data, error } = await validateRequest(c, z.object({
+      permissionName: z.string(),
+    }));
+    
+    if (!success || !data) {
+      return c.json({ error }, 400);
     }
     
-    const success = await roleService.addPermissionToRole(roleId, permissionName);
+    // Add permission to role
+    const result = await roleService.addPermissionToRole(roleId, data.permissionName);
     
-    if (!success) {
+    if (!result) {
       throw new HTTPException(500, { message: 'Failed to add permission to role' });
     }
     
     return c.json({
-      message: 'Permission added successfully to role'
+      message: 'Permission added to role successfully'
     });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
     logger.error('Add permission to role error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
@@ -412,27 +406,34 @@ export async function addPermissionToRole(c: Context) {
 // Remove permission from role
 export async function removePermissionFromRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
-    const permissionName = c.req.param('permission');
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
-    if (!permissionName) {
-      throw new HTTPException(400, { message: 'Permission name is required' });
+    const { success, data, error } = await validateRequest(c, z.object({
+      permissionName: z.string(),
+    }));
+    
+    if (!success || !data) {
+      return c.json({ error }, 400);
     }
     
-    const success = await roleService.removePermissionFromRole(roleId, permissionName);
+    // Remove permission from role
+    const result = await roleService.removePermissionFromRole(roleId, data.permissionName);
     
-    if (!success) {
+    if (!result) {
       throw new HTTPException(500, { message: 'Failed to remove permission from role' });
     }
     
     return c.json({
-      message: 'Permission removed successfully from role'
+      message: 'Permission removed from role successfully'
     });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
     logger.error('Remove permission from role error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
@@ -444,12 +445,9 @@ export async function removePermissionFromRole(c: Context) {
 // Get role hierarchy
 export async function getRoleHierarchy(c: Context) {
   try {
-    const hierarchy = await roleHierarchy.generateRoleHierarchy();
+    const hierarchy = await roleHierarchy.getRoleHierarchy();
     
-    return c.json({
-      message: 'Role hierarchy retrieved successfully',
-      hierarchy
-    });
+    return c.json(hierarchy);
   } catch (error) {
     logger.error('Get role hierarchy error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -459,13 +457,12 @@ export async function getRoleHierarchy(c: Context) {
   }
 }
 
-// Get role hierarchy as Mermaid diagram
+// Get role hierarchy diagram
 export async function getRoleHierarchyDiagram(c: Context) {
   try {
-    const diagram = await roleHierarchy.generateRoleMermaidDiagram();
+    const diagram = await roleHierarchy.generateRoleHierarchyDiagram();
     
     return c.json({
-      message: 'Role hierarchy diagram retrieved successfully',
       diagram
     });
   } catch (error) {
@@ -477,15 +474,31 @@ export async function getRoleHierarchyDiagram(c: Context) {
   }
 }
 
-// Get roles list with inheritance details
+// Get roles with inheritance
 export async function getRolesWithInheritance(c: Context) {
   try {
-    const roles = await roleHierarchy.generateRolesList();
+    const tenantId = c.req.query('tenantId');
     
-    return c.json({
-      message: 'Roles with inheritance retrieved successfully',
-      roles
-    });
+    // Get all roles
+    const rolesList = tenantId 
+      ? await roleService.getTenantRoles(tenantId)
+      : await roleService.getAllRoles();
+    
+    // Get inheritance information for each role
+    const rolesWithInheritance = await Promise.all(
+      rolesList.map(async (role) => {
+        const inheritedRoles = await roleService.getInheritedRoles(role.id);
+        const inheritingRoles = await roleService.getRolesInheritingFrom(role.id);
+        
+        return {
+          ...role,
+          inheritedRoles: inheritedRoles.map(r => ({ id: r.id, name: r.name })),
+          inheritingRoles: inheritingRoles.map(r => ({ id: r.id, name: r.name })),
+        };
+      })
+    );
+    
+    return c.json(rolesWithInheritance);
   } catch (error) {
     logger.error('Get roles with inheritance error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -495,21 +508,18 @@ export async function getRolesWithInheritance(c: Context) {
   }
 }
 
-// Bulk add permissions to role schema
-const bulkAddPermissionsSchema = z.object({
-  permissions: z.array(z.string()),
-});
-
 // Bulk add permissions to role
 export async function bulkAddPermissionsToRole(c: Context) {
   try {
-    const roleId = Number(c.req.param('id'));
+    const roleId = c.req.param('id');
     
-    if (isNaN(roleId)) {
+    if (!roleId) {
       throw new HTTPException(400, { message: 'Invalid role ID' });
     }
     
-    const { success, data, error } = await validateRequest(c, bulkAddPermissionsSchema);
+    const { success, data, error } = await validateRequest(c, z.object({
+      permissionNames: z.array(z.string()),
+    }));
     
     if (!success || !data) {
       return c.json({ error }, 400);
@@ -522,24 +532,38 @@ export async function bulkAddPermissionsToRole(c: Context) {
       throw new HTTPException(404, { message: 'Role not found' });
     }
     
-    // Add permissions to role
-    const results = await Promise.all(
-      data.permissions.map(async (permissionName) => {
-        try {
-          const success = await roleService.addPermissionToRole(roleId, permissionName);
-          return { permissionName, success };
-        } catch (error) {
-          return { permissionName, success: false, error: error instanceof Error ? error.message : 'Unknown error' };
-        }
-      })
+    // Get current permissions
+    const currentPermissions = await roleService.getAllRolePermissions(roleId);
+    const currentPermissionNames = currentPermissions.map(p => p.name);
+    
+    // Filter out permissions that are already assigned
+    const newPermissionNames = data.permissionNames.filter(
+      name => !currentPermissionNames.includes(name)
     );
     
-    const successCount = results.filter(r => r.success).length;
-    const failureCount = results.length - successCount;
+    if (newPermissionNames.length === 0) {
+      return c.json({
+        message: 'All permissions are already assigned to the role',
+        added: 0
+      });
+    }
+    
+    // Add each permission
+    let addedCount = 0;
+    for (const permissionName of newPermissionNames) {
+      try {
+        const added = await roleService.addPermissionToRole(roleId, permissionName);
+        if (added) {
+          addedCount++;
+        }
+      } catch (err) {
+        logger.warn(`Failed to add permission ${permissionName} to role ${roleId}`, { error: err });
+      }
+    }
     
     return c.json({
-      message: `Added ${successCount} permissions to role, ${failureCount} failed`,
-      results
+      message: `Added ${addedCount} permissions to the role`,
+      added: addedCount
     });
   } catch (error) {
     if (error instanceof HTTPException) {
@@ -553,44 +577,50 @@ export async function bulkAddPermissionsToRole(c: Context) {
   }
 }
 
-// Bulk create roles schema
-const bulkCreateRolesSchema = z.object({
-  roles: z.array(z.object({
-    name: z.string().min(2).max(50),
-    description: z.string().optional(),
-    permissions: z.array(z.string()).optional(),
-    inheritsFrom: z.array(z.string()).optional(),
-  })),
-});
-
 // Bulk create roles
 export async function bulkCreateRoles(c: Context) {
   try {
-    const { success, data, error } = await validateRequest(c, bulkCreateRolesSchema);
+    const { success, data, error } = await validateRequest(c, z.object({
+      roles: z.array(z.object({
+        name: z.string().min(2).max(50),
+        description: z.string().optional(),
+        permissions: z.array(z.string()).optional(),
+        inheritsFrom: z.array(z.string()).optional(),
+      })),
+      tenantId: z.string().optional(),
+    }));
     
     if (!success || !data) {
       return c.json({ error }, 400);
     }
     
     // Create roles
-    const results = await Promise.all(
-      data.roles.map(async (roleData) => {
-        try {
-          const role = await roleService.createRole(roleData);
-          return { name: roleData.name, success: true, role };
-        } catch (error) {
-          return { name: roleData.name, success: false, error: error instanceof Error ? error.message : 'Unknown error' };
-        }
-      })
-    );
+    const createdRoles = [];
+    const failedRoles = [];
     
-    const successCount = results.filter(r => r.success).length;
-    const failureCount = results.length - successCount;
+    for (const roleData of data.roles) {
+      try {
+        const role = await roleService.createRole({
+          ...roleData,
+          tenantId: data.tenantId
+        });
+        
+        if (role) {
+          createdRoles.push(role);
+        } else {
+          failedRoles.push(roleData.name);
+        }
+      } catch (err) {
+        failedRoles.push(roleData.name);
+        logger.warn(`Failed to create role ${roleData.name}`, { error: err });
+      }
+    }
     
     return c.json({
-      message: `Created ${successCount} roles, ${failureCount} failed`,
-      results
-    }, 201);
+      message: `Created ${createdRoles.length} roles, ${failedRoles.length} failed`,
+      created: createdRoles,
+      failed: failedRoles
+    });
   } catch (error) {
     if (error instanceof HTTPException) {
       throw error;

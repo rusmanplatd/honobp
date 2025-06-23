@@ -13,7 +13,7 @@ import {
   cachePermissionResult,
   hasRoleInCache
 } from '../utils/permissionCache';
-import type { Role, Permission, ConditionalPermission } from '../db/schema';
+import type { Role, Permission, ConditionalPermission, User } from '../db/schema';
 import { logger } from '../utils/observability';
 import * as roleService from './role.service';
 
@@ -108,13 +108,9 @@ export async function userHasPermission(
   tenantId?: string
 ): Promise<boolean> {
   try {
-    // Get all permissions for the user
-    const userPermissionsList = await getAllPermissionsForUser(userId, tenantId);
-    
-    // Check for direct match or wildcard match
-    return userPermissionsList.some(
-      permission => permissionMatchesPattern(permissionName, permission.name)
-    );
+    // Use the PermissionService class method
+    const permissionService = new PermissionService();
+    return await permissionService.userHasPermission(userId, permissionName, tenantId);
   } catch (error) {
     logger.error('Error checking user permission:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -136,15 +132,9 @@ export async function userHasAnyPermission(
   tenantId?: string
 ): Promise<boolean> {
   try {
-    // Get all permissions for the user
-    const userPermissionsList = await getAllPermissionsForUser(userId, tenantId);
-    
-    // Check for direct match or wildcard match for any permission
-    return permissionNames.some(permissionName => 
-      userPermissionsList.some(
-        permission => permissionMatchesPattern(permissionName, permission.name)
-      )
-    );
+    // Use the PermissionService class method
+    const permissionService = new PermissionService();
+    return await permissionService.hasAnyPermission(userId, permissionNames, tenantId);
   } catch (error) {
     logger.error('Error checking user has any permission:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -166,15 +156,9 @@ export async function userHasAllPermissions(
   tenantId?: string
 ): Promise<boolean> {
   try {
-    // Get all permissions for the user
-    const userPermissionsList = await getAllPermissionsForUser(userId, tenantId);
-    
-    // Check for direct match or wildcard match for all permissions
-    return permissionNames.every(permissionName => 
-      userPermissionsList.some(
-        permission => permissionMatchesPattern(permissionName, permission.name)
-      )
-    );
+    // Use the PermissionService class method
+    const permissionService = new PermissionService();
+    return await permissionService.hasAllPermissions(userId, permissionNames, tenantId);
   } catch (error) {
     logger.error('Error checking user has all permissions:', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -473,25 +457,23 @@ export async function createPermissionPolicy(policyData: {
   }>;
 }) {
   try {
-    const [policy] = await db
-      .insert(permissionPolicies)
-      .values({
-        name: policyData.name,
-        description: policyData.description,
-        tenantId: policyData.tenantId,
-        priority: policyData.priority || 0,
-        rules: policyData.rules,
-      })
-      .returning();
+    const policy = await db.insert(permissionPolicies).values({
+      name: policyData.name,
+      description: policyData.description || null,
+      tenantId: policyData.tenantId || null,
+      priority: policyData.priority || 0,
+      rules: policyData.rules,
+      active: true,
+    }).returning();
     
-    return policy;
+    return policy[0];
   } catch (error) {
-    logger.error('Error creating permission policy:', {
+    logger.error('Create permission policy error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
-      policyData
+      policyName: policyData.name
     });
-    throw error;
+    return null;
   }
 }
 
@@ -500,17 +482,15 @@ export async function createPermissionPolicy(policyData: {
  */
 export async function assignPolicyToRole(roleId: string, policyId: string) {
   try {
-    await db
-      .insert(rolePolicyAssignments)
-      .values({
-        roleId,
-        policyId,
-      })
-      .onConflictDoNothing();
+    await db.insert(rolePolicyAssignments).values({
+      roleId,
+      policyId,
+      grantedAt: new Date(),
+    });
     
     return true;
   } catch (error) {
-    logger.error('Error assigning policy to role:', {
+    logger.error('Assign policy to role error:', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       roleId,

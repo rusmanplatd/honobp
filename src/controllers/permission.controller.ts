@@ -23,7 +23,7 @@ export const updatePermissionSchema = z.object({
 });
 
 export const assignPermissionSchema = z.object({
-  permissionId: z.number().int().positive(),
+  permissionId: z.string(),
 });
 
 export const permissionIdParamSchema = z.object({
@@ -32,7 +32,7 @@ export const permissionIdParamSchema = z.object({
 
 // OpenAPI schemas
 export const permissionSchema = z.object({
-  id: z.number(),
+  id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
   createdAt: z.string().datetime(),
@@ -75,9 +75,9 @@ export async function getAllPermissions(c: Context) {
 // Get permission by ID
 export async function getPermissionById(c: Context) {
   try {
-    const permissionId = Number(c.req.param('id'));
+    const permissionId = c.req.param('id');
     
-    if (isNaN(permissionId)) {
+    if (!permissionId) {
       throw new HTTPException(400, { message: 'Invalid permission ID' });
     }
     
@@ -153,9 +153,9 @@ export async function createPermission(c: Context) {
 // Update permission
 export async function updatePermission(c: Context) {
   try {
-    const permissionId = Number(c.req.param('id'));
+    const permissionId = c.req.param('id');
     
-    if (isNaN(permissionId)) {
+    if (!permissionId) {
       throw new HTTPException(400, { message: 'Invalid permission ID' });
     }
     
@@ -181,7 +181,7 @@ export async function updatePermission(c: Context) {
         .where(eq(permissions.name, data.name))
         .limit(1);
       
-      if (nameExists.length > 0 && nameExists[0].id !== permissionId) {
+      if (nameExists.length > 0 && nameExists[0]?.id !== permissionId) {
         throw new HTTPException(400, { message: 'Permission name already exists' });
       }
     }
@@ -217,9 +217,9 @@ export async function updatePermission(c: Context) {
 // Delete permission
 export async function deletePermission(c: Context) {
   try {
-    const permissionId = Number(c.req.param('id'));
+    const permissionId = c.req.param('id');
     
-    if (isNaN(permissionId)) {
+    if (!permissionId) {
       throw new HTTPException(400, { message: 'Invalid permission ID' });
     }
     
