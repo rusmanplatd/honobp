@@ -38,6 +38,7 @@ import webPushRoutes from './web-push.routes';
 import jobRoutes from './job.routes';
 import fileRoutes from './file.routes';
 import systemMetricsRoutes from './system-metrics.routes';
+import { devopsRoutes } from './devops.routes';
 
 // Create the app
 const app = new Hono();
@@ -107,6 +108,7 @@ app.route('/api/web-push', webPushRoutes);
 app.route('/api/jobs', jobRoutes);
 app.route('/api/files', fileRoutes);
 app.route('/api/metrics', systemMetricsRoutes);
+app.route('/api/devops', devopsRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));
@@ -122,6 +124,9 @@ app.get('/jobs-dashboard', serveStatic({ path: './public/jobs-dashboard.html' })
 
 // Serve Notification Center
 app.get('/notification-center', serveStatic({ path: './public/notification-center.html' }));
+
+// Serve DevOps Dashboard
+app.get('/devops-dashboard', serveStatic({ path: './public/devops-dashboard.html' }));
 
 // Root route
 app.get('/', (c) => {

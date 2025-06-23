@@ -1,0 +1,533 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+        - staging
+        - production
+      skip_tests:
+        description: 'Skip tests'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  NODE_VERSION: '20'
+  BUN_VERSION: '1.0.0'
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # Job 1: Code Quality and Security Checks
+  code-quality:
+    name: Code Quality & Security
+    runs-on: ubuntu-latest
+    outputs:
+      should-deploy: ${{ steps.changes.outputs.should-deploy }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v1
+      with:
+        bun-version: ${{ env.BUN_VERSION }}
+
+    - name: Cache dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb') }}
+        restore-keys: |
+          ${{ runner.os }}-bun-
+
+    - name: Install dependencies
+      run: bun install --frozen-lockfile
+
+    - name: Lint code
+      run: bun run lint
+
+    - name: Type check
+      run: bun run type-check
+
+    - name: Check code formatting
+      run: bun run format:check
+
+    - name: Security audit
+      run: bun audit
+      continue-on-error: true
+
+    - name: Run Semgrep security scan
+      uses: returntocorp/semgrep-action@v1
+      with:
+        config: >-
+          p/security-audit
+          p/secrets
+          p/typescript
+        generateSarif: "1"
+      continue-on-error: true
+
+    - name: Upload Semgrep results to GitHub
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: semgrep.sarif
+      continue-on-error: true
+
+    - name: Check for changes
+      id: changes
+      run: |
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          echo "should-deploy=true" >> $GITHUB_OUTPUT
+        elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          echo "should-deploy=true" >> $GITHUB_OUTPUT
+        elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+          echo "should-deploy=true" >> $GITHUB_OUTPUT
+        else
+          echo "should-deploy=false" >> $GITHUB_OUTPUT
+        fi
+
+  # Job 2: Unit and Integration Tests
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    needs: code-quality
+    if: ${{ !inputs.skip_tests }}
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_USER: test_user
+          POSTGRES_DB: test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v1
+      with:
+        bun-version: ${{ env.BUN_VERSION }}
+
+    - name: Cache dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb') }}
+        restore-keys: |
+          ${{ runner.os }}-bun-
+
+    - name: Install dependencies
+      run: bun install --frozen-lockfile
+
+    - name: Run database migrations
+      run: bun run db:migrate
+      env:
+        DB_HOST: localhost
+        DB_PORT: 5432
+        DB_USERNAME: test_user
+        DB_PASSWORD: test_password
+        DB_NAME: test_db
+
+    - name: Run unit tests
+      run: bun test --coverage
+      env:
+        NODE_ENV: test
+        DB_HOST: localhost
+        DB_PORT: 5432
+        DB_USERNAME: test_user
+        DB_PASSWORD: test_password
+        DB_NAME: test_db
+        REDIS_URL: redis://localhost:6379
+
+    - name: Run integration tests
+      run: bun run test:integration
+      env:
+        NODE_ENV: test
+        DB_HOST: localhost
+        DB_PORT: 5432
+        DB_USERNAME: test_user
+        DB_PASSWORD: test_password
+        DB_NAME: test_db
+        REDIS_URL: redis://localhost:6379
+
+    - name: Upload coverage reports
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage/lcov.info
+        flags: unittests
+        name: codecov-umbrella
+
+    - name: Generate test report
+      uses: dorny/test-reporter@v1
+      if: success() || failure()
+      with:
+        name: Test Results
+        path: 'test-results.xml'
+        reporter: jest-junit
+
+  # Job 3: Build and Push Container Image
+  build:
+    name: Build & Push Image
+    runs-on: ubuntu-latest
+    needs: [code-quality, test]
+    if: ${{ needs.code-quality.outputs.should-deploy == 'true' }}
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+      image-digest: ${{ steps.build.outputs.digest }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Log in to Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Build and push Docker image
+      id: build
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: ./Dockerfile
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+
+    - name: Upload Trivy scan results
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+
+  # Job 4: Infrastructure Validation
+  infrastructure-validate:
+    name: Validate Infrastructure
+    runs-on: ubuntu-latest
+    needs: code-quality
+    if: ${{ needs.code-quality.outputs.should-deploy == 'true' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.6.0
+
+    - name: Terraform Format Check
+      run: terraform fmt -check -recursive
+      working-directory: infrastructure/terraform
+
+    - name: Terraform Init
+      run: terraform init -backend=false
+      working-directory: infrastructure/terraform
+
+    - name: Terraform Validate
+      run: terraform validate
+      working-directory: infrastructure/terraform
+
+    - name: Run tfsec security scan
+      uses: aquasecurity/tfsec-action@v1.0.0
+      with:
+        working_directory: infrastructure/terraform
+        soft_fail: true
+
+  # Job 5: Deploy to Staging
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [build, infrastructure-validate]
+    if: ${{ needs.code-quality.outputs.should-deploy == 'true' && (github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch') }}
+    environment: staging
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ vars.AWS_REGION }}
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.6.0
+
+    - name: Terraform Init
+      run: terraform init
+      working-directory: infrastructure/terraform
+      env:
+        TF_VAR_environment: staging
+
+    - name: Terraform Plan
+      run: terraform plan -var-file="staging.tfvars" -out=tfplan
+      working-directory: infrastructure/terraform
+      env:
+        TF_VAR_environment: staging
+        TF_VAR_app_version: ${{ github.sha }}
+        TF_VAR_ecr_repository_url: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+    - name: Terraform Apply
+      run: terraform apply -auto-approve tfplan
+      working-directory: infrastructure/terraform
+
+    - name: Update ECS Service
+      run: |
+        aws ecs update-service \
+          --cluster honobp-staging-cluster \
+          --service honobp-staging-service \
+          --force-new-deployment \
+          --region ${{ vars.AWS_REGION }}
+
+    - name: Wait for deployment
+      run: |
+        aws ecs wait services-stable \
+          --cluster honobp-staging-cluster \
+          --services honobp-staging-service \
+          --region ${{ vars.AWS_REGION }}
+
+    - name: Run smoke tests
+      run: |
+        # Get the load balancer URL from Terraform output
+        ALB_URL=$(terraform output -raw application_url)
+        
+        # Wait for application to be ready
+        for i in {1..30}; do
+          if curl -f "$ALB_URL/health"; then
+            echo "Application is healthy"
+            break
+          fi
+          echo "Waiting for application to be ready... ($i/30)"
+          sleep 10
+        done
+        
+        # Run basic smoke tests
+        curl -f "$ALB_URL/health" || exit 1
+        curl -f "$ALB_URL/api/health" || exit 1
+      working-directory: infrastructure/terraform
+
+  # Job 6: Deploy to Production
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [build, infrastructure-validate, deploy-staging]
+    if: ${{ needs.code-quality.outputs.should-deploy == 'true' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')) }}
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ vars.AWS_REGION }}
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.6.0
+
+    - name: Terraform Init
+      run: terraform init
+      working-directory: infrastructure/terraform
+      env:
+        TF_VAR_environment: production
+
+    - name: Terraform Plan
+      run: terraform plan -var-file="production.tfvars" -out=tfplan
+      working-directory: infrastructure/terraform
+      env:
+        TF_VAR_environment: production
+        TF_VAR_app_version: ${{ github.sha }}
+        TF_VAR_ecr_repository_url: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+    - name: Terraform Apply
+      run: terraform apply -auto-approve tfplan
+      working-directory: infrastructure/terraform
+
+    - name: Blue-Green Deployment
+      run: |
+        # Get current task definition
+        CURRENT_TASK_DEF=$(aws ecs describe-services \
+          --cluster honobp-production-cluster \
+          --services honobp-production-service \
+          --query 'services[0].taskDefinition' \
+          --output text \
+          --region ${{ vars.AWS_REGION }})
+        
+        # Update service with new image
+        aws ecs update-service \
+          --cluster honobp-production-cluster \
+          --service honobp-production-service \
+          --force-new-deployment \
+          --region ${{ vars.AWS_REGION }}
+        
+        # Wait for deployment to complete
+        aws ecs wait services-stable \
+          --cluster honobp-production-cluster \
+          --services honobp-production-service \
+          --region ${{ vars.AWS_REGION }}
+        
+        echo "Deployment completed successfully"
+
+    - name: Post-deployment verification
+      run: |
+        # Get the load balancer URL from Terraform output
+        ALB_URL=$(terraform output -raw application_url)
+        
+        # Comprehensive health checks
+        echo "Running post-deployment verification..."
+        
+        # Basic health check
+        curl -f "$ALB_URL/health" || exit 1
+        
+        # API health check
+        curl -f "$ALB_URL/api/health" || exit 1
+        
+        # Database connectivity check
+        curl -f "$ALB_URL/api/health/db" || exit 1
+        
+        # Check metrics endpoint
+        curl -f "$ALB_URL/api/metrics/health" || exit 1
+        
+        echo "All health checks passed!"
+      working-directory: infrastructure/terraform
+
+    - name: Create GitHub Release
+      if: github.ref == 'refs/heads/main'
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: v${{ github.run_number }}
+        release_name: Release v${{ github.run_number }}
+        body: |
+          ## Changes in this Release
+          - Deployed commit: ${{ github.sha }}
+          - Build number: ${{ github.run_number }}
+          - Deployment time: ${{ github.event.head_commit.timestamp }}
+          
+          ## Deployment Details
+          - Environment: Production
+          - Image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          - Infrastructure: Terraform managed
+          
+          ## Verification
+          All health checks passed ✅
+        draft: false
+        prerelease: false
+
+  # Job 7: Notify
+  notify:
+    name: Notify
+    runs-on: ubuntu-latest
+    needs: [deploy-staging, deploy-production]
+    if: always()
+    
+    steps:
+    - name: Notify Slack on Success
+      if: ${{ needs.deploy-production.result == 'success' || needs.deploy-staging.result == 'success' }}
+      uses: 8398a7/action-slack@v3
+      with:
+        status: success
+        channel: '#deployments'
+        text: |
+          ✅ Deployment successful!
+          
+          Environment: ${{ github.ref == 'refs/heads/main' && 'Production' || 'Staging' }}
+          Commit: ${{ github.sha }}
+          Author: ${{ github.actor }}
+          
+          View details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      env:
+        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    - name: Notify Slack on Failure
+      if: ${{ needs.deploy-production.result == 'failure' || needs.deploy-staging.result == 'failure' }}
+      uses: 8398a7/action-slack@v3
+      with:
+        status: failure
+        channel: '#deployments'
+        text: |
+          ❌ Deployment failed!
+          
+          Environment: ${{ github.ref == 'refs/heads/main' && 'Production' || 'Staging' }}
+          Commit: ${{ github.sha }}
+          Author: ${{ github.actor }}
+          
+          View details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      env:
+        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+    - name: Update deployment status
+      run: |
+        echo "Deployment pipeline completed"
+        echo "Staging: ${{ needs.deploy-staging.result }}"
+        echo "Production: ${{ needs.deploy-production.result }}" 
