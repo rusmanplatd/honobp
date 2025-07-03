@@ -6,6 +6,10 @@ import { eq, and, inArray, not } from 'drizzle-orm';
 import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
+import {
+  createPermissionGroupSchema,
+  updatePermissionGroupSchema,
+} from '../schemas/permission-group.schema';
 
 // Get all permission groups
 export async function getAllPermissionGroups(c: Context) {
@@ -82,13 +86,6 @@ export async function getPermissionGroupById(c: Context) {
     throw new HTTPException(500, { message: 'Failed to get permission group' });
   }
 }
-
-// Create permission group schema
-export const createPermissionGroupSchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().optional(),
-  permissions: z.array(z.string()).optional(),
-});
 
 // Create permission group
 export async function createPermissionGroup(c: Context) {
@@ -173,13 +170,6 @@ export async function createPermissionGroup(c: Context) {
     throw new HTTPException(500, { message: 'Failed to create permission group' });
   }
 }
-
-// Update permission group schema
-export const updatePermissionGroupSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  description: z.string().optional().nullable(),
-  permissions: z.array(z.string()).optional(),
-});
 
 // Update permission group
 export async function updatePermissionGroup(c: Context) {

@@ -6,7 +6,9 @@ import {
   updateTheme,
   updateLanguage,
   updateTimezone,
-  updateDateTimeFormats,
+  updateDateTimeFormats
+} from '../controllers/user-preferences.controller';
+import {
   updatePreferencesSchema,
   updateThemeSchema,
   updateLanguageSchema,
@@ -14,7 +16,7 @@ import {
   updateDateTimeFormatsSchema,
   userPreferenceResponseSchema,
   errorResponseSchema
-} from '../controllers/user-preferences.controller';
+} from '../schemas/user-preferences.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 

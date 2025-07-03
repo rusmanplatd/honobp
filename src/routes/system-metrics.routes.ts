@@ -10,7 +10,7 @@ import * as systemMetricsController from '../controllers/system-metrics.controll
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   systemMetricsResponseSchema,
   systemHealthResponseSchema,
   databaseMetricsResponseSchema,
@@ -20,7 +20,7 @@ import {
   systemResourceMetricsResponseSchema,
   performanceInsightsResponseSchema,
   errorResponseSchema
-} from '../controllers/system-metrics.controller';
+} from '../schemas/system-metrics.schema';
 
 const router = new OpenAPIHono();
 

@@ -4,7 +4,7 @@ import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import * as projectController from '../controllers/project.controller';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   projectSchema,
   createProjectSchema,
   updateProjectSchema,
@@ -15,7 +15,7 @@ import {
   serviceSchema,
   servicesResponseSchema,
   errorResponseSchema
-} from '../controllers/project.controller';
+} from '../schemas/project.schema';
 
 const router = new OpenAPIHono();
 

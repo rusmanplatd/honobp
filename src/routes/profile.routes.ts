@@ -2,11 +2,13 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { 
   getProfile, 
   updateProfile,
-  changeProfilePicture,
+  changeProfilePicture
+} from '../controllers/profile.controller';
+import {
   profileSchema,
   profileResponseSchema,
   errorResponseSchema
-} from '../controllers/profile.controller';
+} from '../schemas/profile.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';

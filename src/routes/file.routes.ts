@@ -6,7 +6,7 @@ import { cacheMiddleware } from '../middlewares/cache';
 import { fileConfig } from '../config/file';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   fileMetadataSchema,
   successResponseSchema,
   errorResponseSchema,
@@ -18,7 +18,7 @@ import {
   uploadOptionsSchema,
   searchByTagsSchema,
   presignedUrlSchema
-} from '../controllers/file.controller';
+} from '../schemas/file.schema';
 
 // Create router
 const router = new OpenAPIHono();

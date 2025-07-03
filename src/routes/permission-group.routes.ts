@@ -6,10 +6,12 @@ import {
   getPermissionGroupById, 
   createPermissionGroup, 
   updatePermissionGroup, 
-  deletePermissionGroup,
+  deletePermissionGroup
+} from '../controllers/permission-group.controller';
+import {
   createPermissionGroupSchema,
   updatePermissionGroupSchema
-} from '../controllers/permission-group.controller';
+} from '../schemas/permission-group.schema';
 import { permissionMiddleware as hasPermission } from '../middlewares/permission';
 
 const router = new OpenAPIHono();

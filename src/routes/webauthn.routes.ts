@@ -6,7 +6,9 @@ import {
   verifyAuthentication,
   getUserCredentials,
   deleteCredential,
-  updateCredentialName,
+  updateCredentialName
+} from '../controllers/webauthn.controller';
+import {
   registerCredentialSchema,
   verifyRegistrationSchema,
   authenticateSchema,
@@ -17,7 +19,7 @@ import {
   credentialsResponseSchema,
   successResponseSchema,
   updateCredentialNameSchema
-} from '../controllers/webauthn.controller';
+} from '../schemas/webauthn.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';

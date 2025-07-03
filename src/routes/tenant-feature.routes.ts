@@ -5,13 +5,15 @@ import {
   checkFeatureEnabled, 
   setFeatureFlag, 
   deleteFeatureFlag, 
-  setBulkFeatureFlags,
+  setBulkFeatureFlags
+} from '../controllers/tenant-feature.controller';
+import {
   featureFlagSchema,
   bulkFeatureFlagsSchema,
   tenantFeatureFlagResponseSchema,
   tenantFeatureFlagsResponseSchema,
   errorResponseSchema
-} from '../controllers/tenant-feature.controller';
+} from '../schemas/tenant-feature.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { contextPermissionMiddleware } from '../middlewares/contextPermission';
 

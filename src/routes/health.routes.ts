@@ -4,11 +4,11 @@ import { env } from '../config/env';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   healthResponseSchema,
   livenessResponseSchema,
   readinessResponseSchema
-} from '../controllers/health.controller';
+} from '../schemas/health.schema';
 
 // Create router
 const router = new OpenAPIHono();

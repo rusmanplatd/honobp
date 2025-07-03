@@ -6,7 +6,9 @@ import {
   updateProvider,
   deleteProvider,
   initializeOAuthFlow,
-  handleOAuthCallback,
+  handleOAuthCallback
+} from '../controllers/sso.controller';
+import {
   ssoProviderSchema,
   oauthInitSchema,
   oauthCallbackSchema,
@@ -15,7 +17,7 @@ import {
   oauthInitResponseSchema,
   oauthCallbackResponseSchema,
   errorResponseSchema
-} from '../controllers/sso.controller';
+} from '../schemas/sso.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { permissionMiddleware } from '../middlewares/permission';

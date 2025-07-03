@@ -5,12 +5,14 @@ import {
   getRoleTemplateById,
   createRoleTemplate,
   updateRoleTemplate,
-  deleteRoleTemplate,
+  deleteRoleTemplate
+} from '../controllers/tenant-role-template.controller';
+import {
   roleTemplateSchema,
   roleTemplatesResponseSchema,
   roleTemplateResponseSchema,
   successResponseSchema
-} from '../controllers/tenant-role-template.controller';
+} from '../schemas/tenant-role-template.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 

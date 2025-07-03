@@ -13,7 +13,7 @@ import { rbacMiddleware } from '../middlewares/rbac';
 import { rateLimitMiddleware } from '../middlewares/rateLimit';
 import { tenantMiddleware } from '../middlewares/tenant';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   doraMetricsSchema,
   pipelineSchema,
   pipelineMetricsSchema,
@@ -21,7 +21,7 @@ import {
   stackSchema,
   deploymentSchema,
   errorResponseSchema
-} from '../controllers/devops.controller';
+} from '../schemas/devops.schema';
 
 const devopsRoutes = new OpenAPIHono();
 

@@ -3,7 +3,7 @@ import * as cacheController from '../controllers/cache.controller';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   cacheItemResponseSchema,
   cacheKeysResponseSchema,
   cacheStatsResponseSchema,
@@ -15,7 +15,7 @@ import {
   keyParamsSchema,
   cacheWarmingStatsResponseSchema,
   cacheWarmingTriggerResponseSchema
-} from '../controllers/cache.controller';
+} from '../schemas/cache.schema';
 
 // Create router
 const router = new OpenAPIHono();

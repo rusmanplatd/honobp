@@ -3,9 +3,13 @@ import { db } from '../db';
 import { sql } from 'drizzle-orm';
 import { env } from '../config/env';
 import { logger } from '../utils/observability';
-import { z } from 'zod';
 import { getCache } from '../utils/cache';
 import { cacheMonitor } from '../utils/cache-monitor';
+import {
+  healthResponseSchema,
+  livenessResponseSchema,
+  readinessResponseSchema
+} from '../schemas/health.schema';
 
 // Health check component status types
 type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
@@ -30,35 +34,6 @@ interface HealthResponse {
 // Get the application version from package.json
 const appVersion = env.APP_VERSION || '1.0.0';
 const startTime = Date.now();
-
-// Schema definitions for OpenAPI documentation
-export const healthResponseSchema = z.object({
-  status: z.enum(['healthy', 'degraded', 'unhealthy']),
-  timestamp: z.string(),
-  version: z.string(),
-  uptime: z.number(),
-  components: z.record(z.object({
-    status: z.enum(['healthy', 'degraded', 'unhealthy']),
-    details: z.record(z.any()).optional(),
-    error: z.string().optional()
-  })),
-  environment: z.string()
-});
-
-export const livenessResponseSchema = z.object({
-  status: z.enum(['alive', 'down']),
-  uptime: z.number(),
-  timestamp: z.string()
-});
-
-export const readinessResponseSchema = z.object({
-  status: z.enum(['ready', 'not-ready']),
-  timestamp: z.string(),
-  details: z.record(z.object({
-    status: z.enum(['ready', 'not-ready']),
-    message: z.string().optional()
-  }))
-});
 
 /**
  * Check database health

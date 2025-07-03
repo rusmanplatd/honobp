@@ -1,13 +1,19 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import { db } from '../db';
 import { conditionalPermissions, permissions, roles } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import * as permissionService from '../services/permission.service';
-import type { ConditionalPermission } from '../db/schema';
+import {
+  conditionSchema,
+  createConditionalPermissionSchema,
+  updateConditionalPermissionSchema,
+  conditionalPermissionSchema,
+  conditionalPermissionResponseSchema,
+  conditionalPermissionsResponseSchema,
+} from '../schemas/conditional-permission.schema';
 
 // Define the condition type to avoid circular reference
 type ConditionType = {
@@ -17,49 +23,6 @@ type ConditionType = {
   value?: any;
   conditions?: ConditionType[];
 };
-
-// Define schemas for validation and OpenAPI
-export const conditionSchema: z.ZodType<ConditionType> = z.lazy(() => 
-  z.object({
-    type: z.string(),
-    field: z.string().optional(),
-    operator: z.string().optional(),
-    value: z.any().optional(),
-    conditions: z.array(conditionSchema).optional(),
-  })
-);
-
-export const createConditionalPermissionSchema = z.object({
-  roleId: z.string().length(26),
-  permissionName: z.string(),
-  condition: conditionSchema,
-  description: z.string().optional(),
-});
-
-export const updateConditionalPermissionSchema = z.object({
-  condition: conditionSchema.optional(),
-  description: z.string().optional(),
-});
-
-export const conditionalPermissionSchema = z.object({
-  id: z.string().length(26),
-  roleId: z.string().length(26),
-  permissionId: z.string().length(26),
-  condition: conditionSchema,
-  description: z.string().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const conditionalPermissionResponseSchema = z.object({
-  success: z.boolean(),
-  data: conditionalPermissionSchema,
-});
-
-export const conditionalPermissionsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(conditionalPermissionSchema),
-});
 
 /**
  * Get all conditional permissions

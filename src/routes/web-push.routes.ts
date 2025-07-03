@@ -3,14 +3,14 @@ import * as webPushController from '../controllers/web-push.controller';
 import { authenticate as authMiddleware, adminOnly } from '../middlewares/auth';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   publicKeyResponseSchema,
   subscriptionSchema,
   subscriptionResponseSchema,
   unsubscribeSchema,
   testNotificationResponseSchema,
   vapidKeysResponseSchema
-} from '../controllers/web-push.controller';
+} from '../schemas/web-push.schema';
 
 const router = new OpenAPIHono();
 

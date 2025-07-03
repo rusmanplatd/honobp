@@ -15,15 +15,17 @@ import {
   getRateLimitStatusSchema as getRateLimitStatusSchemaObj,
   blockIpSchema as blockIpSchemaObj,
   unblockIpSchema as unblockIpSchemaObj,
-  resetRateLimitSchema as resetRateLimitSchemaObj,
-  // Import schemas from controller
+  resetRateLimitSchema as resetRateLimitSchemaObj
+} from '../controllers/observability.controller';
+import {
+  // Import schemas from schema file
   healthResponseSchema,
   observabilityStatusSchema,
   tracingConfigSchema,
   webSocketStatusSchema,
   jobRequestSchema,
   jobResponseSchema
-} from '../controllers/observability.controller';
+} from '../schemas/observability.schema';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 

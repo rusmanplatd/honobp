@@ -4,13 +4,13 @@ import { authMiddleware } from '../middlewares/auth';
 import { permissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
+  // Import schemas from schema file
   createConditionalPermissionSchema,
   updateConditionalPermissionSchema,
   conditionalPermissionSchema,
   conditionalPermissionResponseSchema,
   conditionalPermissionsResponseSchema
-} from '../controllers/conditional-permission.controller';
+} from '../schemas/conditional-permission.schema';
 
 const router = new OpenAPIHono();
 

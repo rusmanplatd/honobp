@@ -1,63 +1,20 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { z } from 'zod';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import { db } from '../db';
 import { permissionPolicies, rolePolicyAssignments, roles } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import * as permissionService from '../services/permission.service';
-
-// Define schemas for validation and OpenAPI
-export const policyRuleSchema = z.object({
-  resource: z.string(),
-  action: z.string(),
-  effect: z.enum(['allow', 'deny']),
-  condition: z.record(z.any()).optional(),
-});
-
-export const createPolicySchema = z.object({
-  name: z.string().min(3).max(100),
-  tenantId: z.string().length(26).optional(),
-  description: z.string().optional(),
-  priority: z.number().optional(),
-  rules: z.array(policyRuleSchema).min(1),
-});
-
-export const updatePolicySchema = z.object({
-  name: z.string().min(3).max(100).optional(),
-  description: z.string().optional(),
-  active: z.boolean().optional(),
-  priority: z.number().optional(),
-  rules: z.array(policyRuleSchema).optional(),
-});
-
-export const policySchema = z.object({
-  id: z.string().length(26),
-  tenantId: z.string().length(26).nullable(),
-  name: z.string(),
-  description: z.string().nullable(),
-  active: z.boolean(),
-  priority: z.number(),
-  rules: z.array(policyRuleSchema),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const policyResponseSchema = z.object({
-  success: z.boolean(),
-  data: policySchema,
-});
-
-export const policiesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(policySchema),
-});
-
-export const rolePolicyAssignmentSchema = z.object({
-  roleId: z.string().length(26),
-  policyId: z.string().length(26),
-});
+import {
+  policyRuleSchema,
+  createPolicySchema,
+  updatePolicySchema,
+  policySchema,
+  policyResponseSchema,
+  policiesResponseSchema,
+  rolePolicyAssignmentSchema,
+} from '../schemas/permission-policy.schema';
 
 /**
  * Get all permission policies
