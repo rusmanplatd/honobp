@@ -16,6 +16,7 @@ import * as emailVerificationService from '../services/email-verification.servic
 import { HTTPException } from 'hono/http-exception';
 import { nanoid } from 'nanoid';
 import { UserSchema, ErrorSchema } from '../utils/openapi';
+import { sessionManager } from '../utils/auth';
 
 const userService = new UserService();
 
@@ -810,3 +811,292 @@ async function verifyMFASessionToken(token: string) {
     return null;
   }
 }
+
+/**
+ * Get user session analytics
+ */
+export async function getUserSessionAnalytics(c: Context) {
+  try {
+    const userId = c.get('userId');
+    if (!userId) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const analytics = await sessionManager.getUserSessionAnalytics(userId);
+
+    return c.json({
+      success: true,
+      data: analytics
+    });
+  } catch (error) {
+    logger.error('Error getting user session analytics', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get session analytics' 
+    }, 500);
+  }
+}
+
+/**
+ * Get global session analytics (admin only)
+ */
+export async function getGlobalSessionAnalytics(c: Context) {
+  try {
+    const analytics = await sessionManager.getGlobalSessionAnalytics();
+
+    return c.json({
+      success: true,
+      data: analytics
+    });
+  } catch (error) {
+    logger.error('Error getting global session analytics', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get global session analytics' 
+    }, 500);
+  }
+}
+
+/**
+ * Get user's active sessions
+ */
+export async function getUserActiveSessions(c: Context) {
+  try {
+    const userId = c.get('userId');
+    if (!userId) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const sessions = await sessionManager.getUserActiveSessions(userId);
+
+    return c.json({
+      success: true,
+      data: { sessions }
+    });
+  } catch (error) {
+    logger.error('Error getting user active sessions', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get active sessions' 
+    }, 500);
+  }
+}
+
+/**
+ * Terminate a specific session
+ */
+export async function terminateSession(c: Context) {
+  try {
+    const userId = c.get('userId');
+    const sessionId = c.req.param('sessionId');
+    
+    if (!userId) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    if (!sessionId) {
+      return c.json({ success: false, message: 'Session ID is required' }, 400);
+    }
+
+    // Verify the session belongs to the user
+    const session = await sessionManager.getSession(sessionId);
+    if (!session || session.userId !== userId) {
+      return c.json({ success: false, message: 'Session not found' }, 404);
+    }
+
+    const success = await sessionManager.terminateSession(sessionId, 'user_terminated');
+
+    return c.json({
+      success,
+      message: success ? 'Session terminated successfully' : 'Failed to terminate session'
+    });
+  } catch (error) {
+    logger.error('Error terminating session', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to terminate session' 
+    }, 500);
+  }
+}
+
+/**
+ * Terminate all sessions except current
+ */
+export async function terminateAllOtherSessions(c: Context) {
+  try {
+    const userId = c.get('userId');
+    const currentSessionId = c.get('sessionId'); // From JWT payload
+    
+    if (!userId) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const terminatedCount = await sessionManager.terminateAllUserSessions(userId, currentSessionId);
+
+    return c.json({
+      success: true,
+      message: `${terminatedCount} sessions terminated successfully`,
+      data: { terminatedCount }
+    });
+  } catch (error) {
+    logger.error('Error terminating all other sessions', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to terminate sessions' 
+    }, 500);
+  }
+}
+
+/**
+ * Detect suspicious activity for current session
+ */
+export async function detectSuspiciousActivity(c: Context) {
+  try {
+    const sessionId = c.get('sessionId');
+    
+    if (!sessionId) {
+      return c.json({ success: false, message: 'No active session' }, 401);
+    }
+
+    const alerts = await sessionManager.detectSuspiciousActivity(sessionId);
+
+    return c.json({
+      success: true,
+      data: { alerts }
+    });
+  } catch (error) {
+    logger.error('Error detecting suspicious activity', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to detect suspicious activity' 
+    }, 500);
+  }
+}
+
+/**
+ * Refresh session with new tokens
+ */
+export async function refreshSession(c: Context) {
+  try {
+    const { refreshToken } = await c.req.json();
+    
+    if (!refreshToken) {
+      return c.json({ success: false, message: 'Refresh token is required' }, 400);
+    }
+
+    // Get device info from request
+    const userAgent = c.req.header('User-Agent') || 'unknown';
+    const ipAddress = getClientIp(c);
+    
+    const deviceInfo = {
+      fingerprint: sessionManager.generateDeviceFingerprint(userAgent, ipAddress),
+      userAgent,
+      ipAddress,
+      ...sessionManager.parseUserAgent(userAgent)
+    };
+
+    const tokens = await sessionManager.refreshTokens(refreshToken, deviceInfo);
+
+    if (!tokens) {
+      return c.json({ success: false, message: 'Invalid or expired refresh token' }, 401);
+    }
+
+    return c.json({
+      success: true,
+      data: tokens
+    });
+  } catch (error) {
+    logger.error('Error refreshing session', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to refresh session' 
+    }, 500);
+  }
+}
+
+// Session analytics schemas
+export const sessionAnalyticsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    totalSessions: z.number(),
+    averageDuration: z.number(),
+    longestSession: z.number(),
+    shortestSession: z.number(),
+    sessionsByDevice: z.record(z.number()),
+    sessionsByTrustLevel: z.record(z.number()),
+    mfaVerifiedSessions: z.number(),
+    suspiciousSessions: z.number()
+  })
+});
+
+export const globalSessionAnalyticsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    totalActiveSessions: z.number(),
+    uniqueUsers: z.number(),
+    uniqueDevices: z.number(),
+    averageSessionDuration: z.number(),
+    sessionsByTrustLevel: z.record(z.number()),
+    sessionsByPlatform: z.record(z.number()),
+    suspiciousSessionsCount: z.number(),
+    highRiskSessionsCount: z.number(),
+    mfaVerifiedSessions: z.number(),
+    lastUpdated: z.string().datetime()
+  })
+});
+
+export const activeSessionsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    sessions: z.array(z.object({
+      sessionId: z.string(),
+      deviceInfo: z.object({
+        platform: z.string().optional(),
+        browser: z.string().optional(),
+        isMobile: z.boolean(),
+        ipAddress: z.string(),
+        location: z.object({
+          country: z.string().optional(),
+          region: z.string().optional(),
+          city: z.string().optional()
+        }).optional()
+      }),
+      securityContext: z.object({
+        riskScore: z.number(),
+        trustLevel: z.enum(['low', 'medium', 'high']),
+        mfaVerified: z.boolean(),
+        suspiciousActivity: z.boolean()
+      }),
+      createdAt: z.string().datetime(),
+      lastActivity: z.string().datetime()
+    }))
+  })
+});
+
+export const suspiciousActivityResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    alerts: z.array(z.object({
+      type: z.string(),
+      severity: z.enum(['low', 'medium', 'high', 'critical']),
+      description: z.string(),
+      sessionId: z.string(),
+      data: z.record(z.any())
+    }))
+  })
+});
+
+export const refreshSessionSchema = z.object({
+  refreshToken: z.string()
+});
+
+export const refreshSessionResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    accessToken: z.string(),
+    refreshToken: z.string(),
+    expiresIn: z.number(),
+    tokenType: z.literal('Bearer')
+  }).optional(),
+  message: z.string().optional()
+});

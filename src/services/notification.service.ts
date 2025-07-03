@@ -32,7 +32,7 @@ import { sendSMS } from '../utils/sms';
 import { webSocketManager } from '../utils/websocket';
 import * as webPushService from './web-push.service';
 import { NotificationChannelType, NotificationType, BatchNotificationOptions } from '../types/notification';
-import env from '../config/env';
+import {env} from '../config/env';
 
 export enum NotificationChannel {
   EMAIL = 'email',

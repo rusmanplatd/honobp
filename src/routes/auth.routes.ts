@@ -11,6 +11,13 @@ import {
   oauthCallback,
   getWebAuthnLoginOptions,
   verifyWebAuthnLogin,
+  getUserSessionAnalytics,
+  getGlobalSessionAnalytics,
+  getUserActiveSessions,
+  terminateSession,
+  terminateAllOtherSessions,
+  detectSuspiciousActivity,
+  refreshSession,
   // Import schemas from controller
   registerSchema,
   loginSchema,
@@ -20,7 +27,13 @@ import {
   loginResponseSchema,
   refreshTokenSchema,
   refreshTokenResponseSchema,
-  mfaVerificationSchema
+  mfaVerificationSchema,
+  sessionAnalyticsResponseSchema,
+  globalSessionAnalyticsResponseSchema,
+  activeSessionsResponseSchema,
+  suspiciousActivityResponseSchema,
+  refreshSessionSchema,
+  refreshSessionResponseSchema
 } from '../controllers/auth.controller';
 
 // Define common schemas for OpenAPI documentation
@@ -471,6 +484,327 @@ router.openapi(
     }
   }),
   verifyWebAuthnLogin
+);
+
+// Session Management Routes
+
+// Get user session analytics
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/sessions/analytics',
+    tags: ['Session Management'],
+    summary: 'Get user session analytics',
+    description: 'Get analytics for the current user\'s sessions',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'Session analytics retrieved successfully',
+        content: {
+          'application/json': {
+            schema: sessionAnalyticsResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getUserSessionAnalytics
+);
+
+// Get global session analytics (admin only)
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/sessions/analytics/global',
+    tags: ['Session Management'],
+    summary: 'Get global session analytics',
+    description: 'Get global session analytics across all users (admin only)',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'Global session analytics retrieved successfully',
+        content: {
+          'application/json': {
+            schema: globalSessionAnalyticsResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      403: {
+        description: 'Forbidden - Admin access required',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getGlobalSessionAnalytics
+);
+
+// Get user's active sessions
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/sessions/active',
+    tags: ['Session Management'],
+    summary: 'Get active sessions',
+    description: 'Get all active sessions for the current user',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'Active sessions retrieved successfully',
+        content: {
+          'application/json': {
+            schema: activeSessionsResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getUserActiveSessions
+);
+
+// Terminate a specific session
+router.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/sessions/{sessionId}',
+    tags: ['Session Management'],
+    summary: 'Terminate session',
+    description: 'Terminate a specific session',
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({
+        sessionId: z.string().describe('Session ID to terminate')
+      })
+    },
+    responses: {
+      200: {
+        description: 'Session terminated successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string()
+            })
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      404: {
+        description: 'Session not found',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  terminateSession
+);
+
+// Terminate all other sessions
+router.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/sessions/terminate-others',
+    tags: ['Session Management'],
+    summary: 'Terminate all other sessions',
+    description: 'Terminate all sessions except the current one',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'Other sessions terminated successfully',
+        content: {
+          'application/json': {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+              data: z.object({
+                terminatedCount: z.number()
+              })
+            })
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  terminateAllOtherSessions
+);
+
+// Detect suspicious activity
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/sessions/security/suspicious-activity',
+    tags: ['Session Management'],
+    summary: 'Detect suspicious activity',
+    description: 'Detect suspicious activity for the current session',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: 'Suspicious activity check completed',
+        content: {
+          'application/json': {
+            schema: suspiciousActivityResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  detectSuspiciousActivity
+);
+
+// Refresh session tokens
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/sessions/refresh',
+    tags: ['Session Management'],
+    summary: 'Refresh session tokens',
+    description: 'Refresh access and refresh tokens for the current session',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: refreshSessionSchema
+          }
+        }
+      }
+    },
+    responses: {
+      200: {
+        description: 'Session tokens refreshed successfully',
+        content: {
+          'application/json': {
+            schema: refreshSessionResponseSchema
+          }
+        }
+      },
+      400: {
+        description: 'Invalid refresh token',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      401: {
+        description: 'Unauthorized or expired refresh token',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: errorResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  refreshSession
 );
 
 export default router; 
