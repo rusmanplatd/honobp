@@ -28,8 +28,37 @@ interface HealthResponse {
 }
 
 // Get the application version from package.json
-const appVersion = env.npm_package_version || '1.0.0';
+const appVersion = env.APP_VERSION || '1.0.0';
 const startTime = Date.now();
+
+// Schema definitions for OpenAPI documentation
+export const healthResponseSchema = z.object({
+  status: z.enum(['healthy', 'degraded', 'unhealthy']),
+  timestamp: z.string(),
+  version: z.string(),
+  uptime: z.number(),
+  components: z.record(z.object({
+    status: z.enum(['healthy', 'degraded', 'unhealthy']),
+    details: z.record(z.any()).optional(),
+    error: z.string().optional()
+  })),
+  environment: z.string()
+});
+
+export const livenessResponseSchema = z.object({
+  status: z.enum(['alive', 'down']),
+  uptime: z.number(),
+  timestamp: z.string()
+});
+
+export const readinessResponseSchema = z.object({
+  status: z.enum(['ready', 'not-ready']),
+  timestamp: z.string(),
+  details: z.record(z.object({
+    status: z.enum(['ready', 'not-ready']),
+    message: z.string().optional()
+  }))
+});
 
 /**
  * Check database health
@@ -454,22 +483,6 @@ function renderComponentDetails(component: HealthComponent): string {
   
   return html;
 }
-
-// Define health response schema for OpenAPI
-const healthResponseSchema = z.object({
-  status: z.enum(['healthy', 'degraded', 'unhealthy']),
-  timestamp: z.string(),
-  version: z.string(),
-  uptime: z.number(),
-  environment: z.string(),
-  components: z.record(
-    z.object({
-      status: z.enum(['healthy', 'degraded', 'unhealthy']),
-      details: z.record(z.any()).optional(),
-      error: z.string().optional(),
-    })
-  ),
-});
 
 const simpleHealthResponseSchema = z.object({
   status: z.string(),

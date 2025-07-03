@@ -54,6 +54,61 @@ const presignedUrlSchema = z.object({
   expiresIn: z.number().optional(),
 });
 
+// Response schemas for OpenAPI documentation
+export const fileMetadataSchema = z.object({
+  id: z.string(),
+  filename: z.string(),
+  path: z.string(),
+  size: z.number(),
+  mimeType: z.string(),
+  metadata: z.record(z.any()).optional(),
+  createdAt: z.string(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  thumbnailId: z.string().optional(),
+  variants: z.record(z.string()).optional()
+});
+
+export const successResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional()
+});
+
+export const errorResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  error: z.string().optional()
+});
+
+export const fileUploadResponseSchema = z.object({
+  success: z.boolean(),
+  file: fileMetadataSchema
+});
+
+export const fileMetadataResponseSchema = z.object({
+  success: z.boolean(),
+  metadata: fileMetadataSchema
+});
+
+export const fileSearchResponseSchema = z.object({
+  success: z.boolean(),
+  files: z.array(fileMetadataSchema)
+});
+
+export const presignedUrlResponseSchema = z.object({
+  success: z.boolean(),
+  url: z.string(),
+  expiresIn: z.number()
+});
+
+export const storageInfoResponseSchema = z.object({
+  success: z.boolean(),
+  storageType: z.string(),
+  totalFiles: z.number(),
+  totalSize: z.number(),
+  bucket: z.string().optional()
+});
+
 /**
  * Upload a file
  */
@@ -580,4 +635,7 @@ export async function getFileVariant(c: Context): Promise<Response> {
       message: error instanceof Error ? error.message : 'Unknown error'
     }, 500);
   }
-} 
+}
+
+// Export existing schemas for use in routes
+export { uploadOptionsSchema, searchByTagsSchema, presignedUrlSchema }; 

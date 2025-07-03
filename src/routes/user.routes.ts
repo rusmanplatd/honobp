@@ -20,52 +20,21 @@ import {
   userResponseSchema,
   usersResponseSchema,
   errorResponseSchema,
-  userIdParamSchema
+  userIdParamSchema,
+  // Additional schemas from controller
+  bulkUpdateUsersSchema,
+  bulkDeleteUsersSchema,
+  assignRolesSchema,
+  checkPermissionsSchema,
+  roleIdParamSchema,
+  successResponseSchema,
+  permissionCheckResponseSchema
 } from '../controllers/user.controller';
 import { authenticate, hasPermission } from '../middlewares/auth';
 
 const router = new OpenAPIHono();
 
-// Additional schemas for the remaining routes
-const bulkUpdateUsersSchema = z.object({
-  users: z.array(z.object({
-    id: z.string(),
-    email: z.string().email().optional(),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    isActive: z.boolean().optional(),
-    metadata: z.record(z.any()).optional()
-  }))
-});
-
-const bulkDeleteUsersSchema = z.object({
-  userIds: z.array(z.string())
-});
-
-const assignRolesSchema = z.object({
-  roleIds: z.array(z.string())
-});
-
-const checkPermissionsSchema = z.object({
-  permissions: z.array(z.string())
-});
-
-const roleIdParamSchema = z.object({
-  roleId: z.string()
-});
-
-const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
-
-const permissionCheckResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    hasPermissions: z.boolean(),
-    permissions: z.record(z.boolean())
-  })
-});
+// Schema definitions moved to controller
 
 // Apply authentication middleware to all routes
 router.use('/*', authenticate);

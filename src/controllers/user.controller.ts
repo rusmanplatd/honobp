@@ -190,6 +190,47 @@ export const updateUserSchema = z.object({
   emailVerified: z.boolean().optional()
 });
 
+// Additional schemas from routes
+export const bulkUpdateUsersSchema = z.object({
+  users: z.array(z.object({
+    id: z.string(),
+    email: z.string().email().optional(),
+    firstName: z.string().optional(),
+    lastName: z.string().optional(),
+    isActive: z.boolean().optional(),
+    metadata: z.record(z.any()).optional()
+  }))
+});
+
+export const bulkDeleteUsersSchema = z.object({
+  userIds: z.array(z.string())
+});
+
+export const assignRolesSchema = z.object({
+  roleIds: z.array(z.string())
+});
+
+export const checkPermissionsSchema = z.object({
+  permissions: z.array(z.string())
+});
+
+export const roleIdParamSchema = z.object({
+  roleId: z.string()
+});
+
+export const successResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string()
+});
+
+export const permissionCheckResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    hasPermissions: z.boolean(),
+    permissions: z.record(z.boolean())
+  })
+});
+
 // Update a user
 export async function updateUser(c: Context) {
   const userId = c.req.param('id');
@@ -223,21 +264,7 @@ export async function updateUser(c: Context) {
   }
 }
 
-// Bulk update users schema
-const bulkUpdateUsersSchema = z.object({
-  users: z.array(z.object({
-    id: z.string(),
-    data: z.object({
-      name: z.string().min(2).max(100).optional(),
-      email: z.string().email().optional(),
-      password: z.string().min(8).max(100).optional(),
-      roles: z.array(z.string()).optional(),
-      tenantId: z.string().optional(),
-      externalId: z.string().optional(),
-      externalProvider: z.string().optional(),
-    })
-  }))
-});
+// Schema imported from above
 
 // Bulk update users
 export async function bulkUpdateUsers(c: Context) {
@@ -286,10 +313,7 @@ export async function deleteUser(c: Context) {
   }
 }
 
-// Bulk delete users schema
-const bulkDeleteUsersSchema = z.object({
-  userIds: z.array(z.string())
-});
+// Schema imported from above
 
 // Bulk delete users
 export async function bulkDeleteUsers(c: Context) {

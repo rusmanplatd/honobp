@@ -3,6 +3,19 @@ import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import * as projectController from '../controllers/project.controller';
+import {
+  // Import schemas from controller
+  projectSchema,
+  createProjectSchema,
+  updateProjectSchema,
+  projectIdParamSchema,
+  projectResponseSchema,
+  projectsResponseSchema,
+  featureStatusResponseSchema,
+  serviceSchema,
+  servicesResponseSchema,
+  errorResponseSchema
+} from '../controllers/project.controller';
 
 const router = new OpenAPIHono();
 
@@ -10,91 +23,7 @@ const router = new OpenAPIHono();
 router.use('/*', authMiddleware);
 router.use('/*', tenantMiddleware);
 
-// Define schemas for OpenAPI documentation based on actual database schema
-const projectSchema = z.object({
-  id: z.string().length(26),
-  tenantId: z.string().length(26).nullable(),
-  name: z.string().min(1).max(100),
-  description: z.string().nullable(),
-  imageUrl: z.string().max(255).nullable(),
-  imageAlt: z.string().max(255).nullable(),
-  status: z.string().max(50).default('active'),
-  priority: z.number().int().nullable(),
-  startDate: z.string().datetime().nullable(),
-  endDate: z.string().datetime().nullable(),
-  completedAt: z.string().datetime().nullable(),
-  tags: z.array(z.any()).default([]),
-  metadata: z.record(z.any()).nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  createdBy: z.string().length(26).nullable(),
-  updatedBy: z.string().length(26).nullable(),
-});
-
-const createProjectSchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().optional(),
-  imageUrl: z.string().url().optional(),
-  imageAlt: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'completed', 'on-hold']).optional(),
-  priority: z.number().int().min(0).optional(),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
-  tags: z.array(z.string()).optional(),
-  metadata: z.record(z.any()).optional(),
-  serviceIds: z.array(z.string()).optional(),
-});
-
-const updateProjectSchema = createProjectSchema.partial();
-
-const projectIdParamSchema = z.object({
-  id: z.string().length(26),
-});
-
-const projectResponseSchema = z.object({
-  success: z.boolean(),
-  data: projectSchema,
-});
-
-const projectsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(projectSchema),
-});
-
-const featureStatusResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    enabled: z.boolean(),
-  }),
-});
-
-const serviceSchema = z.object({
-  id: z.string().length(26),
-  tenantId: z.string().length(26).nullable(),
-  name: z.string().max(100),
-  description: z.string().nullable(),
-  category: z.string().max(50),
-  icon: z.string().max(100).nullable(),
-  color: z.string().max(20).nullable(),
-  status: z.string().max(50).default('active'),
-  metadata: z.record(z.any()).nullable(),
-  order: z.number().int().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  createdBy: z.string().length(26).nullable(),
-  updatedBy: z.string().length(26).nullable(),
-});
-
-const servicesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(serviceSchema),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean().default(false),
-  message: z.string(),
-  errors: z.array(z.any()).optional(),
-});
+// Schemas imported from controller
 
 // Get all projects
 router.openapi(

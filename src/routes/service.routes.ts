@@ -3,6 +3,17 @@ import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import * as serviceController from '../controllers/service.controller';
+import {
+  // Import schemas from controller
+  serviceSchema,
+  createServiceSchema,
+  updateServiceSchema,
+  serviceIdParamSchema,
+  serviceResponseSchema,
+  servicesResponseSchema,
+  categoriesResponseSchema,
+  errorResponseSchema
+} from '../controllers/service.controller';
 
 const router = new OpenAPIHono();
 
@@ -10,61 +21,7 @@ const router = new OpenAPIHono();
 router.use('/*', authMiddleware);
 router.use('/*', tenantMiddleware);
 
-// Define schemas for OpenAPI documentation
-const serviceSchema = z.object({
-  id: z.string().length(26),
-  tenantId: z.string().length(26).nullable(),
-  name: z.string().max(100),
-  description: z.string().nullable(),
-  category: z.string().max(50),
-  icon: z.string().max(100).nullable(),
-  color: z.string().max(20).nullable(),
-  status: z.string().max(50).default('active'),
-  metadata: z.record(z.any()).nullable(),
-  order: z.number().int().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  createdBy: z.string().length(26).nullable(),
-  updatedBy: z.string().length(26).nullable(),
-});
-
-const createServiceSchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().optional(),
-  category: z.string().min(1).max(50),
-  icon: z.string().max(100).optional(),
-  color: z.string().max(20).optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  metadata: z.record(z.any()).optional(),
-  order: z.number().int().optional(),
-});
-
-const updateServiceSchema = createServiceSchema.partial();
-
-const serviceIdParamSchema = z.object({
-  id: z.string().length(26),
-});
-
-const serviceResponseSchema = z.object({
-  success: z.boolean(),
-  data: serviceSchema,
-});
-
-const servicesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(serviceSchema),
-});
-
-const categoriesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(z.string()),
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean().default(false),
-  message: z.string(),
-  errors: z.array(z.any()).optional(),
-});
+// Schema definitions moved to controller
 
 // Get all services
 router.openapi(

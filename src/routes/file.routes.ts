@@ -5,6 +5,20 @@ import { permissionMiddleware } from '../middlewares/permission';
 import { cacheMiddleware } from '../middlewares/cache';
 import { fileConfig } from '../config/file';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  fileMetadataSchema,
+  successResponseSchema,
+  errorResponseSchema,
+  fileUploadResponseSchema,
+  fileMetadataResponseSchema,
+  fileSearchResponseSchema,
+  presignedUrlResponseSchema,
+  storageInfoResponseSchema,
+  uploadOptionsSchema,
+  searchByTagsSchema,
+  presignedUrlSchema
+} from '../controllers/file.controller';
 
 // Create router
 const router = new OpenAPIHono();
@@ -12,99 +26,7 @@ const router = new OpenAPIHono();
 // Apply middleware
 router.use('*', authMiddleware);
 
-// Define response schemas for reuse
-const fileMetadataSchema = z.object({
-  id: z.string(),
-  filename: z.string(),
-  path: z.string(),
-  size: z.number(),
-  mimeType: z.string(),
-  metadata: z.record(z.any()).optional(),
-  createdAt: z.string(),
-  width: z.number().optional(),
-  height: z.number().optional(),
-  thumbnailId: z.string().optional(),
-  variants: z.record(z.string()).optional()
-});
-
-const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string().optional()
-});
-
-const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  error: z.string().optional()
-});
-
-const fileUploadResponseSchema = z.object({
-  success: z.boolean(),
-  file: fileMetadataSchema
-});
-
-const fileMetadataResponseSchema = z.object({
-  success: z.boolean(),
-  metadata: fileMetadataSchema
-});
-
-const fileSearchResponseSchema = z.object({
-  success: z.boolean(),
-  files: z.array(fileMetadataSchema)
-});
-
-const presignedUrlResponseSchema = z.object({
-  success: z.boolean(),
-  url: z.string(),
-  expiresIn: z.number()
-});
-
-const storageInfoResponseSchema = z.object({
-  success: z.boolean(),
-  storageType: z.string(),
-  totalFiles: z.number(),
-  totalSize: z.number(),
-  bucket: z.string().optional()
-});
-
-const uploadOptionsSchema = z.object({
-  tags: z.array(z.string()).optional(),
-  metadata: z.record(z.any()).optional(),
-  ttl: z.number().optional(),
-  deduplicateByHash: z.boolean().optional(),
-  maxSizeBytes: z.number().optional(),
-  validateMimeType: z.array(z.string()).optional(),
-  processImage: z.boolean().optional(),
-  generateThumbnail: z.boolean().optional(),
-  thumbnailSize: z.object({
-    width: z.number(),
-    height: z.number()
-  }).optional(),
-  imageVariants: z.array(z.object({
-    name: z.string(),
-    options: z.object({
-      resize: z.object({
-        width: z.number().optional(),
-        height: z.number().optional(),
-        fit: z.enum(['cover', 'contain', 'fill', 'inside', 'outside']).optional()
-      }).optional(),
-      format: z.enum(['jpeg', 'png', 'webp', 'avif']).optional(),
-      quality: z.number().optional(),
-      blur: z.number().optional(),
-      sharpen: z.number().optional(),
-      grayscale: z.boolean().optional(),
-      rotate: z.number().optional()
-    })
-  })).optional()
-});
-
-const searchByTagsSchema = z.object({
-  tags: z.array(z.string()).min(1),
-});
-
-const presignedUrlSchema = z.object({
-  expiresIn: z.number().optional(),
-});
+// Schemas imported from controller
 
 // File upload - requires 'files:upload' permission
 router.post(

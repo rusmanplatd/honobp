@@ -3,42 +3,21 @@ import { cacheMiddleware } from '../middlewares/cache';
 import { env } from '../config/env';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
+import {
+  // Import schemas from controller
+  healthResponseSchema,
+  livenessResponseSchema,
+  readinessResponseSchema
+} from '../controllers/health.controller';
 
 // Create router
 const router = new OpenAPIHono();
 
-// Define schemas for OpenAPI documentation
-const healthResponseSchema = z.object({
-  status: z.enum(['healthy', 'degraded', 'unhealthy']),
-  timestamp: z.string(),
-  version: z.string(),
-  uptime: z.number(),
-  components: z.record(z.object({
-    status: z.enum(['healthy', 'degraded', 'unhealthy']),
-    details: z.record(z.any()).optional(),
-    error: z.string().optional()
-  })),
-  environment: z.string()
-});
-
-const livenessResponseSchema = z.object({
-  status: z.enum(['alive', 'down']),
-  uptime: z.number(),
-  timestamp: z.string()
-});
-
-const readinessResponseSchema = z.object({
-  status: z.enum(['ready', 'not-ready']),
-  timestamp: z.string(),
-  details: z.record(z.object({
-    status: z.enum(['ready', 'not-ready']),
-    message: z.string().optional()
-  }))
-});
+// Schemas imported from controller
 
 // Cache middleware configuration for health routes
 const healthCacheOptions = {
-  ttl: env.CACHE_TTL ? parseInt(env.CACHE_TTL) : 300, // Use the TTL from environment config or default to 5 minutes
+  ttl: env.CACHE_TTL ? parseInt(env.CACHE_TTL.toString()) : 300, // Use the TTL from environment config or default to 5 minutes
   prefix: 'health:',
 };
 
