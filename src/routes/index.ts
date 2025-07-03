@@ -109,10 +109,10 @@ app.route('/api/cache', cacheRoutes);
 app.route('/api/web-push', webPushRoutes);
 app.route('/api/jobs', jobRoutes);
 app.route('/api/files', fileRoutes);
-app.route('/api/metrics', systemMetricsRoutes);
+app.route('/api/system-metrics', systemMetricsRoutes);
 app.route('/api/devops', devopsRoutes);
-app.route('/api/service', serviceRoutes);
-app.route('/api/project', projectRoutes);
+app.route('/api/services', serviceRoutes);
+app.route('/api/projects', projectRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));

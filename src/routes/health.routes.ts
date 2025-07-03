@@ -1,7 +1,7 @@
 import { getHealth, getLiveness, getReadiness, renderHealthDashboard } from '../controllers/health.controller';
 import { cacheMiddleware } from '../middlewares/cache';
 import { env } from '../config/env';
-import { OpenAPIHono } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 
 // Create router
@@ -38,20 +38,121 @@ const readinessResponseSchema = z.object({
 
 // Cache middleware configuration for health routes
 const healthCacheOptions = {
-  ttl: parseInt(env.CACHE_TTL), // Use the TTL from environment config
+  ttl: env.CACHE_TTL ? parseInt(env.CACHE_TTL) : 300, // Use the TTL from environment config or default to 5 minutes
   prefix: 'health:',
 };
 
 // Health check route
-router.get('/', env.CACHE_ENABLED ? cacheMiddleware(healthCacheOptions) : (c, next) => next(), getHealth);
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/',
+    tags: ['Health'],
+    summary: 'Get health status',
+    description: 'Returns the overall health status of the application and its components',
+    responses: {
+      200: {
+        description: 'Health status retrieved successfully',
+        content: {
+          'application/json': {
+            schema: healthResponseSchema
+          }
+        }
+      },
+      503: {
+        description: 'Service unavailable',
+        content: {
+          'application/json': {
+            schema: healthResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  env.CACHE_ENABLED ? cacheMiddleware(healthCacheOptions) : (c, next) => next(),
+  getHealth
+);
 
 // Liveness probe route
-router.get('/livez', getLiveness);
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/livez',
+    tags: ['Health'],
+    summary: 'Liveness probe',
+    description: 'Kubernetes liveness probe endpoint to check if the application is alive',
+    responses: {
+      200: {
+        description: 'Application is alive',
+        content: {
+          'application/json': {
+            schema: livenessResponseSchema
+          }
+        }
+      },
+      503: {
+        description: 'Application is down',
+        content: {
+          'application/json': {
+            schema: livenessResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getLiveness
+);
 
 // Readiness probe route
-router.get('/readyz', getReadiness);
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/readyz',
+    tags: ['Health'],
+    summary: 'Readiness probe',
+    description: 'Kubernetes readiness probe endpoint to check if the application is ready to serve traffic',
+    responses: {
+      200: {
+        description: 'Application is ready',
+        content: {
+          'application/json': {
+            schema: readinessResponseSchema
+          }
+        }
+      },
+      503: {
+        description: 'Application is not ready',
+        content: {
+          'application/json': {
+            schema: readinessResponseSchema
+          }
+        }
+      }
+    }
+  }),
+  getReadiness
+);
 
 // Health dashboard route
-router.get('/dashboard', renderHealthDashboard);
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/dashboard',
+    tags: ['Health'],
+    summary: 'Health dashboard',
+    description: 'Returns an HTML dashboard showing the health status of all components',
+    responses: {
+      200: {
+        description: 'Health dashboard HTML',
+        content: {
+          'text/html': {
+            schema: z.string()
+          }
+        }
+      }
+    }
+  }),
+  renderHealthDashboard
+);
 
 export default router; 
