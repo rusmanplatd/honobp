@@ -3,6 +3,7 @@ import * as fileService from '../services/file.service';
 import type { FileMetadata, FileUploadOptions, ImageProcessingOptions, ImageVariant } from '../services/file.service';
 import { logger } from '../utils/observability';
 import { zValidator } from '@hono/zod-validator';
+import { validateRequest } from '../utils/validator';
 import { fileConfig } from '../config/file';
 import {
   uploadOptionsSchema,

@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ProjectService } from '../services/project.service';
 import { logger } from '../utils/observability/logger';
+import { validateRequest } from '../utils/validator';
 import {
   projectSchema,
   updateProjectSchema,
@@ -108,22 +109,18 @@ export async function createProject(c: Context) {
       throw new HTTPException(400, { message: 'Tenant ID is required' });
     }
 
-    const data = await c.req.json();
-    
-    // Validate request data
-    const validationResult = projectSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
+    const { success, data, error } = await validateRequest(c, projectSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
 
     const projectData = {
-      ...validationResult.data,
-      startDate: validationResult.data.startDate ? new Date(validationResult.data.startDate) : undefined,
-      endDate: validationResult.data.endDate ? new Date(validationResult.data.endDate) : undefined,
+      ...data,
+      startDate: data.startDate ? new Date(data.startDate) : undefined,
+      endDate: data.endDate ? new Date(data.endDate) : undefined,
     };
 
     const project = await projectService.createProject(tenantId, projectData);
@@ -156,22 +153,19 @@ export async function createProject(c: Context) {
 export async function updateProject(c: Context) {
   try {
     const id = c.req.param('id');
-    const data = await c.req.json();
     
-    // Validate request data
-    const validationResult = updateProjectSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
+    const { success, data, error } = await validateRequest(c, updateProjectSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
 
     const projectData = {
-      ...validationResult.data,
-      startDate: validationResult.data.startDate ? new Date(validationResult.data.startDate) : undefined,
-      endDate: validationResult.data.endDate ? new Date(validationResult.data.endDate) : undefined,
+      ...data,
+      startDate: data.startDate ? new Date(data.startDate) : undefined,
+      endDate: data.endDate ? new Date(data.endDate) : undefined,
     };
 
     const project = await projectService.updateProject(id, projectData);

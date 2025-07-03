@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ServiceService } from '../services/service.service';
 import { logger } from '../utils/observability/logger';
+import { validateRequest } from '../utils/validator';
 import {
   serviceSchema,
   updateServiceSchema,
@@ -96,19 +97,15 @@ export async function createService(c: Context) {
       throw new HTTPException(400, { message: 'Tenant ID is required' });
     }
 
-    const data = await c.req.json();
-    
-    // Validate request data
-    const validationResult = serviceSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
+    const { success, data, error } = await validateRequest(c, serviceSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
 
-    const service = await serviceService.createService(tenantId, validationResult.data);
+    const service = await serviceService.createService(tenantId, data);
     
     if (!service) {
       throw new HTTPException(500, { message: 'Failed to create service' });
@@ -138,19 +135,16 @@ export async function createService(c: Context) {
 export async function updateService(c: Context) {
   try {
     const id = c.req.param('id');
-    const data = await c.req.json();
     
-    // Validate request data
-    const validationResult = updateServiceSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
+    const { success, data, error } = await validateRequest(c, updateServiceSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
 
-    const service = await serviceService.updateService(id, validationResult.data);
+    const service = await serviceService.updateService(id, data);
     
     if (!service) {
       throw new HTTPException(404, { message: 'Service not found' });

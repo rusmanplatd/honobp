@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import * as tenantService from '../services/tenant.service';
 import { isValidUlid } from '../utils/ulid';
 import { logger } from '../utils/observability';
+import { validateRequest } from '../utils/validator';
 import { z } from 'zod';
 import { TenantSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 import { db } from '../db';
@@ -21,7 +22,10 @@ export const getAllTenants = async (c: Context) => {
     const includeInactive = c.req.query('includeInactive') === 'true';
     
     const tenants = await tenantService.getAllTenants(includeInactive);
-    return c.json({ tenants });
+    return c.json({ 
+      success: true,
+      data: tenants 
+    });
   } catch (error) {
     logger.error('Error getting all tenants', {
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -40,17 +44,24 @@ export const getTenantById = async (c: Context) => {
     
     // Validate ULID format
     if (!isValidUlid(id)) {
-      return c.json({ error: 'Invalid tenant ID format' }, 400);
+      throw new HTTPException(400, { message: 'Invalid tenant ID format' });
     }
     
     const tenant = await tenantService.getTenantById(id);
     
     if (!tenant) {
-      return c.json({ error: 'Tenant not found' }, 404);
+      throw new HTTPException(404, { message: 'Tenant not found' });
     }
     
-    return c.json({ tenant });
+    return c.json({ 
+      success: true,
+      data: tenant 
+    });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
     logger.error('Error getting tenant by ID', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
@@ -65,27 +76,39 @@ export const getTenantById = async (c: Context) => {
  */
 export const createTenant = async (c: Context) => {
   try {
-    const data = await c.req.json();
-    
-    // Validate request body
-    const validationResult = createTenantSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({ error: validationResult.error.message }, 400);
+    const { success, data, error } = await validateRequest(c, createTenantSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
     
     // Convert settings to string if it's an object
     const tenantData = {
-      ...validationResult.data,
-      settings: validationResult.data.settings ? 
-        (typeof validationResult.data.settings === 'string' ? 
-          validationResult.data.settings : 
-          JSON.stringify(validationResult.data.settings)) : 
+      ...data,
+      settings: data.settings ? 
+        (typeof data.settings === 'string' ? 
+          data.settings : 
+          JSON.stringify(data.settings)) : 
         null
     };
     
     const tenant = await tenantService.createTenant(tenantData);
-    return c.json({ tenant }, 201);
+    
+    if (!tenant) {
+      throw new HTTPException(500, { message: 'Failed to create tenant' });
+    }
+    
+    return c.json({ 
+      success: true,
+      data: tenant 
+    }, 201);
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
     logger.error('Error creating tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
@@ -103,35 +126,42 @@ export const updateTenant = async (c: Context) => {
     
     // Validate ULID format
     if (!isValidUlid(id)) {
-      return c.json({ error: 'Invalid tenant ID format' }, 400);
+      throw new HTTPException(400, { message: 'Invalid tenant ID format' });
     }
     
-    const data = await c.req.json();
-    
-    // Validate request body
-    const validationResult = updateTenantSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({ error: validationResult.error.message }, 400);
+    const { success, data, error } = await validateRequest(c, updateTenantSchema);
+    if (!success || !data) {
+      const errorMessage = error instanceof Error ? error.message : 
+                          error && 'message' in error ? error.message : 
+                          'Validation failed';
+      throw new HTTPException(400, { message: errorMessage });
     }
     
     // Convert settings to string if it's an object
     const tenantData = {
-      ...validationResult.data,
-      settings: validationResult.data.settings ? 
-        (typeof validationResult.data.settings === 'string' ? 
-          validationResult.data.settings : 
-          JSON.stringify(validationResult.data.settings)) : 
+      ...data,
+      settings: data.settings ? 
+        (typeof data.settings === 'string' ? 
+          data.settings : 
+          JSON.stringify(data.settings)) : 
         undefined
     };
     
     const tenant = await tenantService.updateTenant(id, tenantData);
     
     if (!tenant) {
-      return c.json({ error: 'Tenant not found' }, 404);
+      throw new HTTPException(404, { message: 'Tenant not found' });
     }
     
-    return c.json({ tenant });
+    return c.json({ 
+      success: true,
+      data: tenant 
+    });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
     logger.error('Error updating tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
@@ -150,17 +180,24 @@ export const deleteTenant = async (c: Context) => {
     
     // Validate ULID format
     if (!isValidUlid(id)) {
-      return c.json({ error: 'Invalid tenant ID format' }, 400);
+      throw new HTTPException(400, { message: 'Invalid tenant ID format' });
     }
     
     const result = await tenantService.deleteTenant(id);
     
     if (!result) {
-      return c.json({ error: 'Tenant not found' }, 404);
+      throw new HTTPException(404, { message: 'Tenant not found' });
     }
     
-    return c.json({ success: true });
+    return c.json({ 
+      success: true,
+      message: 'Tenant deleted successfully'
+    });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
     logger.error('Error deleting tenant', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
@@ -179,13 +216,20 @@ export const getTenantChildren = async (c: Context) => {
     
     // Validate ULID format
     if (!isValidUlid(id)) {
-      return c.json({ success: false, message: 'Invalid tenant ID format' }, 400);
+      throw new HTTPException(400, { message: 'Invalid tenant ID format' });
     }
     
     // Get child tenants
     const children = await tenantService.getChildTenants(id);
-    return c.json({ success: true, data: children });
+    return c.json({ 
+      success: true, 
+      data: children 
+    });
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    
     logger.error('Error getting tenant children', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,

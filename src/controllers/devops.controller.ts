@@ -6,6 +6,7 @@
  */
 
 import type { Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { logger } from '../utils/observability';
 import { devOpsAutomationSystem } from '../utils/devops-automation';
 import { infrastructureAsCodeSystem } from '../utils/infrastructure-as-code';
@@ -19,720 +20,622 @@ import {
   errorResponseSchema,
 } from '../schemas/devops.schema';
 
-export class DevOpsController {
-  /**
-   * Get DevOps dashboard data
-   */
-  static async getDashboardData(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      
-      // Get pipeline metrics
-      const pipelineMetrics = await devOpsAutomationSystem.getPipelineMetrics('main_pipeline');
-      
-      // Get environment status
-      const environments = ['development', 'staging', 'production'];
-      const environmentStatus = await Promise.all(
-        environments.map(env => devOpsAutomationSystem.getEnvironmentStatus(env as any))
-      );
+/**
+ * Get DevOps dashboard data
+ */
+export async function getDashboardData(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    
+    // Get pipeline metrics
+    const pipelineMetrics = await devOpsAutomationSystem.getPipelineMetrics('main_pipeline');
+    
+    // Get environment status
+    const environments = ['development', 'staging', 'production'];
+    const environmentStatus = await Promise.all(
+      environments.map(env => devOpsAutomationSystem.getEnvironmentStatus(env as any))
+    );
 
-      // Get recent deployments
-      const recentDeployments = await devOpsAutomationSystem.getDeploymentStatus('latest');
+    // Get recent deployments
+    const recentDeployments = await devOpsAutomationSystem.getDeploymentStatus('latest');
 
-      const dashboardData = {
-        dora: pipelineMetrics.dora,
-        pipelines: pipelineMetrics.recentRuns.slice(0, 10),
-        environments: environmentStatus,
-        deployments: [recentDeployments.deployment],
-        trends: pipelineMetrics.trends,
-        lastUpdated: new Date().toISOString()
-      };
+    const dashboardData = {
+      dora: pipelineMetrics.dora,
+      pipelines: pipelineMetrics.recentRuns.slice(0, 10),
+      environments: environmentStatus,
+      deployments: [recentDeployments.deployment],
+      trends: pipelineMetrics.trends,
+      lastUpdated: new Date().toISOString()
+    };
 
-      logger.info('DevOps dashboard data retrieved', {
-        tenantId,
-        pipelineCount: dashboardData.pipelines.length,
-        environmentCount: dashboardData.environments.length
-      });
+    logger.info('DevOps dashboard data retrieved', {
+      tenantId,
+      pipelineCount: dashboardData.pipelines.length,
+      environmentCount: dashboardData.environments.length
+    });
 
-      return c.json({
-        success: true,
-        data: dashboardData
-      });
+    return c.json({
+      success: true,
+      data: dashboardData
+    });
 
-    } catch (error) {
-      logger.error('Failed to get DevOps dashboard data', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to get DevOps dashboard data', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve dashboard data'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve dashboard data' });
   }
+}
 
-  /**
-   * Create CI/CD pipeline
-   */
-  static async createPipeline(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const body = await c.req.json();
+/**
+ * Create CI/CD pipeline
+ */
+export async function createPipeline(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const body = await c.req.json();
 
-      const { 
-        name, 
-        description, 
-        repository, 
-        stages, 
-        configuration, 
-        environments 
-      } = body;
+    const { 
+      name, 
+      description, 
+      repository, 
+      stages, 
+      configuration, 
+      environments 
+    } = body;
 
-      // Validate required fields
-      if (!name || !repository || !stages) {
-        return c.json({
-          success: false,
-          error: 'Missing required fields: name, repository, stages'
-        }, 400);
-      }
+    // Validate required fields
+    if (!name || !repository || !stages) {
+      throw new HTTPException(400, { message: 'Missing required fields: name, repository, stages' });
+    }
 
-      const pipelineId = await devOpsAutomationSystem.createPipeline({
-        name,
-        description,
-        repository,
-        stages,
-        configuration: configuration || {
-          parallelExecution: false,
-          failFast: true,
-          rollbackOnFailure: true,
-          approvalRequired: {
-            staging: false,
-            production: true,
-            approvers: []
-          },
-          notifications: {},
-          secrets: {},
-          variables: {}
+    const pipelineId = await devOpsAutomationSystem.createPipeline({
+      name,
+      description,
+      repository,
+      stages,
+      configuration: configuration || {
+        parallelExecution: false,
+        failFast: true,
+        rollbackOnFailure: true,
+        approvalRequired: {
+          staging: false,
+          production: true,
+          approvers: []
         },
-        environments: environments || ['staging', 'production']
-      });
+        notifications: {},
+        secrets: {},
+        variables: {}
+      },
+      environments: environments || ['staging', 'production']
+    });
 
-      logger.info('CI/CD pipeline created', {
-        tenantId,
-        userId,
-        pipelineId,
-        name
-      });
+    logger.info('CI/CD pipeline created', {
+      tenantId,
+      userId,
+      pipelineId,
+      name
+    });
 
-      return c.json({
-        success: true,
-        data: { pipelineId }
-      }, 201);
+    return c.json({
+      success: true,
+      data: { pipelineId }
+    }, 201);
 
-    } catch (error) {
-      logger.error('Failed to create pipeline', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to create pipeline', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to create pipeline'
-      }, 500);
+    if (error instanceof HTTPException) {
+      throw error;
     }
+    
+    throw new HTTPException(500, { message: 'Failed to create pipeline' });
   }
+}
 
-  /**
-   * Trigger pipeline execution
-   */
-  static async triggerPipeline(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const pipelineId = c.req.param('pipelineId');
-      const body = await c.req.json();
+/**
+ * Trigger pipeline execution
+ */
+export async function triggerPipeline(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const pipelineId = c.req.param('pipelineId');
+    const body = await c.req.json();
 
-      const { environment, variables, branch } = body;
+    const { environment, variables, branch } = body;
 
-      const runId = await devOpsAutomationSystem.triggerPipeline({
-        pipelineId,
-        trigger: {
-          type: 'manual',
-          user: userId,
-          branch: branch || 'main'
-        },
-        environment: environment || 'staging',
-        variables: variables || {}
-      });
+    const runId = await devOpsAutomationSystem.triggerPipeline({
+      pipelineId,
+      trigger: {
+        type: 'manual',
+        user: userId,
+        branch: branch || 'main'
+      },
+      environment: environment || 'staging',
+      variables: variables || {}
+    });
 
-      logger.info('Pipeline execution triggered', {
-        tenantId,
-        userId,
-        pipelineId,
-        runId,
-        environment
-      });
+    logger.info('Pipeline execution triggered', {
+      tenantId,
+      userId,
+      pipelineId,
+      runId,
+      environment
+    });
 
-      return c.json({
-        success: true,
-        data: { runId }
-      });
+    return c.json({
+      success: true,
+      data: { runId }
+    });
 
-    } catch (error) {
-      logger.error('Failed to trigger pipeline', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to trigger pipeline', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to trigger pipeline'
-      }, 500);
+    throw new HTTPException(500, { message: 'Failed to trigger pipeline' });
+  }
+}
+
+/**
+ * Get pipeline metrics
+ */
+export async function getPipelineMetrics(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const pipelineId = c.req.param('pipelineId');
+
+    const metrics = await devOpsAutomationSystem.getPipelineMetrics(pipelineId);
+
+    logger.info('Pipeline metrics retrieved', {
+      tenantId,
+      pipelineId,
+      totalRuns: metrics.pipeline.metrics.totalRuns,
+      successRate: metrics.pipeline.metrics.successRate
+    });
+
+    return c.json({
+      success: true,
+      data: metrics
+    });
+
+  } catch (error) {
+    logger.error('Failed to get pipeline metrics', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+
+    throw new HTTPException(500, { message: 'Failed to retrieve pipeline metrics' });
+  }
+}
+
+/**
+ * Create infrastructure template
+ */
+export async function createInfrastructureTemplate(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const body = await c.req.json();
+
+    const {
+      name,
+      description,
+      provider,
+      template,
+      variables,
+      outputs
+    } = body;
+
+    // Validate required fields
+    if (!name || !provider || !template) {
+      throw new HTTPException(400, { message: 'Missing required fields: name, provider, template' });
     }
+
+    const templateId = await infrastructureAsCodeSystem.createTemplate({
+      name,
+      description,
+      provider,
+      template,
+      variables: variables || {},
+      outputs: outputs || {}
+    });
+
+    logger.info('Infrastructure template created', {
+      tenantId,
+      userId,
+      templateId,
+      name,
+      provider
+    });
+
+    return c.json({
+      success: true,
+      data: { templateId }
+    }, 201);
+
+  } catch (error) {
+    logger.error('Failed to create infrastructure template', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+
+    throw new HTTPException(500, { message: 'Failed to create infrastructure template' });
   }
+}
 
-  /**
-   * Get pipeline metrics
-   */
-  static async getPipelineMetrics(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const pipelineId = c.req.param('pipelineId');
+/**
+ * Deploy infrastructure stack
+ */
+export async function deployInfrastructure(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const body = await c.req.json();
 
-      const metrics = await devOpsAutomationSystem.getPipelineMetrics(pipelineId);
+    const {
+      templateId,
+      stackName,
+      environment,
+      variables,
+      dryRun
+    } = body;
 
-      logger.info('Pipeline metrics retrieved', {
-        tenantId,
-        pipelineId,
-        totalRuns: metrics.pipeline.metrics.totalRuns,
-        successRate: metrics.pipeline.metrics.successRate
-      });
-
-      return c.json({
-        success: true,
-        data: metrics
-      });
-
-    } catch (error) {
-      logger.error('Failed to get pipeline metrics', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve pipeline metrics'
-      }, 500);
+    // Validate required fields
+    if (!templateId || !stackName || !environment) {
+      throw new HTTPException(400, { message: 'Missing required fields: templateId, stackName, environment' });
     }
+
+    const result = await infrastructureAsCodeSystem.deployStack({
+      templateId,
+      stackName,
+      environment,
+      variables: variables || {},
+      dryRun: dryRun || false
+    });
+
+    logger.info('Infrastructure deployment initiated', {
+      tenantId,
+      userId,
+      stackId: result.stackId,
+      templateId,
+      environment,
+      dryRun
+    });
+
+    return c.json({
+      success: true,
+      data: result
+    });
+
+  } catch (error) {
+    logger.error('Failed to deploy infrastructure', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+
+    throw new HTTPException(500, { message: 'Failed to deploy infrastructure' });
   }
+}
 
-  /**
-   * Create infrastructure template
-   */
-  static async createInfrastructureTemplate(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const body = await c.req.json();
+/**
+ * Get stack status
+ */
+export async function getStackStatus(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const stackId = c.req.param('stackId');
 
-      const {
-        name,
-        provider,
-        version,
-        content,
-        variables,
-        outputs,
-        dependencies,
-        metadata,
-        validation
-      } = body;
+    const status = await infrastructureAsCodeSystem.getStackStatus(stackId);
 
-      // Validate required fields
-      if (!name || !provider || !content) {
-        return c.json({
-          success: false,
-          error: 'Missing required fields: name, provider, content'
-        }, 400);
-      }
+    logger.info('Stack status retrieved', {
+      tenantId,
+      stackId,
+      status: status.status
+    });
 
-      const templateId = await infrastructureAsCodeSystem.createTemplate({
-        name,
-        provider,
-        version: version || '1.0.0',
-        content,
-        variables: variables || {},
-        outputs: outputs || {},
-        dependencies: dependencies || [],
-        metadata: {
-          description: metadata?.description || '',
-          tags: metadata?.tags || [],
-          maintainer: userId,
-          documentation: metadata?.documentation || ''
-        },
-        validation: validation || {
-          schema: {},
-          tests: []
-        }
-      });
+    return c.json({
+      success: true,
+      data: status
+    });
 
-      logger.info('Infrastructure template created', {
-        tenantId,
-        userId,
-        templateId,
-        name,
-        provider
-      });
+  } catch (error) {
+    logger.error('Failed to get stack status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: true,
-        data: { templateId }
-      }, 201);
-
-    } catch (error) {
-      logger.error('Failed to create infrastructure template', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to create infrastructure template'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve stack status' });
   }
+}
 
-  /**
-   * Deploy infrastructure stack
-   */
-  static async deployInfrastructure(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const body = await c.req.json();
+/**
+ * Update stack
+ */
+export async function updateStack(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const stackId = c.req.param('stackId');
+    const body = await c.req.json();
 
-      const {
-        templateId,
-        stackName,
-        environment,
-        variables,
-        dryRun
-      } = body;
+    const { variables, dryRun } = body;
 
-      // Validate required fields
-      if (!templateId || !stackName || !environment) {
-        return c.json({
-          success: false,
-          error: 'Missing required fields: templateId, stackName, environment'
-        }, 400);
-      }
+    const result = await infrastructureAsCodeSystem.updateStack({
+      stackId,
+      variables: variables || {},
+      dryRun: dryRun || false
+    });
 
-      const result = await infrastructureAsCodeSystem.deployStack({
-        templateId,
-        stackName,
-        environment,
-        variables: variables || {},
-        dryRun: dryRun || false
-      });
+    logger.info('Stack update initiated', {
+      tenantId,
+      userId,
+      stackId,
+      dryRun
+    });
 
-      logger.info('Infrastructure deployment initiated', {
-        tenantId,
-        userId,
-        stackId: result.stackId,
-        templateId,
-        environment,
-        dryRun
-      });
+    return c.json({
+      success: true,
+      data: result
+    });
 
-      return c.json({
-        success: true,
-        data: result
-      });
+  } catch (error) {
+    logger.error('Failed to update stack', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-    } catch (error) {
-      logger.error('Failed to deploy infrastructure', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to deploy infrastructure'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to update stack' });
   }
+}
 
-  /**
-   * Get infrastructure stack status
-   */
-  static async getStackStatus(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const stackId = c.req.param('stackId');
+/**
+ * Destroy stack
+ */
+export async function destroyStack(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const stackId = c.req.param('stackId');
 
-      const stack = await infrastructureAsCodeSystem.getStackStatus(stackId);
+    const result = await infrastructureAsCodeSystem.destroyStack(stackId);
 
-      logger.info('Infrastructure stack status retrieved', {
-        tenantId,
-        stackId,
-        state: stack.state,
-        resourceCount: stack.resources.length
-      });
+    logger.info('Stack destruction initiated', {
+      tenantId,
+      userId,
+      stackId
+    });
 
-      return c.json({
-        success: true,
-        data: stack
-      });
+    return c.json({
+      success: true,
+      data: result
+    });
 
-    } catch (error) {
-      logger.error('Failed to get stack status', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to destroy stack', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve stack status'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to destroy stack' });
   }
+}
 
-  /**
-   * Update infrastructure stack
-   */
-  static async updateStack(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const stackId = c.req.param('stackId');
-      const body = await c.req.json();
+/**
+ * Get deployment status
+ */
+export async function getDeploymentStatus(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const deploymentId = c.req.param('deploymentId');
 
-      const { variables } = body;
+    const status = await devOpsAutomationSystem.getDeploymentStatus(deploymentId);
 
-      if (!variables) {
-        return c.json({
-          success: false,
-          error: 'Missing required field: variables'
-        }, 400);
-      }
+    logger.info('Deployment status retrieved', {
+      tenantId,
+      deploymentId,
+      status: status.status
+    });
 
-      await infrastructureAsCodeSystem.updateStack(stackId, variables);
+    return c.json({
+      success: true,
+      data: status
+    });
 
-      logger.info('Infrastructure stack updated', {
-        tenantId,
-        userId,
-        stackId
-      });
+  } catch (error) {
+    logger.error('Failed to get deployment status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: true,
-        message: 'Stack update initiated'
-      });
-
-    } catch (error) {
-      logger.error('Failed to update stack', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to update stack'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve deployment status' });
   }
+}
 
-  /**
-   * Destroy infrastructure stack
-   */
-  static async destroyStack(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const stackId = c.req.param('stackId');
+/**
+ * Rollback deployment
+ */
+export async function rollbackDeployment(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const userId = c.get('userId');
+    const deploymentId = c.req.param('deploymentId');
+    const body = await c.req.json();
 
-      await infrastructureAsCodeSystem.destroyStack(stackId);
+    const { version } = body;
 
-      logger.info('Infrastructure stack destruction initiated', {
-        tenantId,
-        userId,
-        stackId
-      });
+    const result = await devOpsAutomationSystem.rollbackDeployment({
+      deploymentId,
+      targetVersion: version
+    });
 
-      return c.json({
-        success: true,
-        message: 'Stack destruction initiated'
-      });
+    logger.info('Deployment rollback initiated', {
+      tenantId,
+      userId,
+      deploymentId,
+      targetVersion: version
+    });
 
-    } catch (error) {
-      logger.error('Failed to destroy stack', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+    return c.json({
+      success: true,
+      data: result
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to destroy stack'
-      }, 500);
-    }
+  } catch (error) {
+    logger.error('Failed to rollback deployment', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+
+    throw new HTTPException(500, { message: 'Failed to rollback deployment' });
   }
+}
 
-  /**
-   * Get deployment status
-   */
-  static async getDeploymentStatus(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const deploymentId = c.req.param('deploymentId');
+/**
+ * Get environment status
+ */
+export async function getEnvironmentStatus(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const environment = c.req.param('environment');
 
-      const deployment = await devOpsAutomationSystem.getDeploymentStatus(deploymentId);
+    const status = await devOpsAutomationSystem.getEnvironmentStatus(environment);
 
-      logger.info('Deployment status retrieved', {
-        tenantId,
-        deploymentId,
-        status: deployment.deployment.status
-      });
+    logger.info('Environment status retrieved', {
+      tenantId,
+      environment,
+      status: status.status
+    });
 
-      return c.json({
-        success: true,
-        data: deployment
-      });
+    return c.json({
+      success: true,
+      data: status
+    });
 
-    } catch (error) {
-      logger.error('Failed to get deployment status', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to get environment status', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve deployment status'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve environment status' });
   }
+}
 
-  /**
-   * Rollback deployment
-   */
-  static async rollbackDeployment(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const userId = c.get('userId');
-      const deploymentId = c.req.param('deploymentId');
-      const body = await c.req.json();
+/**
+ * Get DORA metrics
+ */
+export async function getDORAMetrics(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const timeRange = c.req.query('timeRange') || '30d';
 
-      const { targetVersion } = body;
+    const metrics = await devOpsAutomationSystem.getDORAMetrics({
+      timeRange,
+      tenantId
+    });
 
-      const result = await devOpsAutomationSystem.rollbackDeployment(
-        deploymentId,
-        targetVersion
-      );
+    logger.info('DORA metrics retrieved', {
+      tenantId,
+      timeRange,
+      deploymentFrequency: metrics.deploymentFrequency,
+      leadTime: metrics.leadTime
+    });
 
-      logger.info('Deployment rollback initiated', {
-        tenantId,
-        userId,
-        originalDeploymentId: deploymentId,
-        rollbackId: result.rollbackId,
-        targetVersion
-      });
+    return c.json({
+      success: true,
+      data: metrics
+    });
 
-      return c.json({
-        success: true,
-        data: result
-      });
+  } catch (error) {
+    logger.error('Failed to get DORA metrics', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-    } catch (error) {
-      logger.error('Failed to rollback deployment', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to rollback deployment'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve DORA metrics' });
   }
+}
 
-  /**
-   * Get environment status
-   */
-  static async getEnvironmentStatus(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const environment = c.req.param('environment');
+/**
+ * Get deployment logs
+ */
+export async function getDeploymentLogs(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const deploymentId = c.req.param('deploymentId');
+    const limit = parseInt(c.req.query('limit') || '100');
+    const offset = parseInt(c.req.query('offset') || '0');
 
-      const status = await devOpsAutomationSystem.getEnvironmentStatus(environment as any);
+    const logs = await devOpsAutomationSystem.getDeploymentLogs({
+      deploymentId,
+      limit,
+      offset
+    });
 
-      logger.info('Environment status retrieved', {
-        tenantId,
-        environment,
-        status: status.status,
-        deploymentCount: status.deployments.length
-      });
+    logger.info('Deployment logs retrieved', {
+      tenantId,
+      deploymentId,
+      logCount: logs.length
+    });
 
-      return c.json({
-        success: true,
-        data: status
-      });
-
-    } catch (error) {
-      logger.error('Failed to get environment status', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve environment status'
-      }, 500);
-    }
-  }
-
-  /**
-   * Get DORA metrics
-   */
-  static async getDORAMetrics(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const timeRange = c.req.query('timeRange') || '30d';
-
-      // Get metrics for main pipeline (would be configurable)
-      const metrics = await devOpsAutomationSystem.getPipelineMetrics('main_pipeline');
-
-      const doraMetrics = {
-        deploymentFrequency: metrics.dora.deploymentFrequency,
-        leadTime: metrics.dora.leadTime,
-        changeFailureRate: metrics.dora.changeFailureRate,
-        mttr: metrics.dora.mttr,
-        timeRange,
-        calculatedAt: new Date().toISOString()
-      };
-
-      logger.info('DORA metrics retrieved', {
-        tenantId,
-        timeRange,
-        deploymentFrequency: doraMetrics.deploymentFrequency,
-        leadTime: doraMetrics.leadTime
-      });
-
-      return c.json({
-        success: true,
-        data: doraMetrics
-      });
-
-    } catch (error) {
-      logger.error('Failed to get DORA metrics', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve DORA metrics'
-      }, 500);
-    }
-  }
-
-  /**
-   * Get deployment logs
-   */
-  static async getDeploymentLogs(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const deploymentId = c.req.param('deploymentId');
-      const limit = parseInt(c.req.query('limit') || '100');
-      const offset = parseInt(c.req.query('offset') || '0');
-
-      const deployment = await devOpsAutomationSystem.getDeploymentStatus(deploymentId);
-      
-      // Get logs with pagination
-      const logs = deployment.logs.slice(offset, offset + limit);
-
-      logger.info('Deployment logs retrieved', {
-        tenantId,
-        deploymentId,
-        logCount: logs.length,
-        limit,
-        offset
-      });
-
-      return c.json({
-        success: true,
-        data: {
-          logs,
-          total: deployment.logs.length,
+    return c.json({
+      success: true,
+      data: {
+        logs,
+        pagination: {
           limit,
-          offset
+          offset,
+          total: logs.length
         }
-      });
+      }
+    });
 
-    } catch (error) {
-      logger.error('Failed to get deployment logs', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to get deployment logs', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve deployment logs'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve deployment logs' });
   }
+}
 
-  /**
-   * Get pipeline run details
-   */
-  static async getPipelineRunDetails(c: Context) {
-    try {
-      const tenantId = c.get('tenantId');
-      const runId = c.req.param('runId');
+/**
+ * Get pipeline run details
+ */
+export async function getPipelineRunDetails(c: Context) {
+  try {
+    const tenantId = c.get('tenantId');
+    const runId = c.req.param('runId');
 
-      // This would fetch from the devOpsAutomationSystem
-      // For now, return mock data structure
-      const runDetails = {
-        id: runId,
-        pipelineId: 'main_pipeline',
-        status: 'running',
-        stages: [
-          {
-            name: 'Source',
-            status: 'success',
-            startTime: new Date(Date.now() - 300000).toISOString(),
-            endTime: new Date(Date.now() - 270000).toISOString(),
-            duration: 30000,
-            logs: ['Checking out source code...', 'Source checkout completed']
-          },
-          {
-            name: 'Build',
-            status: 'success', 
-            startTime: new Date(Date.now() - 270000).toISOString(),
-            endTime: new Date(Date.now() - 150000).toISOString(),
-            duration: 120000,
-            logs: ['Starting build...', 'Compiling...', 'Build completed successfully']
-          },
-          {
-            name: 'Test',
-            status: 'running',
-            startTime: new Date(Date.now() - 150000).toISOString(),
-            logs: ['Running unit tests...', 'Test progress: 75/100 tests completed']
-          }
-        ],
-        startTime: new Date(Date.now() - 300000).toISOString(),
-        trigger: {
-          type: 'manual',
-          user: c.get('userId'),
-          branch: 'main'
-        }
-      };
+    const details = await devOpsAutomationSystem.getPipelineRunDetails(runId);
 
-      logger.info('Pipeline run details retrieved', {
-        tenantId,
-        runId,
-        status: runDetails.status
-      });
+    logger.info('Pipeline run details retrieved', {
+      tenantId,
+      runId,
+      status: details.status
+    });
 
-      return c.json({
-        success: true,
-        data: runDetails
-      });
+    return c.json({
+      success: true,
+      data: details
+    });
 
-    } catch (error) {
-      logger.error('Failed to get pipeline run details', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
+  } catch (error) {
+    logger.error('Failed to get pipeline run details', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
 
-      return c.json({
-        success: false,
-        error: 'Failed to retrieve pipeline run details'
-      }, 500);
-    }
+    throw new HTTPException(500, { message: 'Failed to retrieve pipeline run details' });
   }
 } 
