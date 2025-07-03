@@ -1199,6 +1199,35 @@ export async function restoreTenant(tenantId: string): Promise<boolean> {
 /**
  * Clone a tenant with all its configurations
  */
+/**
+ * Get tenant rate limits - placeholder implementation
+ */
+export async function getTenantRateLimits(tenantId: string): Promise<Record<string, any>> {
+  // Get tenant settings which may contain rate limits
+  const tenant = await getTenantById(tenantId);
+  if (!tenant) {
+    return {};
+  }
+  
+  // Parse settings to extract rate limits
+  let settings = {};
+  if (tenant.settings) {
+    try {
+      settings = JSON.parse(tenant.settings);
+    } catch (error) {
+      logger.error('Failed to parse tenant settings:', { error, tenantId });
+    }
+  }
+  
+  // Return rate limits from settings or default values
+  return {
+    requestsPerMinute: (settings as any).rateLimits?.requestsPerMinute || 1000,
+    requestsPerHour: (settings as any).rateLimits?.requestsPerHour || 10000,
+    requestsPerDay: (settings as any).rateLimits?.requestsPerDay || 100000,
+    ...(settings as any).rateLimits
+  };
+}
+
 export async function cloneTenant(
   sourceTenantId: string,
   newTenantData: { name: string; domain: string; settings?: string }

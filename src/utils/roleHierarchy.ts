@@ -9,7 +9,7 @@ export async function generateRoleHierarchy(): Promise<any> {
   const allRoles = await roleService.getAllRoles();
   
   // Create a map of roles by ID for quick lookup
-  const rolesMap = new Map<number, Role & { children: number[] }>();
+  const rolesMap = new Map<string, Role & { children: string[] }>();
   
   // Initialize the map with all roles
   for (const role of allRoles) {
@@ -31,7 +31,7 @@ export async function generateRoleHierarchy(): Promise<any> {
   }
   
   // Find root roles (those that don't inherit from any other role)
-  const rootRoles: number[] = [];
+  const rootRoles: string[] = [];
   for (const [id, role] of rolesMap.entries()) {
     const parentRoles = await roleService.getInheritedRoles(id);
     if (parentRoles.length === 0) {
@@ -110,4 +110,18 @@ export async function generateRolesList(): Promise<any[]> {
   }
   
   return result;
+}
+
+/**
+ * Get role hierarchy - alias for generateRoleHierarchy
+ */
+export async function getRoleHierarchy(): Promise<any> {
+  return await generateRoleHierarchy();
+}
+
+/**
+ * Generate role hierarchy diagram - alias for generateRoleMermaidDiagram
+ */
+export async function generateRoleHierarchyDiagram(): Promise<string> {
+  return await generateRoleMermaidDiagram();
 } 

@@ -3472,8 +3472,20 @@ export class NotificationAnalytics {
     // Implementation for sending analytics alerts
   }
 
+  /**
+   * Clean up old analytics data
+   */
   private async cleanupOldAnalyticsData(): Promise<void> {
-    // Implementation for cleaning up old analytics data
+    // Clean up old analytics data
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - 90); // Keep 90 days of data
+    
+    // Remove old analytics data
+    this.analyticsData.forEach((data, key) => {
+      if (data.events.length > 0 && data.events[0].timestamp < cutoffDate) {
+        this.analyticsData.delete(key);
+      }
+    });
   }
 }
 
@@ -3697,6 +3709,27 @@ interface ContentLengthAnalysis {
   optimalLength: number;
   lengthPerformance: Record<number, number>;
   readabilityScores: Record<string, number>;
+}
+
+/**
+ * Get unread notification count - alias for getUnreadNotificationCount
+ */
+export async function getUnreadCount(userId: string, tenantId?: string): Promise<number> {
+  return await getUnreadNotificationCount(userId, tenantId);
+}
+
+/**
+ * Mark notification as read - alias for markNotificationAsRead
+ */
+export async function markAsRead(id: string, userId: string, tenantId?: string): Promise<boolean> {
+  return await markNotificationAsRead(id, userId, tenantId);
+}
+
+/**
+ * Mark all notifications as read - alias for markAllNotificationsAsRead
+ */
+export async function markAllAsRead(userId: string, tenantId?: string): Promise<boolean> {
+  return await markAllNotificationsAsRead(userId, tenantId);
 }
 
 // Initialize analytics system

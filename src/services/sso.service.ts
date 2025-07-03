@@ -1071,29 +1071,41 @@ export async function updateProviderSupportedFlows(
   providerId: string, 
   flows: string[]
 ): Promise<boolean> {
-  const validFlows = [
-    'authorization_code',
-    'implicit',
-    'password',
-    'client_credentials',
-    'refresh_token',
-    'device_code'
-  ];
-  
-  // Validate flows
-  const invalidFlows = flows.filter(flow => !validFlows.includes(flow));
-  if (invalidFlows.length) {
-    throw new Error(`Invalid flows: ${invalidFlows.join(', ')}`);
+  try {
+    const provider = await getProviderById(providerId);
+    if (!provider) {
+      return false;
+    }
+    
+    const config = provider.configJson ? JSON.parse(provider.configJson) : {};
+    config.supportedFlows = flows;
+    
+    const updatedProvider = await updateProvider(providerId, {
+      configJson: JSON.stringify(config)
+    });
+    
+    return !!updatedProvider;
+  } catch (error) {
+    logger.error('Failed to update provider supported flows:', { error, providerId, flows });
+    return false;
   }
-  
-  // Update provider
-  await db
-    .update(ssoProviders)
-    .set({ 
-      supportedFlows: JSON.stringify(flows),
-      updatedAt: new Date()
-    })
-    .where(eq(ssoProviders.id, providerId));
-  
-  return true;
+}
+
+/**
+ * Get providers for a tenant - alias for getProvidersByTenantId
+ */
+export async function getProviders(tenantId: string) {
+  return await getProvidersByTenantId(tenantId);
+}
+
+/**
+ * Initialize OAuth flow - wrapper for generateAuthorizationUrl
+ */
+export async function initializeOAuthFlow(
+  providerId: string,
+  redirectUrl: string,
+  tenantId: string
+): Promise<string> {
+  const authUrl = await generateAuthorizationUrl(tenantId, providerId, redirectUrl);
+  return authUrl;
 } 
