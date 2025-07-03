@@ -119,6 +119,60 @@ export async function generateToken(
 }
 
 /**
+ * Create a JWT token (alias for generateToken)
+ */
+export async function createJWT(payload: {
+  sub: string;
+  email: string;
+  tenantId?: string;
+  tenantIds?: string[];
+  primaryTenantId?: string;
+  roles?: string[];
+  permissions?: string[];
+  expiresIn?: string;
+  rememberMe?: boolean;
+}): Promise<string> {
+  return generateToken(payload.sub, payload.email, {
+    tenantId: payload.tenantId,
+    tenantIds: payload.tenantIds,
+    primaryTenantId: payload.primaryTenantId,
+    roles: payload.roles,
+    permissions: payload.permissions,
+    expiresIn: payload.expiresIn,
+    rememberMe: payload.rememberMe,
+  });
+}
+
+/**
+ * Verify a JWT token (alias for verifyToken)
+ */
+export async function verifyJWT(token: string): Promise<JWTPayload | null> {
+  return verifyToken(token);
+}
+
+/**
+ * Verify a JWT token
+ */
+export async function verifyToken(token: string): Promise<JWTPayload | null> {
+  try {
+    // Note: We don't check the blacklist here to avoid circular dependencies
+    // Blacklist checks should be done separately when needed
+    
+    const { payload } = await jwtVerify(token, JWT_SECRET, {
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+    
+    return payload as JWTPayload;
+  } catch (error) {
+    logger.error('JWT verification error:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    return null;
+  }
+}
+
+/**
  * Generate a refresh token
  */
 export async function generateRefreshToken(
@@ -152,28 +206,6 @@ export async function generateRefreshToken(
   });
   
   return { token, expiresAt, family };
-}
-
-/**
- * Verify a JWT token
- */
-export async function verifyToken(token: string): Promise<JWTPayload | null> {
-  try {
-    // Note: We don't check the blacklist here to avoid circular dependencies
-    // Blacklist checks should be done separately when needed
-    
-    const { payload } = await jwtVerify(token, JWT_SECRET, {
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-    
-    return payload as JWTPayload;
-  } catch (error) {
-    logger.error('JWT verification error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    return null;
-  }
 }
 
 /**
@@ -419,11 +451,6 @@ export async function isTokenBlacklisted(token: string): Promise<boolean> {
 }
 
 /**
- * Alias for verifyToken to maintain compatibility
- */
-export const verifyJWT = verifyToken;
-
-/**
  * Parse duration string into seconds
  */
 function parseDuration(duration: string): number {
@@ -433,8 +460,8 @@ function parseDuration(duration: string): number {
     return 24 * 60 * 60; // Default to 1 day
   }
   
-  const value = parseInt(match[1]);
-  const unit = match[2];
+  const value = parseInt(match[1]!);
+  const unit = match[2]!
   
   switch (unit) {
     case 's':

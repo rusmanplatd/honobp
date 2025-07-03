@@ -39,6 +39,8 @@ import jobRoutes from './job.routes';
 import fileRoutes from './file.routes';
 import systemMetricsRoutes from './system-metrics.routes';
 import { devopsRoutes } from './devops.routes';
+import serviceRoutes from './service.routes';
+import projectRoutes from './project.routes';
 
 // Create the app
 const app = new Hono();
@@ -109,6 +111,8 @@ app.route('/api/jobs', jobRoutes);
 app.route('/api/files', fileRoutes);
 app.route('/api/metrics', systemMetricsRoutes);
 app.route('/api/devops', devopsRoutes);
+app.route('/api/service', serviceRoutes);
+app.route('/api/project', projectRoutes);
 
 // Serve WebAuthn demo page
 app.get('/webauthn-demo', serveStatic({ path: './public/webauthn-demo.html' }));

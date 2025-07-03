@@ -679,6 +679,119 @@ export const refreshTokens = pgTable('refresh_tokens', {
   };
 });
 
+// User Sessions table
+export const userSessions = pgTable('user_sessions', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  sessionId: varchar('session_id', { length: 255 }).notNull().unique(),
+  tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  userId: char('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
+  isActive: boolean('is_active').notNull().default(true),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  deviceId: varchar('device_id', { length: 255 }),
+  deviceName: varchar('device_name', { length: 255 }),
+  deviceType: varchar('device_type', { length: 50 }),
+  location: varchar('location', { length: 255 }),
+  lastActivityAt: timestamp('last_activity_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  metadata: jsonb('metadata').default('{}'),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_user_sessions_tenant_id').on(table.tenantId),
+    userIdIdx: index('idx_user_sessions_user_id').on(table.userId),
+    sessionIdIdx: index('idx_user_sessions_session_id').on(table.sessionId),
+    isActiveIdx: index('idx_user_sessions_is_active').on(table.isActive),
+    ipAddressIdx: index('idx_user_sessions_ip_address').on(table.ipAddress),
+    deviceIdIdx: index('idx_user_sessions_device_id').on(table.deviceId),
+    deviceTypeIdx: index('idx_user_sessions_device_type').on(table.deviceType),
+    expiresAtIdx: index('idx_user_sessions_expires_at').on(table.expiresAt),
+    lastActivityAtIdx: index('idx_user_sessions_last_activity_at').on(table.lastActivityAt),
+  };
+});
+
+// Define UserSession type
+export type UserSession = typeof userSessions.$inferSelect;
+export type NewUserSession = typeof userSessions.$inferInsert;
+
+// User Devices table
+export const userDevices = pgTable('user_devices', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  userId: char('user_id', { length: 26 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
+  deviceId: varchar('device_id', { length: 255 }).notNull(),
+  deviceName: varchar('device_name', { length: 255 }),
+  deviceType: varchar('device_type', { length: 50 }),
+  browserName: varchar('browser_name', { length: 100 }),
+  browserVersion: varchar('browser_version', { length: 50 }),
+  osName: varchar('os_name', { length: 100 }),
+  osVersion: varchar('os_version', { length: 50 }),
+  isMobile: boolean('is_mobile').default(false),
+  isTablet: boolean('is_tablet').default(false),
+  isDesktop: boolean('is_desktop').default(false),
+  screenResolution: varchar('screen_resolution', { length: 50 }),
+  timezone: varchar('timezone', { length: 50 }),
+  language: varchar('language', { length: 10 }),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true }),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  location: varchar('location', { length: 255 }),
+  isTrusted: boolean('is_trusted').default(false),
+  isBlocked: boolean('is_blocked').default(false),
+  metadata: jsonb('metadata').default('{}'),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_user_devices_tenant_id').on(table.tenantId),
+    userIdIdx: index('idx_user_devices_user_id').on(table.userId),
+    deviceIdIdx: index('idx_user_devices_device_id').on(table.deviceId),
+    deviceTypeIdx: index('idx_user_devices_device_type').on(table.deviceType),
+    isTrustedIdx: index('idx_user_devices_is_trusted').on(table.isTrusted),
+    isBlockedIdx: index('idx_user_devices_is_blocked').on(table.isBlocked),
+    lastSeenAtIdx: index('idx_user_devices_last_seen_at').on(table.lastSeenAt),
+    uniqueUserDeviceIdx: uniqueIndex('idx_user_devices_user_device').on(table.userId, table.deviceId),
+  };
+});
+
+// Define UserDevice type
+export type UserDevice = typeof userDevices.$inferSelect;
+export type NewUserDevice = typeof userDevices.$inferInsert;
+
+// Audit logs table
+export const auditLogs = pgTable('audit_logs', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  userId: char('user_id', { length: 26 }).references(() => users.id, { onDelete: 'set null' }),
+  action: varchar('action', { length: 100 }).notNull(),
+  resource: varchar('resource', { length: 100 }),
+  resourceId: varchar('resource_id', { length: 100 }),
+  details: jsonb('details').default('{}'),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+  success: boolean('success').default(true),
+  errorMessage: text('error_message'),
+  sessionId: varchar('session_id', { length: 255 }),
+  requestId: varchar('request_id', { length: 255 }),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_audit_logs_tenant_id').on(table.tenantId),
+    userIdIdx: index('idx_audit_logs_user_id').on(table.userId),
+    actionIdx: index('idx_audit_logs_action').on(table.action),
+    resourceIdx: index('idx_audit_logs_resource').on(table.resource),
+    resourceIdIdx: index('idx_audit_logs_resource_id').on(table.resourceId),
+    timestampIdx: index('idx_audit_logs_timestamp').on(table.timestamp),
+    successIdx: index('idx_audit_logs_success').on(table.success),
+    sessionIdIdx: index('idx_audit_logs_session_id').on(table.sessionId),
+    requestIdIdx: index('idx_audit_logs_request_id').on(table.requestId),
+  };
+});
+
+// Define AuditLog type
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type NewAuditLog = typeof auditLogs.$inferInsert;
+
 // Token blacklist for revoked access tokens
 export const tokenBlacklist = pgTable('token_blacklist', {
   id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
@@ -995,3 +1108,75 @@ export const permissionAuditLog = pgTable('permission_audit_log', {
     resourceTypeIdx: index('idx_permission_audit_log_resource_type').on(table.resourceType),
   };
 });
+
+// Services table
+export const services = pgTable('services', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  category: varchar('category', { length: 50 }).notNull(),
+  icon: varchar('icon', { length: 100 }),
+  color: varchar('color', { length: 20 }),
+  status: varchar('status', { length: 50 }).default('active').notNull(),
+  metadata: jsonb('metadata').$type<Record<string, any>>().default({}),
+  order: integer('order').default(0),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_services_tenant_id').on(table.tenantId),
+    nameIdx: index('idx_services_name').on(table.name),
+    categoryIdx: index('idx_services_category').on(table.category),
+    statusIdx: index('idx_services_status').on(table.status),
+    uniqueNamePerTenant: uniqueIndex('unique_service_name_tenant_id').on(table.name, table.tenantId),
+  };
+});
+
+// Projects table
+export const projects = pgTable('projects', {
+  id: char('id', { length: 26 }).primaryKey().$defaultFn(generateUlid),
+  tenantId: char('tenant_id', { length: 26 }).references(() => tenants.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  imageUrl: varchar('image_url', { length: 255 }),
+  imageAlt: varchar('image_alt', { length: 255 }),
+  status: varchar('status', { length: 50 }).default('active').notNull(),
+  priority: integer('priority').default(0),
+  startDate: timestamp('start_date', { withTimezone: true }),
+  endDate: timestamp('end_date', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  tags: jsonb('tags').default('[]'),
+  metadata: jsonb('metadata').$type<Record<string, any>>().default({}),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    tenantIdIdx: index('idx_projects_tenant_id').on(table.tenantId),
+    nameIdx: index('idx_projects_name').on(table.name),
+    statusIdx: index('idx_projects_status').on(table.status),
+    priorityIdx: index('idx_projects_priority').on(table.priority),
+    uniqueNamePerTenant: uniqueIndex('unique_project_name_tenant_id').on(table.name, table.tenantId),
+  };
+});
+
+// Project Services (many-to-many relationship)
+export const projectServices = pgTable('project_services', {
+  projectId: char('project_id', { length: 26 }).notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  serviceId: char('service_id', { length: 26 }).notNull().references(() => services.id, { onDelete: 'cascade' }),
+  ...addAuditFields(),
+}, (table) => {
+  return {
+    pk: primaryKey(table.projectId, table.serviceId),
+  };
+});
+
+// Define Service type
+export type Service = typeof services.$inferSelect;
+export type NewService = typeof services.$inferInsert;
+
+// Define Project type
+export type Project = typeof projects.$inferSelect;
+export type NewProject = typeof projects.$inferInsert;
+
+// Define ProjectService type
+export type ProjectService = typeof projectServices.$inferSelect;
+export type NewProjectService = typeof projectServices.$inferInsert;
