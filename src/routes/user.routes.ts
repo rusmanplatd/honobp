@@ -12,7 +12,13 @@ import {
   getCurrentUser,
   assignRolesToUser,
   checkUserPermissions,
-  getUsersByRole
+  getUsersByRole,
+  addUserToTenants,
+  removeUserFromTenants,
+  setPrimaryTenant,
+  getUserTenants,
+  getUsersByTenant,
+  updateUserTenantSettings
 } from '../controllers/user.controller';
 
 // Import schemas from schema files
@@ -31,7 +37,13 @@ import {
   checkPermissionsSchema,
   roleIdParamSchema,
   successResponseSchema,
-  permissionCheckResponseSchema
+  permissionCheckResponseSchema,
+  addUserToTenantsSchema,
+  removeUserFromTenantsSchema,
+  setPrimaryTenantSchema,
+  getUserTenantsSchema,
+  getUsersByTenantSchema,
+  updateUserTenantSettingsSchema
 } from '../schemas/user.schema';
 import { authenticate, hasPermission } from '../middlewares/auth';
 
@@ -469,5 +481,25 @@ router.openapi(
   }),
   getUsersByRole
 );
+
+// Multi-tenant user routes (without OpenAPI decorators for now due to type issues)
+
+// Add user to multiple tenants
+router.post('/:id/tenants', addUserToTenants);
+
+// Remove user from multiple tenants
+router.delete('/:id/tenants', removeUserFromTenants);
+
+// Set user's primary tenant
+router.put('/:id/primary-tenant', setPrimaryTenant);
+
+// Get user's tenants with detailed information
+router.get('/:id/tenants', getUserTenants);
+
+// Get users by tenant with pagination
+router.get('/by-tenant/:tenantId', getUsersByTenant);
+
+// Update user tenant settings
+router.put('/:id/tenant-settings', updateUserTenantSettings);
 
 export default router; 

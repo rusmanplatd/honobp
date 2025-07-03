@@ -11,7 +11,7 @@ import { roles, userRoles, tenants, userTenants, users } from '../db/schema';
 import { eq, and, gte, or, isNull, lt } from 'drizzle-orm';
 import { UserSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 import { sql } from 'drizzle-orm';
-import { userSchema, userResponseSchema, usersResponseSchema, errorResponseSchema, userIdParamSchema, createUserSchema, bulkCreateUsersSchema, updateUserSchema, bulkUpdateUsersSchema, bulkDeleteUsersSchema, assignRolesSchema, checkPermissionsSchema, roleIdParamSchema, successResponseSchema, permissionCheckResponseSchema } from '../schemas/user.schema';
+import { userSchema, userResponseSchema, usersResponseSchema, errorResponseSchema, userIdParamSchema, createUserSchema, bulkCreateUsersSchema, updateUserSchema, bulkUpdateUsersSchema, bulkDeleteUsersSchema, assignRolesSchema, checkPermissionsSchema, roleIdParamSchema, successResponseSchema, permissionCheckResponseSchema, addUserToTenantsSchema, removeUserFromTenantsSchema, setPrimaryTenantSchema, getUserTenantsSchema, getUsersByTenantSchema, updateUserTenantSettingsSchema } from '../schemas/user.schema';
 
 const userServiceInstance = new userServiceModule.UserService();
 
@@ -84,7 +84,7 @@ export async function createUser(c: Context) {
 
   try {
     // Check if email is already in use
-    const existingUser = await userServiceModule.getUserByEmail(data.email, data.tenantId);
+    const existingUser = await userServiceModule.getUserByEmail(data.email);
     if (existingUser) {
       throw new HTTPException(409, { message: 'Email already in use' });
     }
@@ -688,5 +688,183 @@ export async function bulkUpdateUserStatus(c: Context) {
       stack: error instanceof Error ? error.stack : undefined
     });
     throw new HTTPException(500, { message: 'Failed to bulk update user status' });
+  }
+}
+
+// Multi-tenant user operations
+
+/**
+ * Add user to multiple tenants
+ */
+export async function addUserToTenants(c: Context) {
+  const userId = c.req.param('id');
+  const { success, data, error } = await validateRequest(c, addUserToTenantsSchema);
+  
+  if (!success || !data) {
+    return c.json({ error });
+  }
+
+  try {
+    const result = await userServiceInstance.addUserToTenants(userId, data.tenantIds, {
+      primaryTenantId: data.primaryTenantId,
+      displayNames: data.displayNames,
+      descriptions: data.descriptions,
+      colors: data.colors,
+      icons: data.icons,
+      orders: data.orders,
+      attributes: data.attributes,
+      status: data.status,
+    });
+
+    return c.json(result);
+  } catch (error) {
+    logger.error('Error adding user to tenants:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    throw new HTTPException(500, { message: 'Failed to add user to tenants' });
+  }
+}
+
+/**
+ * Remove user from multiple tenants
+ */
+export async function removeUserFromTenants(c: Context) {
+  const userId = c.req.param('id');
+  const { success, data, error } = await validateRequest(c, removeUserFromTenantsSchema);
+  
+  if (!success || !data) {
+    return c.json({ error });
+  }
+
+  try {
+    const result = await userServiceInstance.removeUserFromTenants(userId, data.tenantIds);
+    return c.json(result);
+  } catch (error) {
+    logger.error('Error removing user from tenants:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    throw new HTTPException(500, { message: 'Failed to remove user from tenants' });
+  }
+}
+
+/**
+ * Set user's primary tenant
+ */
+export async function setPrimaryTenant(c: Context) {
+  const userId = c.req.param('id');
+  const { success, data, error } = await validateRequest(c, setPrimaryTenantSchema);
+  
+  if (!success || !data) {
+    return c.json({ error });
+  }
+
+  try {
+    const success = await userServiceInstance.setPrimaryTenant(userId, data.tenantId);
+    
+    if (!success) {
+      throw new HTTPException(400, { message: 'Failed to set primary tenant' });
+    }
+
+    return c.json({ success: true, message: 'Primary tenant updated successfully' });
+  } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    logger.error('Error setting primary tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    throw new HTTPException(500, { message: 'Failed to set primary tenant' });
+  }
+}
+
+/**
+ * Get user's tenants with detailed information
+ */
+export async function getUserTenants(c: Context) {
+  const userId = c.req.param('id');
+
+  try {
+    const userTenants = await userServiceInstance.getUserTenantsDetailed(userId);
+    return c.json({ userTenants });
+  } catch (error) {
+    logger.error('Error getting user tenants:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    throw new HTTPException(500, { message: 'Failed to get user tenants' });
+  }
+}
+
+/**
+ * Get users by tenant with pagination
+ */
+export async function getUsersByTenant(c: Context) {
+  const tenantId = c.req.param('tenantId');
+  const page = parseInt(c.req.query('page') || '1', 10);
+  const limit = parseInt(c.req.query('limit') || '20', 10);
+  const status = c.req.query('status');
+  const search = c.req.query('search');
+
+  try {
+    const result = await userServiceInstance.getUsersByTenant(tenantId, {
+      page,
+      limit,
+      status: status || undefined,
+      search: search || undefined,
+    });
+
+    return c.json(result);
+  } catch (error) {
+    logger.error('Error getting users by tenant:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId
+    });
+    throw new HTTPException(500, { message: 'Failed to get users by tenant' });
+  }
+}
+
+/**
+ * Update user tenant settings
+ */
+export async function updateUserTenantSettings(c: Context) {
+  const userId = c.req.param('id');
+  const { success, data, error } = await validateRequest(c, updateUserTenantSettingsSchema);
+  
+  if (!success || !data) {
+    return c.json({ error });
+  }
+
+  try {
+    const success = await userServiceInstance.updateUserTenantSettings(userId, data.tenantId, {
+      displayName: data.displayName,
+      description: data.description,
+      color: data.color,
+      icon: data.icon,
+      order: data.order,
+    });
+
+    if (!success) {
+      throw new HTTPException(400, { message: 'Failed to update user tenant settings' });
+    }
+
+    return c.json({ success: true, message: 'User tenant settings updated successfully' });
+  } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    logger.error('Error updating user tenant settings:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      userId
+    });
+    throw new HTTPException(500, { message: 'Failed to update user tenant settings' });
   }
 }

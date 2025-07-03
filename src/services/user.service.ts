@@ -114,7 +114,8 @@ export async function getUserByEmail(email: string, tenantId?: string): Promise<
       .from(users)
       .innerJoin(userTenants, and(
         eq(users.id, userTenants.userId),
-        eq(userTenants.tenantId, tenantId)
+        eq(userTenants.tenantId, tenantId),
+        eq(userTenants.status, 'active')
       ))
       .where(eq(users.email, email))
       .limit(1);
@@ -143,11 +144,12 @@ export async function createUser(userData: {
   email: string; 
   password?: string; 
   roles?: string[];
-  tenantId?: string;
+  tenantIds: string[];
+  primaryTenantId?: string;
 }): Promise<User | null> {
   try {
     // Check if email is already taken
-    const existingUser = await getUserByEmail(userData.email, userData.tenantId);
+    const existingUser = await getUserByEmail(userData.email);
     if (existingUser) {
       throw new Error('Email already in use');
     }
@@ -174,17 +176,16 @@ export async function createUser(userData: {
       throw new Error('Failed to create user');
     }
     
-    // Add user to tenant if provided
-    if (userData.tenantId) {
-      await db.insert(userTenants).values({
-        userId: newUser.id,
-        tenantId: userData.tenantId,
-        isPrimary: true
+    // Add user to tenants
+    if (userData.tenantIds && userData.tenantIds.length > 0) {
+      const userService = new UserService();
+      await userService.addUserToTenants(newUser.id, userData.tenantIds, {
+        primaryTenantId: userData.primaryTenantId,
       });
     }
     
-    // Assign roles if provided
-    if (userData.roles && userData.roles.length > 0 && userData.tenantId) {
+    // Assign roles if provided (assign to primary tenant)
+    if (userData.roles && userData.roles.length > 0 && userData.primaryTenantId) {
       for (const roleName of userData.roles) {
         // Find role by name
         const role = await db
@@ -193,7 +194,7 @@ export async function createUser(userData: {
           .where(
             and(
               eq(roles.name, roleName),
-              eq(roles.tenantId, userData.tenantId)
+              eq(roles.tenantId, userData.primaryTenantId)
             )
           )
           .limit(1)
@@ -670,7 +671,8 @@ export class UserService {
     email: string;
     password?: string;
     roles?: string[];
-    tenantId?: string;
+    tenantIds: string[];
+    primaryTenantId?: string;
     externalId?: string;
     externalProvider?: string;
   }>): Promise<{
@@ -779,18 +781,16 @@ export class UserService {
           const originalData = batch[j];
           
           try {
-            // Add to tenant if specified
-            if (originalData.tenantId) {
-              await db.insert(userTenants).values({
-                userId: user.id,
-                tenantId: originalData.tenantId,
-                isPrimary: true
+            // Add to tenants if specified
+            if (originalData.tenantIds && originalData.tenantIds.length > 0) {
+              await this.addUserToTenants(user.id, originalData.tenantIds, {
+                primaryTenantId: originalData.primaryTenantId,
               });
             }
 
-            // Assign roles if specified
-            if (originalData.roles && originalData.roles.length > 0 && originalData.tenantId) {
-              await this.assignRolesToUser(user.id, originalData.roles, originalData.tenantId);
+            // Assign roles if specified (assign to primary tenant)
+            if (originalData.roles && originalData.roles.length > 0 && originalData.primaryTenantId) {
+              await this.assignRolesToUser(user.id, originalData.roles, originalData.primaryTenantId);
             }
 
             results.success.push(user);
@@ -2092,6 +2092,289 @@ export class UserService {
         userId
       });
       return [];
+    }
+  }
+
+  /**
+   * Get all tenants for a user with detailed information
+   */
+  async getUserTenantsDetailed(userId: string): Promise<{
+    tenantId: string;
+    isPrimary: boolean;
+    displayName?: string;
+    description?: string;
+    color?: string;
+    icon?: string;
+    order: number;
+    status: string;
+    attributes: Record<string, any>;
+    tenant: {
+      id: string;
+      name: string;
+      domain: string;
+      status: string;
+      tier?: string;
+      plan?: string;
+      industry?: string;
+      size?: string;
+      region?: string;
+    };
+  }[]> {
+    try {
+      const result = await db
+        .select({
+          tenantId: userTenants.tenantId,
+          isPrimary: userTenants.isPrimary,
+          displayName: userTenants.displayName,
+          description: userTenants.description,
+          color: userTenants.color,
+          icon: userTenants.icon,
+          order: userTenants.order,
+          status: userTenants.status,
+          attributes: userTenants.attributes,
+          tenant: {
+            id: tenants.id,
+            name: tenants.name,
+            domain: tenants.domain,
+            status: tenants.status,
+            tier: tenants.tier,
+            plan: tenants.plan,
+            industry: tenants.industry,
+            size: tenants.size,
+            region: tenants.region,
+          }
+        })
+        .from(userTenants)
+        .innerJoin(tenants, eq(userTenants.tenantId, tenants.id))
+        .where(eq(userTenants.userId, userId))
+        .orderBy(asc(userTenants.order), asc(tenants.name));
+
+      return result;
+    } catch (error) {
+      logger.error('Error getting user tenants detailed:', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId
+      });
+      return [];
+    }
+  }
+
+  /**
+   * Add user to multiple tenants
+   */
+  async addUserToTenants(userId: string, tenantIds: string[], options: {
+    primaryTenantId?: string;
+    displayNames?: Record<string, string>;
+    descriptions?: Record<string, string>;
+    colors?: Record<string, string>;
+    icons?: Record<string, string>;
+    orders?: Record<string, number>;
+    attributes?: Record<string, Record<string, any>>;
+    status?: string;
+  } = {}): Promise<{
+    success: string[];
+    failed: Array<{ tenantId: string; reason: string }>;
+  }> {
+    const success: string[] = [];
+    const failed: Array<{ tenantId: string; reason: string }> = [];
+
+    for (const tenantId of tenantIds) {
+      try {
+        const userTenantOptions = {
+          isPrimary: options.primaryTenantId === tenantId,
+          displayName: options.displayNames?.[tenantId],
+          description: options.descriptions?.[tenantId],
+          color: options.colors?.[tenantId],
+          icon: options.icons?.[tenantId],
+          order: options.orders?.[tenantId] || 0,
+          attributes: options.attributes?.[tenantId] || {},
+          status: options.status || 'active',
+        };
+
+        const added = await this.addUserToTenant(userId, tenantId, userTenantOptions);
+        if (added) {
+          success.push(tenantId);
+        } else {
+          failed.push({ tenantId, reason: 'Failed to add user to tenant' });
+        }
+      } catch (error) {
+        failed.push({ 
+          tenantId, 
+          reason: error instanceof Error ? error.message : 'Unknown error' 
+        });
+      }
+    }
+
+    return { success, failed };
+  }
+
+  /**
+   * Remove user from multiple tenants
+   */
+  async removeUserFromTenants(userId: string, tenantIds: string[]): Promise<{
+    success: string[];
+    failed: Array<{ tenantId: string; reason: string }>;
+  }> {
+    const success: string[] = [];
+    const failed: Array<{ tenantId: string; reason: string }> = [];
+
+    for (const tenantId of tenantIds) {
+      try {
+        const removed = await db
+          .delete(userTenants)
+          .where(
+            and(
+              eq(userTenants.userId, userId),
+              eq(userTenants.tenantId, tenantId)
+            )
+          )
+          .returning();
+
+        if (removed.length > 0) {
+          success.push(tenantId);
+        } else {
+          failed.push({ tenantId, reason: 'User not found in tenant' });
+        }
+      } catch (error) {
+        failed.push({ 
+          tenantId, 
+          reason: error instanceof Error ? error.message : 'Unknown error' 
+        });
+      }
+    }
+
+    return { success, failed };
+  }
+
+  /**
+   * Update user's primary tenant
+   */
+  async setPrimaryTenant(userId: string, tenantId: string): Promise<boolean> {
+    try {
+      // First, remove primary flag from all user's tenants
+      await db
+        .update(userTenants)
+        .set({ isPrimary: false })
+        .where(eq(userTenants.userId, userId));
+
+      // Then set the specified tenant as primary
+      const result = await db
+        .update(userTenants)
+        .set({ isPrimary: true })
+        .where(
+          and(
+            eq(userTenants.userId, userId),
+            eq(userTenants.tenantId, tenantId)
+          )
+        )
+        .returning();
+
+      return result.length > 0;
+    } catch (error) {
+      logger.error('Error setting primary tenant:', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        userId,
+        tenantId
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Get users by tenant with pagination
+   */
+  async getUsersByTenant(tenantId: string, options: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    search?: string;
+  } = {}): Promise<{
+    users: User[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }> {
+    try {
+      const page = options.page || 1;
+      const limit = options.limit || 20;
+      const offset = (page - 1) * limit;
+
+      // Build query conditions
+      const conditions = [eq(userTenants.tenantId, tenantId)];
+      
+      if (options.status) {
+        conditions.push(eq(userTenants.status, options.status));
+      }
+
+      // Get total count
+      const countResult = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(userTenants)
+        .innerJoin(users, eq(userTenants.userId, users.id))
+        .where(and(...conditions));
+
+      const total = countResult[0]?.count || 0;
+
+      // Get users with pagination
+      let query = db
+        .select({
+          user: users,
+          userTenant: {
+            isPrimary: userTenants.isPrimary,
+            displayName: userTenants.displayName,
+            status: userTenants.status,
+            order: userTenants.order,
+          }
+        })
+        .from(userTenants)
+        .innerJoin(users, eq(userTenants.userId, users.id))
+        .where(and(...conditions))
+        .orderBy(asc(userTenants.order), asc(users.name))
+        .limit(limit)
+        .offset(offset);
+
+      // Add search filter if provided
+      if (options.search) {
+        query = query.where(
+          or(
+            like(users.name, `%${options.search}%`),
+            like(users.email, `%${options.search}%`)
+          )
+        );
+      }
+
+      const results = await query;
+
+      return {
+        users: results.map(r => r.user),
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    } catch (error) {
+      logger.error('Error getting users by tenant:', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        tenantId,
+        options
+      });
+      return {
+        users: [],
+        pagination: {
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0,
+        },
+      };
     }
   }
 } 
