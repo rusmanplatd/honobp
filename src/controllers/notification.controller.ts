@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import * as notificationService from '../services/notification.service';
-import { NotificationChannel } from '../services/notification.service';
+import { NotificationChannel, notificationAnalytics } from '../services/notification.service';
 import { NotificationType, NotificationStatus } from '../types/notification';
 import { logger } from '../utils/observability';
 import { getTenantId } from '../utils/tenantUtils';
@@ -618,9 +618,291 @@ const batchNotificationResponseSchema = z.object({
   })
 });
 
+/**
+ * Get notification analytics dashboard data
+ */
+export const getAnalyticsDashboard = async (c: Context) => {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    // Get optional time range from query params
+    const startDate = c.req.query('start');
+    const endDate = c.req.query('end');
+    
+    let timeRange;
+    if (startDate && endDate) {
+      timeRange = {
+        start: new Date(startDate),
+        end: new Date(endDate)
+      };
+    }
+
+    const dashboardData = await notificationAnalytics.getDashboardData(timeRange);
+
+    return c.json({
+      success: true,
+      data: dashboardData
+    });
+  } catch (error) {
+    logger.error('Error getting analytics dashboard', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get analytics dashboard' 
+    }, 500);
+  }
+};
+
+/**
+ * Get real-time notification metrics
+ */
+export const getRealTimeMetrics = async (c: Context) => {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const metrics = await notificationAnalytics.getRealTimeMetrics();
+
+    return c.json({
+      success: true,
+      data: metrics
+    });
+  } catch (error) {
+    logger.error('Error getting real-time metrics', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get real-time metrics' 
+    }, 500);
+  }
+};
+
+/**
+ * Generate analytics report
+ */
+export const generateAnalyticsReport = async (c: Context) => {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const startDate = c.req.query('start');
+    const endDate = c.req.query('end');
+    
+    if (!startDate || !endDate) {
+      return c.json({ 
+        success: false, 
+        message: 'Start and end dates are required' 
+      }, 400);
+    }
+
+    const timeRange = {
+      start: new Date(startDate),
+      end: new Date(endDate)
+    };
+
+    // Optional filters
+    const filters = {
+      channels: c.req.query('channels')?.split(',') as any,
+      userIds: c.req.query('userIds')?.split(','),
+      tenantIds: c.req.query('tenantIds')?.split(','),
+      notificationTypes: c.req.query('notificationTypes')?.split(',') as any
+    };
+
+    const report = await notificationAnalytics.generateAnalyticsReport(timeRange, filters);
+
+    return c.json({
+      success: true,
+      data: report
+    });
+  } catch (error) {
+    logger.error('Error generating analytics report', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to generate analytics report' 
+    }, 500);
+  }
+};
+
+/**
+ * Get notification insights
+ */
+export const getNotificationInsights = async (c: Context) => {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const startDate = c.req.query('start');
+    const endDate = c.req.query('end');
+    
+    if (!startDate || !endDate) {
+      return c.json({ 
+        success: false, 
+        message: 'Start and end dates are required' 
+      }, 400);
+    }
+
+    const timeRange = {
+      start: new Date(startDate),
+      end: new Date(endDate)
+    };
+
+    const insights = await notificationAnalytics.generateInsights(timeRange);
+
+    return c.json({
+      success: true,
+      data: { insights }
+    });
+  } catch (error) {
+    logger.error('Error getting notification insights', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to get notification insights' 
+    }, 500);
+  }
+};
+
+/**
+ * Record notification event for analytics
+ */
+export const recordNotificationEvent = async (c: Context) => {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    }
+
+    const body = await c.req.json();
+    const { event, notificationId, channel, metadata } = body;
+
+    if (!event || !notificationId || !channel) {
+      return c.json({ 
+        success: false, 
+        message: 'Event, notificationId, and channel are required' 
+      }, 400);
+    }
+
+    await notificationAnalytics.recordEvent(event, {
+      userId: user.id,
+      notificationId,
+      channel,
+      ...metadata
+    });
+
+    return c.json({
+      success: true,
+      message: 'Event recorded successfully'
+    });
+  } catch (error) {
+    logger.error('Error recording notification event', { error });
+    return c.json({ 
+      success: false, 
+      message: 'Failed to record notification event' 
+    }, 500);
+  }
+};
+
+// Analytics schemas
+export const analyticsTimeRangeSchema = z.object({
+  start: z.string().datetime().optional(),
+  end: z.string().datetime().optional()
+});
+
+export const analyticsFiltersSchema = z.object({
+  channels: z.string().optional(),
+  userIds: z.string().optional(),
+  tenantIds: z.string().optional(),
+  notificationTypes: z.string().optional()
+});
+
+export const recordEventSchema = z.object({
+  event: z.enum(['sent', 'delivered', 'opened', 'clicked', 'failed', 'bounced', 'unsubscribed']),
+  notificationId: z.string().length(26),
+  channel: z.enum([
+    NotificationChannel.EMAIL,
+    NotificationChannel.SMS,
+    NotificationChannel.PUSH,
+    NotificationChannel.IN_APP,
+    NotificationChannel.WEBSOCKET
+  ]),
+  metadata: z.record(z.any()).optional()
+});
+
+export const analyticsDashboardResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    realTime: z.any(),
+    analytics: z.any(),
+    insights: z.array(z.any()),
+    lastUpdated: z.string().datetime()
+  })
+});
+
+export const analyticsReportResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    timeRange: z.object({
+      start: z.string().datetime(),
+      end: z.string().datetime()
+    }),
+    overview: z.any(),
+    channelPerformance: z.array(z.any()),
+    userEngagement: z.any(),
+    deliveryTrends: z.any(),
+    contentPerformance: z.any(),
+    insights: z.array(z.any()),
+    recommendations: z.array(z.string()),
+    generatedAt: z.string().datetime(),
+    generationTime: z.number()
+  })
+});
+
+export const realTimeMetricsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    timestamp: z.string().datetime(),
+    ratesPerMinute: z.object({
+      sent: z.number(),
+      delivered: z.number(),
+      opened: z.number(),
+      failed: z.number()
+    }),
+    activeChannels: z.array(z.any()),
+    topContent: z.array(z.any()),
+    systemHealth: z.any(),
+    alerts: z.array(z.any())
+  })
+});
+
+export const insightsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    insights: z.array(z.object({
+      type: z.string(),
+      severity: z.enum(['low', 'medium', 'high']),
+      title: z.string(),
+      description: z.string(),
+      impact: z.number(),
+      confidence: z.number(),
+      actionable: z.boolean(),
+      recommendations: z.array(z.string()).optional(),
+      metadata: z.record(z.any())
+    }))
+  })
+});
+
 // Export validators
 export const validators = {
   getUserNotifications: zValidator('query', paginationSchema),
   notificationId: zValidator('param', notificationIdSchema),
   createNotification: zValidator('json', createNotificationSchema),
+  analyticsTimeRange: zValidator('query', analyticsTimeRangeSchema),
+  analyticsFilters: zValidator('query', analyticsFiltersSchema),
+  recordEvent: zValidator('json', recordEventSchema),
 };

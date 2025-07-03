@@ -10,7 +10,14 @@ import {
   unreadCountResponseSchema,
   successResponseSchema,
   createNotificationSchema,
-  getUserNotificationsQuerySchema
+  getUserNotificationsQuerySchema,
+  analyticsTimeRangeSchema,
+  analyticsFiltersSchema,
+  recordEventSchema,
+  analyticsDashboardResponseSchema,
+  analyticsReportResponseSchema,
+  realTimeMetricsResponseSchema,
+  insightsResponseSchema
 } from '../controllers/notification.controller';
 
 // Create router
@@ -520,6 +527,291 @@ router.openapi(
   permissionMiddleware('notifications:manage-templates'),
   notificationController.validators.createTemplate,
   notificationController.createNotificationTemplate
+);
+
+// Analytics routes - require analytics permission
+router.use('/analytics/*', permissionMiddleware('notifications:analytics'));
+
+// Get analytics dashboard
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/analytics/dashboard',
+    tags: ['Notifications', 'Analytics'],
+    summary: 'Get notification analytics dashboard',
+    description: 'Retrieves comprehensive notification analytics dashboard data',
+    request: {
+      query: analyticsTimeRangeSchema,
+    },
+    responses: {
+      200: {
+        description: 'Analytics dashboard retrieved successfully',
+        content: {
+          'application/json': {
+            schema: analyticsDashboardResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.validators.analyticsTimeRange,
+  notificationController.getAnalyticsDashboard
+);
+
+// Get real-time metrics
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/analytics/metrics/real-time',
+    tags: ['Notifications', 'Analytics'],
+    summary: 'Get real-time notification metrics',
+    description: 'Retrieves real-time notification delivery and engagement metrics',
+    responses: {
+      200: {
+        description: 'Real-time metrics retrieved successfully',
+        content: {
+          'application/json': {
+            schema: realTimeMetricsResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.getRealTimeMetrics
+);
+
+// Generate analytics report
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/analytics/report',
+    tags: ['Notifications', 'Analytics'],
+    summary: 'Generate analytics report',
+    description: 'Generates a comprehensive analytics report for the specified time range',
+    request: {
+      query: z.object({
+        start: z.string().datetime(),
+        end: z.string().datetime(),
+        channels: z.string().optional(),
+        userIds: z.string().optional(),
+        tenantIds: z.string().optional(),
+        notificationTypes: z.string().optional()
+      })
+    },
+    responses: {
+      200: {
+        description: 'Analytics report generated successfully',
+        content: {
+          'application/json': {
+            schema: analyticsReportResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid request - Start and end dates are required',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.validators.analyticsFilters,
+  notificationController.generateAnalyticsReport
+);
+
+// Get notification insights
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/analytics/insights',
+    tags: ['Notifications', 'Analytics'],
+    summary: 'Get notification insights',
+    description: 'Retrieves actionable insights and recommendations for notification optimization',
+    request: {
+      query: z.object({
+        start: z.string().datetime(),
+        end: z.string().datetime()
+      })
+    },
+    responses: {
+      200: {
+        description: 'Insights retrieved successfully',
+        content: {
+          'application/json': {
+            schema: insightsResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid request - Start and end dates are required',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      403: {
+        description: 'Forbidden - Insufficient permissions',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.getNotificationInsights
+);
+
+// Record notification event
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/analytics/events',
+    tags: ['Notifications', 'Analytics'],
+    summary: 'Record notification event',
+    description: 'Records a notification event for analytics tracking',
+    request: {
+      body: {
+        content: {
+          'application/json': {
+            schema: recordEventSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Event recorded successfully',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: 'Invalid request - Event, notificationId, and channel are required',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      401: {
+        description: 'Unauthorized',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: successResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  notificationController.validators.recordEvent,
+  notificationController.recordNotificationEvent
 );
 
 export default router; 

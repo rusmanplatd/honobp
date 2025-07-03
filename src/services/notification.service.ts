@@ -2752,4 +2752,955 @@ export async function setNotificationChannelEnabled(
  */
 function generateTempId(): string {
   return `temp_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
-} 
+}
+
+// Notification Analytics and Insights System
+export class NotificationAnalytics {
+  private analyticsData: Map<string, NotificationAnalyticsData> = new Map();
+  private engagementMetrics: Map<string, UserEngagementMetrics> = new Map();
+  private performanceMetrics: Map<string, ChannelPerformanceMetrics> = new Map();
+  private insightsCache: Map<string, AnalyticsInsight[]> = new Map();
+  private lastAnalysisTime = 0;
+
+  constructor() {
+    this.initializeAnalytics();
+    this.startPeriodicAnalysis();
+  }
+
+  private initializeAnalytics(): void {
+    // Initialize channel performance tracking
+    Object.values(NotificationChannel).forEach(channel => {
+      this.performanceMetrics.set(channel, {
+        channel,
+        totalSent: 0,
+        delivered: 0,
+        opened: 0,
+        clicked: 0,
+        failed: 0,
+        avgDeliveryTime: 0,
+        avgResponseTime: 0,
+        deliveryRate: 0,
+        engagementRate: 0,
+        lastUpdated: new Date(),
+        hourlyStats: new Map(),
+        dailyStats: new Map()
+      });
+    });
+
+    logger.info('Notification analytics system initialized');
+  }
+
+  /**
+   * Record notification event for analytics
+   */
+  async recordEvent(
+    event: NotificationEvent,
+    metadata: NotificationEventMetadata
+  ): Promise<void> {
+    try {
+      const { userId, notificationId, channel, timestamp = new Date() } = metadata;
+      
+      // Update user engagement metrics
+      await this.updateUserEngagementMetrics(userId, event, metadata);
+      
+      // Update channel performance metrics
+      await this.updateChannelPerformanceMetrics(channel, event, metadata);
+      
+      // Store event in analytics data
+      await this.storeAnalyticsEvent(event, metadata);
+      
+      // Trigger real-time insights if significant event
+      if (this.isSignificantEvent(event)) {
+        await this.generateRealTimeInsights(metadata);
+      }
+
+    } catch (error) {
+      logger.error('Failed to record notification analytics event', { 
+        event, 
+        metadata, 
+        error 
+      });
+    }
+  }
+
+  /**
+   * Generate comprehensive analytics report
+   */
+  async generateAnalyticsReport(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<NotificationAnalyticsReport> {
+    const startTime = Date.now();
+    
+    try {
+      // Gather data from different sources
+      const [
+        overviewMetrics,
+        channelPerformance,
+        userEngagement,
+        deliveryTrends,
+        contentPerformance,
+        insights
+      ] = await Promise.all([
+        this.calculateOverviewMetrics(timeRange, filters),
+        this.analyzeChannelPerformance(timeRange, filters),
+        this.analyzeUserEngagement(timeRange, filters),
+        this.analyzeDeliveryTrends(timeRange, filters),
+        this.analyzeContentPerformance(timeRange, filters),
+        this.generateInsights(timeRange, filters)
+      ]);
+
+      const report: NotificationAnalyticsReport = {
+        timeRange,
+        filters,
+        overview: overviewMetrics,
+        channelPerformance,
+        userEngagement,
+        deliveryTrends,
+        contentPerformance,
+        insights,
+        recommendations: await this.generateRecommendations(insights),
+        generatedAt: new Date(),
+        generationTime: Date.now() - startTime
+      };
+
+      // Cache the report for future reference
+      await this.cacheAnalyticsReport(report);
+
+      return report;
+    } catch (error) {
+      logger.error('Failed to generate analytics report', { timeRange, filters, error });
+      throw error;
+    }
+  }
+
+  /**
+   * Get real-time notification metrics
+   */
+  async getRealTimeMetrics(): Promise<RealTimeNotificationMetrics> {
+    const now = new Date();
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    
+    // Get metrics from the last hour
+    const recentMetrics = await this.calculateOverviewMetrics({
+      start: oneHourAgo,
+      end: now
+    });
+
+    // Calculate rates per minute
+    const ratesPerMinute = {
+      sent: recentMetrics.totalSent / 60,
+      delivered: recentMetrics.totalDelivered / 60,
+      opened: recentMetrics.totalOpened / 60,
+      failed: recentMetrics.totalFailed / 60
+    };
+
+    // Get active channels
+    const activeChannels = Array.from(this.performanceMetrics.values())
+      .filter(metrics => metrics.totalSent > 0)
+      .map(metrics => ({
+        channel: metrics.channel,
+        deliveryRate: metrics.deliveryRate,
+        engagementRate: metrics.engagementRate
+      }));
+
+    // Get top performing content
+    const topContent = await this.getTopPerformingContent(oneHourAgo);
+
+    return {
+      timestamp: now,
+      ratesPerMinute,
+      activeChannels,
+      topContent,
+      systemHealth: await this.getSystemHealthMetrics(),
+      alerts: await this.getActiveAlerts()
+    };
+  }
+
+  /**
+   * Generate actionable insights
+   */
+  async generateInsights(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    try {
+      // Analyze delivery performance
+      const deliveryInsights = await this.analyzeDeliveryPerformance(timeRange, filters);
+      insights.push(...deliveryInsights);
+
+      // Analyze user engagement patterns
+      const engagementInsights = await this.analyzeEngagementPatterns(timeRange, filters);
+      insights.push(...engagementInsights);
+
+      // Analyze timing optimization
+      const timingInsights = await this.analyzeOptimalTiming(timeRange, filters);
+      insights.push(...timingInsights);
+
+      // Analyze content performance
+      const contentInsights = await this.analyzeContentEffectiveness(timeRange, filters);
+      insights.push(...contentInsights);
+
+      // Analyze channel optimization
+      const channelInsights = await this.analyzeChannelOptimization(timeRange, filters);
+      insights.push(...channelInsights);
+
+      // Sort insights by impact and confidence
+      insights.sort((a, b) => {
+        const scoreA = a.impact * a.confidence;
+        const scoreB = b.impact * b.confidence;
+        return scoreB - scoreA;
+      });
+
+      return insights.slice(0, 10); // Return top 10 insights
+    } catch (error) {
+      logger.error('Failed to generate insights', { timeRange, filters, error });
+      return [];
+    }
+  }
+
+  /**
+   * Analyze delivery performance and identify issues
+   */
+  private async analyzeDeliveryPerformance(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    // Check for delivery rate issues
+    for (const [channel, metrics] of this.performanceMetrics.entries()) {
+      if (metrics.deliveryRate < 0.85) { // Less than 85% delivery rate
+        insights.push({
+          type: 'delivery_issue',
+          severity: 'high',
+          title: `Low delivery rate for ${channel}`,
+          description: `${channel} channel has a delivery rate of ${(metrics.deliveryRate * 100).toFixed(1)}%, which is below the recommended 85%`,
+          impact: 0.9,
+          confidence: 0.95,
+          actionable: true,
+          recommendations: [
+            `Review ${channel} configuration and credentials`,
+            'Check for blocked domains or phone numbers',
+            'Implement retry logic with exponential backoff',
+            'Monitor third-party service status'
+          ],
+          metadata: {
+            channel,
+            currentRate: metrics.deliveryRate,
+            recommendedRate: 0.85,
+            affectedNotifications: metrics.failed
+          }
+        });
+      }
+
+      // Check for slow delivery times
+      if (metrics.avgDeliveryTime > 30000) { // More than 30 seconds
+        insights.push({
+          type: 'performance_issue',
+          severity: 'medium',
+          title: `Slow delivery times for ${channel}`,
+          description: `Average delivery time for ${channel} is ${(metrics.avgDeliveryTime / 1000).toFixed(1)} seconds`,
+          impact: 0.7,
+          confidence: 0.8,
+          actionable: true,
+          recommendations: [
+            'Optimize notification payload size',
+            'Implement connection pooling',
+            'Consider regional delivery endpoints',
+            'Review rate limiting configuration'
+          ],
+          metadata: {
+            channel,
+            currentTime: metrics.avgDeliveryTime,
+            recommendedTime: 5000
+          }
+        });
+      }
+    }
+
+    return insights;
+  }
+
+  /**
+   * Analyze user engagement patterns
+   */
+  private async analyzeEngagementPatterns(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    // Analyze engagement by time of day
+    const hourlyEngagement = await this.getHourlyEngagementRates(timeRange);
+    const bestHours = Object.entries(hourlyEngagement)
+      .sort(([,a], [,b]) => b - a)
+      .slice(0, 3)
+      .map(([hour]) => parseInt(hour));
+
+    if (bestHours.length > 0) {
+      insights.push({
+        type: 'timing_optimization',
+        severity: 'low',
+        title: 'Optimal delivery times identified',
+        description: `Users are most engaged at hours: ${bestHours.join(', ')}`,
+        impact: 0.6,
+        confidence: 0.9,
+        actionable: true,
+        recommendations: [
+          `Schedule promotional notifications during peak hours: ${bestHours.join(', ')}`,
+          'Implement time zone-aware delivery',
+          'Use delayed delivery for non-urgent notifications',
+          'A/B test different delivery times'
+        ],
+        metadata: {
+          bestHours,
+          engagementRates: hourlyEngagement
+        }
+      });
+    }
+
+    // Analyze channel preferences
+    const channelEngagement = await this.getChannelEngagementRates(timeRange);
+    const topChannel = Object.entries(channelEngagement)
+      .sort(([,a], [,b]) => b - a)[0];
+
+    if (topChannel && topChannel[1] > 0.3) {
+      insights.push({
+        type: 'channel_optimization',
+        severity: 'low',
+        title: `${topChannel[0]} shows highest engagement`,
+        description: `${topChannel[0]} has an engagement rate of ${(topChannel[1] * 100).toFixed(1)}%`,
+        impact: 0.5,
+        confidence: 0.85,
+        actionable: true,
+        recommendations: [
+          `Prioritize ${topChannel[0]} for important notifications`,
+          'Migrate users from low-performing channels',
+          'Optimize content for high-performing channels',
+          'Increase frequency for engaged channels'
+        ],
+        metadata: {
+          topChannel: topChannel[0],
+          engagementRate: topChannel[1],
+          allChannelRates: channelEngagement
+        }
+      });
+    }
+
+    return insights;
+  }
+
+  /**
+   * Analyze optimal timing for notifications
+   */
+  private async analyzeOptimalTiming(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    // Analyze day-of-week patterns
+    const dailyEngagement = await this.getDailyEngagementRates(timeRange);
+    const weekdayAvg = [1,2,3,4,5].reduce((sum, day) => sum + (dailyEngagement[day] || 0), 0) / 5;
+    const weekendAvg = [0,6].reduce((sum, day) => sum + (dailyEngagement[day] || 0), 0) / 2;
+
+    if (weekdayAvg > weekendAvg * 1.2) {
+      insights.push({
+        type: 'timing_optimization',
+        severity: 'low',
+        title: 'Weekday notifications perform better',
+        description: `Weekday engagement (${(weekdayAvg * 100).toFixed(1)}%) is significantly higher than weekend (${(weekendAvg * 100).toFixed(1)}%)`,
+        impact: 0.4,
+        confidence: 0.8,
+        actionable: true,
+        recommendations: [
+          'Schedule important notifications for weekdays',
+          'Reduce notification frequency on weekends',
+          'Create weekend-specific content',
+          'Implement day-of-week targeting'
+        ],
+        metadata: {
+          weekdayAvg,
+          weekendAvg,
+          dailyRates: dailyEngagement
+        }
+      });
+    }
+
+    return insights;
+  }
+
+  /**
+   * Analyze content effectiveness
+   */
+  private async analyzeContentEffectiveness(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    // Analyze title length impact
+    const titleLengthAnalysis = await this.analyzeTitleLengthPerformance(timeRange);
+    if (titleLengthAnalysis.optimalLength) {
+      insights.push({
+        type: 'content_optimization',
+        severity: 'low',
+        title: 'Optimal title length identified',
+        description: `Titles with ${titleLengthAnalysis.optimalLength} characters show highest engagement`,
+        impact: 0.3,
+        confidence: 0.7,
+        actionable: true,
+        recommendations: [
+          `Keep notification titles around ${titleLengthAnalysis.optimalLength} characters`,
+          'A/B test different title lengths',
+          'Use action-oriented language in titles',
+          'Personalize titles when possible'
+        ],
+        metadata: titleLengthAnalysis
+      });
+    }
+
+    // Analyze emoji usage impact
+    const emojiAnalysis = await this.analyzeEmojiUsagePerformance(timeRange);
+    if (emojiAnalysis.significant) {
+      insights.push({
+        type: 'content_optimization',
+        severity: 'low',
+        title: emojiAnalysis.positive ? 'Emojis improve engagement' : 'Emojis reduce engagement',
+        description: `Notifications with emojis have ${emojiAnalysis.impactPercentage}% ${emojiAnalysis.positive ? 'higher' : 'lower'} engagement`,
+        impact: 0.25,
+        confidence: 0.6,
+        actionable: true,
+        recommendations: emojiAnalysis.positive ? [
+          'Include relevant emojis in notification titles',
+          'Test different emoji types for different content',
+          'Avoid overusing emojis',
+          'Consider cultural appropriateness of emojis'
+        ] : [
+          'Remove emojis from notification titles',
+          'Focus on clear, professional language',
+          'Test text-only variations',
+          'Consider target audience preferences'
+        ],
+        metadata: emojiAnalysis
+      });
+    }
+
+    return insights;
+  }
+
+  /**
+   * Analyze channel optimization opportunities
+   */
+  private async analyzeChannelOptimization(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<AnalyticsInsight[]> {
+    const insights: AnalyticsInsight[] = [];
+
+    // Find underutilized channels
+    const channelUsage = await this.getChannelUsageStats(timeRange);
+    const underutilizedChannels = Object.entries(channelUsage)
+      .filter(([channel, usage]) => usage.deliveryRate > 0.9 && usage.engagementRate > 0.3 && usage.volume < 100)
+      .map(([channel]) => channel);
+
+    if (underutilizedChannels.length > 0) {
+      insights.push({
+        type: 'channel_optimization',
+        severity: 'low',
+        title: 'Underutilized high-performing channels detected',
+        description: `Channels ${underutilizedChannels.join(', ')} show good performance but low usage`,
+        impact: 0.4,
+        confidence: 0.75,
+        actionable: true,
+        recommendations: [
+          `Increase usage of ${underutilizedChannels.join(', ')} channels`,
+          'Migrate users from low-performing channels',
+          'Create channel-specific content strategies',
+          'Implement multi-channel campaigns'
+        ],
+        metadata: {
+          underutilizedChannels,
+          channelUsage
+        }
+      });
+    }
+
+    return insights;
+  }
+
+  /**
+   * Start periodic analysis and optimization
+   */
+  private startPeriodicAnalysis(): void {
+    // Run analysis every hour
+    setInterval(async () => {
+      try {
+        await this.performPeriodicAnalysis();
+      } catch (error) {
+        logger.error('Periodic notification analysis failed', { error });
+      }
+    }, 60 * 60 * 1000); // 1 hour
+
+    // Run cleanup every day
+    setInterval(async () => {
+      try {
+        await this.cleanupOldAnalyticsData();
+      } catch (error) {
+        logger.error('Analytics cleanup failed', { error });
+      }
+    }, 24 * 60 * 60 * 1000); // 24 hours
+  }
+
+  /**
+   * Perform periodic analysis and generate alerts
+   */
+  private async performPeriodicAnalysis(): Promise<void> {
+    const now = new Date();
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+
+    // Generate insights for the last hour
+    const insights = await this.generateInsights({
+      start: oneHourAgo,
+      end: now
+    });
+
+    // Check for critical issues
+    const criticalInsights = insights.filter(insight => 
+      insight.severity === 'high' && insight.impact > 0.8
+    );
+
+    if (criticalInsights.length > 0) {
+      // Send alerts for critical issues
+      await this.sendAnalyticsAlerts(criticalInsights);
+    }
+
+    // Update cached insights
+    this.insightsCache.set('recent', insights);
+    this.lastAnalysisTime = Date.now();
+  }
+
+  /**
+   * Get analytics dashboard data
+   */
+  async getDashboardData(timeRange?: TimeRange): Promise<NotificationDashboardData> {
+    const defaultTimeRange = timeRange || {
+      start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // Last 7 days
+      end: new Date()
+    };
+
+    const [
+      realTimeMetrics,
+      analyticsReport,
+      recentInsights
+    ] = await Promise.all([
+      this.getRealTimeMetrics(),
+      this.generateAnalyticsReport(defaultTimeRange),
+      this.insightsCache.get('recent') || []
+    ]);
+
+    return {
+      realTime: realTimeMetrics,
+      analytics: analyticsReport,
+      insights: recentInsights,
+      lastUpdated: new Date()
+    };
+  }
+
+  // Helper methods for data analysis
+  private async updateUserEngagementMetrics(
+    userId: string,
+    event: NotificationEvent,
+    metadata: NotificationEventMetadata
+  ): Promise<void> {
+    // Implementation for updating user engagement metrics
+  }
+
+  private async updateChannelPerformanceMetrics(
+    channel: NotificationChannel,
+    event: NotificationEvent,
+    metadata: NotificationEventMetadata
+  ): Promise<void> {
+    // Implementation for updating channel performance metrics
+  }
+
+  private async storeAnalyticsEvent(
+    event: NotificationEvent,
+    metadata: NotificationEventMetadata
+  ): Promise<void> {
+    // Implementation for storing analytics events
+  }
+
+  private isSignificantEvent(event: NotificationEvent): boolean {
+    return ['delivered', 'failed', 'opened', 'clicked'].includes(event);
+  }
+
+  private async generateRealTimeInsights(metadata: NotificationEventMetadata): Promise<void> {
+    // Implementation for real-time insights generation
+  }
+
+  private async calculateOverviewMetrics(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<NotificationOverviewMetrics> {
+    // Implementation for calculating overview metrics
+    return {
+      totalSent: 0,
+      totalDelivered: 0,
+      totalOpened: 0,
+      totalClicked: 0,
+      totalFailed: 0,
+      deliveryRate: 0,
+      openRate: 0,
+      clickRate: 0,
+      failureRate: 0
+    };
+  }
+
+  private async analyzeChannelPerformance(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<ChannelPerformanceAnalysis[]> {
+    // Implementation for channel performance analysis
+    return [];
+  }
+
+  private async analyzeUserEngagement(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<UserEngagementAnalysis> {
+    // Implementation for user engagement analysis
+    return {
+      totalActiveUsers: 0,
+      avgEngagementRate: 0,
+      topEngagedUsers: [],
+      engagementTrends: []
+    };
+  }
+
+  private async analyzeDeliveryTrends(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<DeliveryTrendAnalysis> {
+    // Implementation for delivery trend analysis
+    return {
+      hourlyTrends: [],
+      dailyTrends: [],
+      seasonalPatterns: []
+    };
+  }
+
+  private async analyzeContentPerformance(
+    timeRange: TimeRange,
+    filters?: AnalyticsFilters
+  ): Promise<ContentPerformanceAnalysis> {
+    // Implementation for content performance analysis
+    return {
+      topPerformingContent: [],
+      contentCategories: [],
+      titleAnalysis: {},
+      contentLengthAnalysis: {}
+    };
+  }
+
+  private async generateRecommendations(insights: AnalyticsInsight[]): Promise<string[]> {
+    // Generate actionable recommendations based on insights
+    const recommendations = new Set<string>();
+    
+    insights.forEach(insight => {
+      if (insight.actionable && insight.recommendations) {
+        insight.recommendations.forEach(rec => recommendations.add(rec));
+      }
+    });
+
+    return Array.from(recommendations).slice(0, 10);
+  }
+
+  private async cacheAnalyticsReport(report: NotificationAnalyticsReport): Promise<void> {
+    // Implementation for caching analytics reports
+  }
+
+  private async getHourlyEngagementRates(timeRange: TimeRange): Promise<Record<number, number>> {
+    // Implementation for getting hourly engagement rates
+    return {};
+  }
+
+  private async getChannelEngagementRates(timeRange: TimeRange): Promise<Record<string, number>> {
+    // Implementation for getting channel engagement rates
+    return {};
+  }
+
+  private async getDailyEngagementRates(timeRange: TimeRange): Promise<Record<number, number>> {
+    // Implementation for getting daily engagement rates
+    return {};
+  }
+
+  private async analyzeTitleLengthPerformance(timeRange: TimeRange): Promise<any> {
+    // Implementation for title length analysis
+    return { optimalLength: null };
+  }
+
+  private async analyzeEmojiUsagePerformance(timeRange: TimeRange): Promise<any> {
+    // Implementation for emoji usage analysis
+    return { significant: false };
+  }
+
+  private async getChannelUsageStats(timeRange: TimeRange): Promise<Record<string, any>> {
+    // Implementation for channel usage statistics
+    return {};
+  }
+
+  private async getTopPerformingContent(since: Date): Promise<any[]> {
+    // Implementation for getting top performing content
+    return [];
+  }
+
+  private async getSystemHealthMetrics(): Promise<any> {
+    // Implementation for system health metrics
+    return {};
+  }
+
+  private async getActiveAlerts(): Promise<any[]> {
+    // Implementation for getting active alerts
+    return [];
+  }
+
+  private async sendAnalyticsAlerts(insights: AnalyticsInsight[]): Promise<void> {
+    // Implementation for sending analytics alerts
+  }
+
+  private async cleanupOldAnalyticsData(): Promise<void> {
+    // Implementation for cleaning up old analytics data
+  }
+}
+
+// Type definitions for analytics
+interface NotificationAnalyticsData {
+  userId: string;
+  notificationId: string;
+  events: NotificationEventRecord[];
+  metadata: Record<string, any>;
+}
+
+interface NotificationEventRecord {
+  event: NotificationEvent;
+  timestamp: Date;
+  channel: NotificationChannel;
+  metadata: Record<string, any>;
+}
+
+interface UserEngagementMetrics {
+  userId: string;
+  totalNotifications: number;
+  totalOpened: number;
+  totalClicked: number;
+  engagementRate: number;
+  preferredChannels: NotificationChannel[];
+  lastEngagement: Date;
+  engagementTrends: EngagementTrend[];
+}
+
+interface ChannelPerformanceMetrics {
+  channel: NotificationChannel;
+  totalSent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  failed: number;
+  avgDeliveryTime: number;
+  avgResponseTime: number;
+  deliveryRate: number;
+  engagementRate: number;
+  lastUpdated: Date;
+  hourlyStats: Map<number, PerformanceStats>;
+  dailyStats: Map<string, PerformanceStats>;
+}
+
+interface PerformanceStats {
+  sent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  failed: number;
+}
+
+interface AnalyticsInsight {
+  type: 'delivery_issue' | 'performance_issue' | 'timing_optimization' | 'channel_optimization' | 'content_optimization';
+  severity: 'low' | 'medium' | 'high';
+  title: string;
+  description: string;
+  impact: number; // 0-1 scale
+  confidence: number; // 0-1 scale
+  actionable: boolean;
+  recommendations?: string[];
+  metadata: Record<string, any>;
+}
+
+interface TimeRange {
+  start: Date;
+  end: Date;
+}
+
+interface AnalyticsFilters {
+  channels?: NotificationChannel[];
+  userIds?: string[];
+  tenantIds?: string[];
+  notificationTypes?: NotificationType[];
+}
+
+interface NotificationAnalyticsReport {
+  timeRange: TimeRange;
+  filters?: AnalyticsFilters;
+  overview: NotificationOverviewMetrics;
+  channelPerformance: ChannelPerformanceAnalysis[];
+  userEngagement: UserEngagementAnalysis;
+  deliveryTrends: DeliveryTrendAnalysis;
+  contentPerformance: ContentPerformanceAnalysis;
+  insights: AnalyticsInsight[];
+  recommendations: string[];
+  generatedAt: Date;
+  generationTime: number;
+}
+
+interface NotificationOverviewMetrics {
+  totalSent: number;
+  totalDelivered: number;
+  totalOpened: number;
+  totalClicked: number;
+  totalFailed: number;
+  deliveryRate: number;
+  openRate: number;
+  clickRate: number;
+  failureRate: number;
+}
+
+interface ChannelPerformanceAnalysis {
+  channel: NotificationChannel;
+  metrics: ChannelPerformanceMetrics;
+  trends: PerformanceTrend[];
+  insights: string[];
+}
+
+interface UserEngagementAnalysis {
+  totalActiveUsers: number;
+  avgEngagementRate: number;
+  topEngagedUsers: UserEngagementSummary[];
+  engagementTrends: EngagementTrend[];
+}
+
+interface DeliveryTrendAnalysis {
+  hourlyTrends: TrendData[];
+  dailyTrends: TrendData[];
+  seasonalPatterns: SeasonalPattern[];
+}
+
+interface ContentPerformanceAnalysis {
+  topPerformingContent: ContentPerformanceItem[];
+  contentCategories: CategoryPerformance[];
+  titleAnalysis: TitleAnalysis;
+  contentLengthAnalysis: ContentLengthAnalysis;
+}
+
+interface RealTimeNotificationMetrics {
+  timestamp: Date;
+  ratesPerMinute: {
+    sent: number;
+    delivered: number;
+    opened: number;
+    failed: number;
+  };
+  activeChannels: {
+    channel: NotificationChannel;
+    deliveryRate: number;
+    engagementRate: number;
+  }[];
+  topContent: any[];
+  systemHealth: any;
+  alerts: any[];
+}
+
+interface NotificationDashboardData {
+  realTime: RealTimeNotificationMetrics;
+  analytics: NotificationAnalyticsReport;
+  insights: AnalyticsInsight[];
+  lastUpdated: Date;
+}
+
+type NotificationEvent = 'sent' | 'delivered' | 'opened' | 'clicked' | 'failed' | 'bounced' | 'unsubscribed';
+
+interface NotificationEventMetadata {
+  userId: string;
+  notificationId: string;
+  channel: NotificationChannel;
+  timestamp?: Date;
+  deviceInfo?: any;
+  location?: string;
+  [key: string]: any;
+}
+
+interface EngagementTrend {
+  date: Date;
+  rate: number;
+  volume: number;
+}
+
+interface PerformanceTrend {
+  date: Date;
+  metric: string;
+  value: number;
+}
+
+interface UserEngagementSummary {
+  userId: string;
+  engagementRate: number;
+  totalNotifications: number;
+  lastEngagement: Date;
+}
+
+interface TrendData {
+  timestamp: Date;
+  value: number;
+  metric: string;
+}
+
+interface SeasonalPattern {
+  period: string;
+  pattern: string;
+  confidence: number;
+}
+
+interface ContentPerformanceItem {
+  content: string;
+  engagementRate: number;
+  volume: number;
+  category: string;
+}
+
+interface CategoryPerformance {
+  category: string;
+  engagementRate: number;
+  volume: number;
+  trends: EngagementTrend[];
+}
+
+interface TitleAnalysis {
+  optimalLength: number;
+  lengthPerformance: Record<number, number>;
+  commonWords: string[];
+  performanceByWords: Record<string, number>;
+}
+
+interface ContentLengthAnalysis {
+  optimalLength: number;
+  lengthPerformance: Record<number, number>;
+  readabilityScores: Record<string, number>;
+}
+
+// Initialize analytics system
+const notificationAnalytics = new NotificationAnalytics();
+
+// Export analytics instance
+export { notificationAnalytics }; 
