@@ -12,7 +12,7 @@ import { queueManager } from './src/utils/queue';
 import { initializeAllJobs } from './src/jobs/initialize-jobs';
 
 // Configure the server
-const port = parseInt(env.PORT || '3000', 10);
+const port = env.PORT;
 
 // Log startup information
 logger.info('Starting server with configuration', {
@@ -59,7 +59,7 @@ const shutdown = async () => {
 async function startServer() {
   try {
     // Run migrations if needed
-    if (env.AUTO_RUN_MIGRATIONS === 'true') {
+    if (env.AUTO_RUN_MIGRATIONS) {
       await runMigrations();
     }
     
@@ -91,23 +91,6 @@ async function startServer() {
         open(ws) {
           webSocketManager.handleConnection(ws);
         },
-        async upgrade(req) {
-          const url = new URL(req.url);
-          const token = url.searchParams.get('token');
-          
-          if (!token) {
-            return { status: 401, statusText: 'Unauthorized: Missing token' };
-          }
-          
-          try {
-            await verifyToken(token);
-            return { 
-              data: { token } as Partial<WebSocketData>
-            };
-          } catch (error) {
-            return { status: 401, statusText: 'Unauthorized: Invalid token' };
-          }
-        },
       },
       development: env.NODE_ENV === 'development',
     });
@@ -131,6 +114,9 @@ async function initRedis() {
     const client = createClient({
       url: env.REDIS_URL,
     });
+    
+    // Set max listeners to prevent warnings
+    client.setMaxListeners(20);
     
     client.on('error', (err) => {
       logger.error('Redis client error', {

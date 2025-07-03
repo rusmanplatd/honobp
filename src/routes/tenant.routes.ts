@@ -428,7 +428,7 @@ router.openapi(
         description: 'Tenant hierarchy tree',
         content: {
           'application/json': {
-            schema: tenantTreeResponseSchema,
+            schema: tenantHierarchyResponseSchema,
           },
         },
       },

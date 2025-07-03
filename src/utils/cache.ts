@@ -46,6 +46,7 @@ export interface CacheStats {
 
 // Cache events with enhanced types
 const cacheEvents = new EventEmitter();
+cacheEvents.setMaxListeners(30); // Set max listeners to prevent warnings
 
 // Enhanced event types
 export enum CacheEventType {
