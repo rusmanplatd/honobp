@@ -3,6 +3,11 @@ import { metrics, logger } from '../utils/observability';
 import { register } from 'prom-client';
 import { cacheMonitor } from '../utils/cache-monitor';
 import { cacheMetricsResponseSchema, errorResponseSchema } from '../schemas/metrics.schema';
+import { z } from 'zod';
+
+// OpenAPI schemas for metrics endpoints
+export const metricsTextResponseSchema = z.string().describe('Prometheus-formatted metrics');
+export const metricsErrorResponseSchema = z.string().describe('Error message');
 
 /**
  * Get metrics in Prometheus format

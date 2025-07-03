@@ -6,10 +6,11 @@ import { z } from 'zod';
 // Create OpenAPI app
 const router = new OpenAPIHono();
 
-// Define metrics routes
+// Use regular route for metrics endpoint since it returns text/plain
+// OpenAPI will still document it as part of the overall API
 router.get('/', getMetrics);
 
-// Define cache metrics route
+// Define cache metrics route with proper OpenAPI schema
 router.openapi(
   createRoute({
     method: 'get',
