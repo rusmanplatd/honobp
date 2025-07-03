@@ -12,7 +12,9 @@ import {
   listKeysQuerySchema,
   namespaceQuerySchema,
   tagParamsSchema,
-  keyParamsSchema
+  keyParamsSchema,
+  cacheWarmingStatsResponseSchema,
+  cacheWarmingTriggerResponseSchema
 } from '../controllers/cache.controller';
 
 // Create router
@@ -350,6 +352,140 @@ router.openapi(
     security: [{ bearerAuth: [] }]
   }),
   cacheController.invalidateCacheByTag
+);
+
+// Cache warming routes
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/warming/start',
+    tags: ['Cache Warming'],
+    summary: 'Start cache warming',
+    description: 'Starts the intelligent cache warming process',
+    responses: {
+      200: {
+        description: 'Cache warming started successfully',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  cacheController.startCacheWarming
+);
+
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/warming/stop',
+    tags: ['Cache Warming'],
+    summary: 'Stop cache warming',
+    description: 'Stops the cache warming process',
+    responses: {
+      200: {
+        description: 'Cache warming stopped successfully',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  cacheController.stopCacheWarming
+);
+
+router.openapi(
+  createRoute({
+    method: 'get',
+    path: '/warming/stats',
+    tags: ['Cache Warming'],
+    summary: 'Get cache warming statistics',
+    description: 'Returns statistics about the cache warming process',
+    responses: {
+      200: {
+        description: 'Cache warming statistics retrieved successfully',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: cacheWarmingStatsResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  cacheController.getCacheWarmingStats
+);
+
+router.openapi(
+  createRoute({
+    method: 'post',
+    path: '/warming/trigger/:pattern',
+    tags: ['Cache Warming'],
+    summary: 'Trigger cache warming for pattern',
+    description: 'Manually triggers cache warming for a specific pattern',
+    request: {
+      params: z.object({
+        pattern: z.string().min(1).max(255)
+      })
+    },
+    responses: {
+      200: {
+        description: 'Cache warming triggered successfully',
+        content: {
+          'application/json': {
+            schema: cacheWarmingTriggerResponseSchema
+          }
+        }
+      },
+      400: {
+        description: 'Invalid pattern',
+        content: {
+          'application/json': {
+            schema: cacheWarmingTriggerResponseSchema
+          }
+        }
+      },
+      500: {
+        description: 'Server error',
+        content: {
+          'application/json': {
+            schema: cacheWarmingTriggerResponseSchema
+          }
+        }
+      }
+    },
+    security: [{ bearerAuth: [] }]
+  }),
+  cacheController.triggerCacheWarming
 );
 
 export default router; 

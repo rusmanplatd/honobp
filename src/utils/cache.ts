@@ -863,6 +863,14 @@ process.on('SIGINT', () => {
 export class CacheWarmingManager {
   private warmingJobs: Map<string, NodeJS.Timeout> = new Map();
   private warmingStrategies: Map<string, WarmingStrategy> = new Map();
+  private isWarming = false;
+  private warmingStats = {
+    totalWarmed: 0,
+    lastWarmTime: 0,
+    errors: 0,
+    avgWarmTime: 0,
+    warmingHistory: [] as Array<{ timestamp: number; pattern: string; count: number; duration: number }>
+  };
 
   constructor(private cache: Cache) {}
 
@@ -871,98 +879,352 @@ export class CacheWarmingManager {
    */
   registerStrategy(pattern: string, strategy: WarmingStrategy): void {
     this.warmingStrategies.set(pattern, strategy);
+    logger.info('Cache warming strategy registered', { pattern, priority: strategy.priority });
   }
 
   /**
-   * Start warming cache based on usage patterns
+   * Start warming cache based on registered strategies
    */
   async startIntelligentWarming(): Promise<void> {
-    // Warm frequently accessed user permissions
-    this.scheduleWarming('user_permissions:*', async () => {
-      const activeUsers = await this.getActiveUsers();
-      const batchSize = 50;
-      
-      for (let i = 0; i < activeUsers.length; i += batchSize) {
-        const batch = activeUsers.slice(i, i + batchSize);
-        await Promise.all(batch.map(userId => 
-          this.warmUserPermissions(userId)
-        ));
-        
-        // Small delay between batches to avoid overwhelming the system
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    }, 5 * 60 * 1000); // Every 5 minutes
+    if (this.isWarming) {
+      logger.warn('Cache warming already in progress');
+      return;
+    }
 
-    // Warm tenant configurations
-    this.scheduleWarming('tenant_config:*', async () => {
-      const activeTenants = await this.getActiveTenants();
-      await Promise.all(activeTenants.map(tenantId => 
-        this.warmTenantConfig(tenantId)
-      ));
-    }, 10 * 60 * 1000); // Every 10 minutes
+    this.isWarming = true;
+    logger.info('Starting intelligent cache warming');
 
-    // Warm role hierarchies
-    this.scheduleWarming('role_hierarchy:*', async () => {
-      const tenants = await this.getActiveTenants();
-      await Promise.all(tenants.map(tenantId => 
-        this.warmRoleHierarchy(tenantId)
-      ));
-    }, 15 * 60 * 1000); // Every 15 minutes
+    // Register default strategies
+    this.registerDefaultStrategies();
+
+    // Start warming jobs for each strategy
+    for (const [pattern, strategy] of this.warmingStrategies.entries()) {
+      this.scheduleWarming(pattern, strategy);
+    }
+
+    cacheEvents.emit(CacheEventType.WARMUP, { 
+      type: 'start', 
+      strategies: this.warmingStrategies.size 
+    });
   }
 
-  private scheduleWarming(pattern: string, warmingFn: () => Promise<void>, interval: number): void {
+  /**
+   * Register default warming strategies
+   */
+  private registerDefaultStrategies(): void {
+    // High priority: User sessions and auth data
+    this.registerStrategy('auth:*', {
+      interval: 2 * 60 * 1000, // 2 minutes
+      batchSize: 100,
+      priority: 'high',
+      loader: async () => {
+        await this.warmAuthData();
+      }
+    });
+
+    // Medium priority: Tenant configurations
+    this.registerStrategy('tenant:*', {
+      interval: 5 * 60 * 1000, // 5 minutes
+      batchSize: 50,
+      priority: 'medium',
+      loader: async () => {
+        await this.warmTenantData();
+      }
+    });
+
+    // Medium priority: Role and permission data
+    this.registerStrategy('rbac:*', {
+      interval: 10 * 60 * 1000, // 10 minutes
+      batchSize: 200,
+      priority: 'medium',
+      loader: async () => {
+        await this.warmRbacData();
+      }
+    });
+
+    // Low priority: System metrics and health data
+    this.registerStrategy('system:*', {
+      interval: 30 * 60 * 1000, // 30 minutes
+      batchSize: 20,
+      priority: 'low',
+      loader: async () => {
+        await this.warmSystemData();
+      }
+    });
+  }
+
+  /**
+   * Warm authentication related data
+   */
+  private async warmAuthData(): Promise<void> {
+    const startTime = Date.now();
+    let warmedCount = 0;
+
+    try {
+      // Warm JWT verification keys
+      const jwtKeys = ['jwt:public_key', 'jwt:private_key'];
+      for (const key of jwtKeys) {
+        if (!(await this.cache.exists(key))) {
+          // These would typically be loaded from environment or secure storage
+          await this.cache.set(key, 'placeholder', 3600, ['auth', 'jwt']);
+          warmedCount++;
+        }
+      }
+
+      // Warm session validation patterns
+      const sessionPatterns = await this.cache.keys('session:*');
+      const expiredSessions = [];
+      
+      for (const sessionKey of sessionPatterns) {
+        const ttl = await this.cache.ttl(sessionKey);
+        if (ttl < 300) { // Less than 5 minutes left
+          expiredSessions.push(sessionKey);
+        }
+      }
+
+      // Clean up expired sessions
+      if (expiredSessions.length > 0) {
+        await Promise.all(expiredSessions.map(key => this.cache.del(key)));
+        logger.debug('Cleaned up expired sessions', { count: expiredSessions.length });
+      }
+
+      this.recordWarmingStats('auth:*', warmedCount, Date.now() - startTime);
+    } catch (error) {
+      this.warmingStats.errors++;
+      logger.error('Auth data warming failed', { error });
+    }
+  }
+
+  /**
+   * Warm tenant configuration data
+   */
+  private async warmTenantData(): Promise<void> {
+    const startTime = Date.now();
+    let warmedCount = 0;
+
+    try {
+      // Warm tenant feature flags
+      const tenantKeys = await this.cache.keys('tenant:*:features');
+      const staleFeatures = [];
+      
+      for (const key of tenantKeys) {
+        const ttl = await this.cache.ttl(key);
+        if (ttl < 600) { // Less than 10 minutes left
+          staleFeatures.push(key);
+        }
+      }
+
+      // Refresh stale tenant features
+      for (const key of staleFeatures) {
+        const tenantId = key.match(/tenant:([^:]+):features/)?.[1];
+        if (tenantId) {
+          // This would integrate with tenant service to reload features
+          await this.cache.set(key, { refreshed: true }, 3600, ['tenant', 'features']);
+          warmedCount++;
+        }
+      }
+
+      // Warm tenant settings
+      const settingsKeys = await this.cache.keys('tenant:*:settings');
+      for (const key of settingsKeys) {
+        const exists = await this.cache.exists(key);
+        if (!exists) {
+          const tenantId = key.match(/tenant:([^:]+):settings/)?.[1];
+          if (tenantId) {
+            await this.cache.set(key, { warmed: true }, 3600, ['tenant', 'settings']);
+            warmedCount++;
+          }
+        }
+      }
+
+      this.recordWarmingStats('tenant:*', warmedCount, Date.now() - startTime);
+    } catch (error) {
+      this.warmingStats.errors++;
+      logger.error('Tenant data warming failed', { error });
+    }
+  }
+
+  /**
+   * Warm role-based access control data
+   */
+  private async warmRbacData(): Promise<void> {
+    const startTime = Date.now();
+    let warmedCount = 0;
+
+    try {
+      // Warm permission hierarchies
+      const permissionKeys = await this.cache.keys('permission:*');
+      const roleKeys = await this.cache.keys('role:*');
+      
+      // Check for stale permission data
+      for (const key of permissionKeys) {
+        const ttl = await this.cache.ttl(key);
+        if (ttl < 1800) { // Less than 30 minutes left
+          await this.cache.expire(key, 3600); // Extend TTL
+          warmedCount++;
+        }
+      }
+
+      // Warm role hierarchies
+      for (const key of roleKeys) {
+        const exists = await this.cache.exists(key);
+        if (!exists) {
+          const roleId = key.match(/role:([^:]+)/)?.[1];
+          if (roleId) {
+            await this.cache.set(key, { warmed: true }, 3600, ['role', 'rbac']);
+            warmedCount++;
+          }
+        }
+      }
+
+      this.recordWarmingStats('rbac:*', warmedCount, Date.now() - startTime);
+    } catch (error) {
+      this.warmingStats.errors++;
+      logger.error('RBAC data warming failed', { error });
+    }
+  }
+
+  /**
+   * Warm system data like metrics and health checks
+   */
+  private async warmSystemData(): Promise<void> {
+    const startTime = Date.now();
+    let warmedCount = 0;
+
+    try {
+      // Warm system health data
+      const healthKey = 'system:health';
+      const healthData = {
+        timestamp: Date.now(),
+        uptime: process.uptime(),
+        memory: process.memoryUsage(),
+        cache: this.cache.getStats()
+      };
+      
+      await this.cache.set(healthKey, healthData, 300, ['system', 'health']);
+      warmedCount++;
+
+      // Warm cache statistics
+      const statsKey = 'system:cache_stats';
+      const cacheStats = this.cache.getStats();
+      await this.cache.set(statsKey, cacheStats, 60, ['system', 'stats']);
+      warmedCount++;
+
+      // Clean up old warming history
+      if (this.warmingStats.warmingHistory.length > 100) {
+        this.warmingStats.warmingHistory = this.warmingStats.warmingHistory.slice(-50);
+      }
+
+      this.recordWarmingStats('system:*', warmedCount, Date.now() - startTime);
+    } catch (error) {
+      this.warmingStats.errors++;
+      logger.error('System data warming failed', { error });
+    }
+  }
+
+  /**
+   * Record warming statistics
+   */
+  private recordWarmingStats(pattern: string, count: number, duration: number): void {
+    this.warmingStats.totalWarmed += count;
+    this.warmingStats.lastWarmTime = Date.now();
+    this.warmingStats.avgWarmTime = (this.warmingStats.avgWarmTime + duration) / 2;
+    
+    this.warmingStats.warmingHistory.push({
+      timestamp: Date.now(),
+      pattern,
+      count,
+      duration
+    });
+
+    cacheEvents.emit(CacheEventType.WARMUP, {
+      pattern,
+      count,
+      duration,
+      totalWarmed: this.warmingStats.totalWarmed
+    });
+  }
+
+  /**
+   * Schedule warming for a specific strategy
+   */
+  private scheduleWarming(pattern: string, strategy: WarmingStrategy): void {
     const job = setInterval(async () => {
       try {
-        await warmingFn();
-        cacheEvents.emit(CacheEventType.WARMUP, { pattern, success: true });
+        await strategy.loader();
+        logger.debug('Cache warming completed', { pattern, priority: strategy.priority });
       } catch (error) {
+        this.warmingStats.errors++;
         logger.error('Cache warming failed', { pattern, error });
         cacheEvents.emit(CacheEventType.ERROR, { pattern, error });
       }
-    }, interval);
+    }, strategy.interval);
 
     this.warmingJobs.set(pattern, job);
+    logger.info('Cache warming scheduled', { pattern, interval: strategy.interval });
   }
 
-  private async getActiveUsers(): Promise<string[]> {
-    // Implementation would query active users from the database
-    // This is a placeholder - actual implementation would use the database
-    return [];
+  /**
+   * Get warming statistics
+   */
+  getWarmingStats() {
+    return {
+      ...this.warmingStats,
+      isWarming: this.isWarming,
+      activeStrategies: this.warmingStrategies.size,
+      activeJobs: this.warmingJobs.size
+    };
   }
 
-  private async getActiveTenants(): Promise<string[]> {
-    // Implementation would query active tenants from the database
-    return [];
-  }
-
-  private async warmUserPermissions(userId: string): Promise<void> {
-    const key = `user_permissions:${userId}`;
-    if (!(await this.cache.exists(key))) {
-      // Load permissions from database and cache them
-      // This would integrate with the permission service
+  /**
+   * Manually trigger warming for a specific pattern
+   */
+  async triggerWarming(pattern: string): Promise<void> {
+    const strategy = this.warmingStrategies.get(pattern);
+    if (!strategy) {
+      throw new Error(`No warming strategy found for pattern: ${pattern}`);
     }
-  }
 
-  private async warmTenantConfig(tenantId: string): Promise<void> {
-    const key = `tenant_config:${tenantId}`;
-    if (!(await this.cache.exists(key))) {
-      // Load tenant configuration and cache it
-    }
-  }
-
-  private async warmRoleHierarchy(tenantId: string): Promise<void> {
-    const key = `role_hierarchy:${tenantId}`;
-    if (!(await this.cache.exists(key))) {
-      // Load role hierarchy and cache it
-    }
+    logger.info('Manually triggering cache warming', { pattern });
+    await strategy.loader();
   }
 
   /**
    * Stop all warming jobs
    */
   stopWarming(): void {
-    this.warmingJobs.forEach(job => clearInterval(job));
+    this.warmingJobs.forEach((job, pattern) => {
+      clearInterval(job);
+      logger.debug('Stopped warming job', { pattern });
+    });
+    
     this.warmingJobs.clear();
+    this.isWarming = false;
+    
+    logger.info('Cache warming stopped');
+    cacheEvents.emit(CacheEventType.WARMUP, { type: 'stop' });
+  }
+
+  /**
+   * Update warming strategy
+   */
+  updateStrategy(pattern: string, strategy: Partial<WarmingStrategy>): void {
+    const existing = this.warmingStrategies.get(pattern);
+    if (!existing) {
+      throw new Error(`No warming strategy found for pattern: ${pattern}`);
+    }
+
+    const updated = { ...existing, ...strategy };
+    this.warmingStrategies.set(pattern, updated);
+
+    // Restart the job with new settings
+    const job = this.warmingJobs.get(pattern);
+    if (job) {
+      clearInterval(job);
+      this.scheduleWarming(pattern, updated);
+    }
+
+    logger.info('Cache warming strategy updated', { pattern, changes: Object.keys(strategy) });
   }
 }
 

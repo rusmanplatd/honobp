@@ -239,6 +239,119 @@ export const renderCacheDashboard = async (c: Context) => {
   }
 };
 
+/**
+ * Start cache warming
+ */
+export const startCacheWarming = async (c: Context) => {
+  try {
+    const warmingManager = cacheService.getCacheWarmingManager();
+    await warmingManager.startIntelligentWarming();
+    
+    return c.json({ 
+      success: true, 
+      message: 'Cache warming started successfully',
+      data: warmingManager.getWarmingStats()
+    });
+  } catch (error) {
+    logger.error('Error starting cache warming', { error });
+    return c.json({ success: false, message: 'Failed to start cache warming' }, 500);
+  }
+};
+
+/**
+ * Stop cache warming
+ */
+export const stopCacheWarming = async (c: Context) => {
+  try {
+    const warmingManager = cacheService.getCacheWarmingManager();
+    warmingManager.stopWarming();
+    
+    return c.json({ 
+      success: true, 
+      message: 'Cache warming stopped successfully',
+      data: warmingManager.getWarmingStats()
+    });
+  } catch (error) {
+    logger.error('Error stopping cache warming', { error });
+    return c.json({ success: false, message: 'Failed to stop cache warming' }, 500);
+  }
+};
+
+/**
+ * Get cache warming statistics
+ */
+export const getCacheWarmingStats = async (c: Context) => {
+  try {
+    const warmingManager = cacheService.getCacheWarmingManager();
+    const stats = warmingManager.getWarmingStats();
+    
+    return c.json({ 
+      success: true, 
+      data: stats
+    });
+  } catch (error) {
+    logger.error('Error getting cache warming stats', { error });
+    return c.json({ success: false, message: 'Failed to get cache warming stats' }, 500);
+  }
+};
+
+/**
+ * Manually trigger cache warming for a specific pattern
+ */
+export const triggerCacheWarming = async (c: Context) => {
+  try {
+    const pattern = c.req.param('pattern');
+    
+    if (!pattern) {
+      return c.json({ success: false, message: 'Pattern parameter is required' }, 400);
+    }
+    
+    const warmingManager = cacheService.getCacheWarmingManager();
+    await warmingManager.triggerWarming(pattern);
+    
+    return c.json({ 
+      success: true, 
+      message: `Cache warming triggered for pattern: ${pattern}`,
+      data: { pattern }
+    });
+  } catch (error) {
+    logger.error('Error triggering cache warming', { error });
+    return c.json({ 
+      success: false, 
+      message: error instanceof Error ? error.message : 'Failed to trigger cache warming'
+    }, 500);
+  }
+};
+
+// Response schemas for cache warming endpoints
+export const cacheWarmingStatsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    totalWarmed: z.number(),
+    lastWarmTime: z.number(),
+    errors: z.number(),
+    avgWarmTime: z.number(),
+    isWarming: z.boolean(),
+    activeStrategies: z.number(),
+    activeJobs: z.number(),
+    warmingHistory: z.array(z.object({
+      timestamp: z.number(),
+      pattern: z.string(),
+      count: z.number(),
+      duration: z.number()
+    }))
+  }).optional(),
+  message: z.string().optional()
+});
+
+export const cacheWarmingTriggerResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  data: z.object({
+    pattern: z.string()
+  }).optional()
+});
+
 // Export validators
 export const validators = {
   getCacheItem: zValidator('param', cacheKeySchema),

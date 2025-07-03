@@ -1,4 +1,4 @@
-import { getCache, cacheEvents, CacheEventType } from '../utils/cache';
+import { getCache, cacheEvents, CacheEventType, CacheWarmingManager } from '../utils/cache';
 import { cacheMonitor } from '../utils/cache-monitor';
 import { logger } from '../utils/observability';
 import { cacheConfig } from '../config/cache';
@@ -9,6 +9,16 @@ const namespaces: Map<string, ReturnType<typeof getCache>> = new Map();
 // Initialize namespaces from config
 for (const [name, config] of Object.entries(cacheConfig.strategies.namespaces)) {
   namespaces.set(name, getCache(name));
+}
+
+// Initialize cache warming manager
+const cacheWarmingManager = new CacheWarmingManager(getCache());
+
+// Auto-start cache warming in production
+if (process.env.NODE_ENV === 'production') {
+  cacheWarmingManager.startIntelligentWarming().catch(error => {
+    logger.error('Failed to start cache warming', { error });
+  });
 }
 
 logger.info('Cache service initialized');
@@ -216,4 +226,11 @@ export function getStats(): Record<string, any> {
   }
   
   return stats;
+}
+
+/**
+ * Get the cache warming manager instance
+ */
+export function getCacheWarmingManager(): CacheWarmingManager {
+  return cacheWarmingManager;
 } 
