@@ -5,6 +5,7 @@ import { env } from '../config/env';
 import { logger } from '../utils/observability';
 import { getCache } from '../utils/cache';
 import { cacheMonitor } from '../utils/cache-monitor';
+import { z } from 'zod';
 import {
   healthResponseSchema,
   livenessResponseSchema,

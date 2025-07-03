@@ -24,6 +24,8 @@
     "format": "prettier --write \"src/**/*.{js,ts}\"",
     "lint": "eslint \"src/**/*.{js,ts}\" --fix",
     "generate-docs": "bun src/utils/generate-docs.ts",
+    "generate-client": "bun run generate-docs && bunx openapi-generator-cli generate -i public/docs/openapi.json -g typescript-fetch -o src/generated/openapi-client --additional-properties=typescriptThreePlus=true,supportsES6=true,npmName=honobp-client,npmVersion=1.0.0",
+    "generate-openapi-client": "bunx openapi-generator-cli generate -i public/docs/openapi.json -g typescript-fetch -o src/generated/openapi-client --additional-properties=typescriptThreePlus=true,supportsES6=true,npmName=honobp-client,npmVersion=1.0.0",
     "metrics": "bun metrics-server.ts"
   },
   "keywords": [
@@ -87,6 +89,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@openapitools/openapi-generator-cli": "^2.21.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.10.6",
     "@types/nodemailer": "^6.4.14",

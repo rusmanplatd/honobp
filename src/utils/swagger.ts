@@ -475,7 +475,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
       }
       
       // Add job schemas
-      if (jobOpenApiSchema.schemas) {
+      if (jobOpenApiSchema.components && jobOpenApiSchema.components.schemas) {
         if (!swaggerDoc.components) {
           swaggerDoc.components = {
             securitySchemes: {},
@@ -494,7 +494,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
           swaggerDoc.components.schemas = {};
         }
         
-        for (const [schemaName, schema] of Object.entries(jobOpenApiSchema.schemas)) {
+        for (const [schemaName, schema] of Object.entries(jobOpenApiSchema.components.schemas)) {
           swaggerDoc.components.schemas[schemaName] = schema;
         }
       }
@@ -598,7 +598,7 @@ export async function collectOpenAPIRoutes(): Promise<OpenAPIDocument> {
           // try to import from the controller
           try {
             // Import the controller file that contains the OpenAPIHono instance
-            const controllerPath = join(routesDir, routeName + '.controller');
+            const controllerPath = join(process.cwd(), 'src', 'controllers', routeName + '.controller');
             const controllerModule = await import(controllerPath);
             
             // Get the OpenAPIHono instance - try different naming patterns

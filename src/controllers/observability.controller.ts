@@ -7,6 +7,7 @@ import { jobScheduler } from '../jobs/scheduler';
 import { metrics } from '../utils/observability';
 import { register } from 'prom-client';
 import { cacheDashboard } from '../utils/cache-dashboard';
+import { z } from 'zod';
 import {
   healthResponseSchema,
   observabilityStatusSchema,

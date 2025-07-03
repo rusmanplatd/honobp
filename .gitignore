@@ -61,3 +61,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Backups
 backups/
+
+src/generated
