@@ -1,29 +1,8 @@
 import type { Context } from 'hono';
 import { metrics, logger } from '../utils/observability';
-import { z } from 'zod';
 import { register } from 'prom-client';
 import { cacheMonitor } from '../utils/cache-monitor';
-
-// Schema definitions
-export const cacheMetricsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    hits: z.number(),
-    misses: z.number(),
-    sets: z.number(),
-    deletes: z.number(),
-    flushes: z.number(),
-    errors: z.number(),
-    total: z.number(),
-    hitRatio: z.number(),
-  }).optional(),
-  message: z.string().optional()
-});
-
-export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
+import { cacheMetricsResponseSchema, errorResponseSchema } from '../schemas/metrics.schema';
 
 /**
  * Get metrics in Prometheus format

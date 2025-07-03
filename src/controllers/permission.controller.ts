@@ -9,48 +9,9 @@ import { eq, and } from 'drizzle-orm';
 import { validateRequest } from '../utils/validator';
 import { logger } from '../utils/observability';
 import { PermissionSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
+import { createPermissionSchema, updatePermissionSchema, assignPermissionSchema, permissionIdParamSchema, permissionSchema, permissionResponseSchema, permissionsResponseSchema, successResponseSchema, errorResponseSchema } from '../schemas/permission.schema';
 
 const permissionService = new PermissionService();
-
-// Validation schemas
-export const createPermissionSchema = z.object({
-  name: z.string().min(3).max(100),
-  description: z.string().optional(),
-});
-
-export const updatePermissionSchema = z.object({
-  name: z.string().min(3).max(100).optional(),
-  description: z.string().optional().nullable(),
-});
-
-export const assignPermissionSchema = z.object({
-  permissionId: z.string().length(26),
-});
-
-export const permissionIdParamSchema = z.object({
-  id: z.string().length(26),
-});
-
-// OpenAPI schemas
-export const permissionSchema = PermissionSchema;
-
-export const permissionResponseSchema = z.object({
-  success: z.boolean(),
-  data: permissionSchema,
-});
-
-export const permissionsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(permissionSchema),
-  pagination: PaginationSchema.optional(),
-});
-
-export const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-export const errorResponseSchema = ErrorSchema;
 
 // Routes
 export async function getAllPermissions(c: Context) {

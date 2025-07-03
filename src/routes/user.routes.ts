@@ -12,7 +12,11 @@ import {
   getCurrentUser,
   assignRolesToUser,
   checkUserPermissions,
-  getUsersByRole,
+  getUsersByRole
+} from '../controllers/user.controller';
+
+// Import schemas from schema files
+import {
   createUserSchema,
   updateUserSchema,
   bulkCreateUsersSchema,
@@ -21,7 +25,6 @@ import {
   usersResponseSchema,
   errorResponseSchema,
   userIdParamSchema,
-  // Additional schemas from controller
   bulkUpdateUsersSchema,
   bulkDeleteUsersSchema,
   assignRolesSchema,
@@ -29,7 +32,7 @@ import {
   roleIdParamSchema,
   successResponseSchema,
   permissionCheckResponseSchema
-} from '../controllers/user.controller';
+} from '../schemas/user.schema';
 import { authenticate, hasPermission } from '../middlewares/auth';
 
 const router = new OpenAPIHono();

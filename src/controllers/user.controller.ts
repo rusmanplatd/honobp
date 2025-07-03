@@ -11,29 +11,11 @@ import { roles, userRoles, tenants, userTenants, users } from '../db/schema';
 import { eq, and, gte, or, isNull, lt } from 'drizzle-orm';
 import { UserSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 import { sql } from 'drizzle-orm';
+import { userSchema, userResponseSchema, usersResponseSchema, errorResponseSchema, userIdParamSchema, createUserSchema, bulkCreateUsersSchema, updateUserSchema, bulkUpdateUsersSchema, bulkDeleteUsersSchema, assignRolesSchema, checkPermissionsSchema, roleIdParamSchema, successResponseSchema, permissionCheckResponseSchema } from '../schemas/user.schema';
 
 const userServiceInstance = new userServiceModule.UserService();
 
-// Define common schemas for OpenAPI documentation
-export const userSchema = UserSchema;
-
-export const userResponseSchema = z.object({
-  success: z.boolean(),
-  data: userSchema
-});
-
-export const usersResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(userSchema),
-  pagination: PaginationSchema.optional()
-});
-
-export const errorResponseSchema = ErrorSchema;
-
-// Schema for user ID parameter
-export const userIdParamSchema = z.object({
-  id: z.string().length(26)
-});
+// Schemas are now imported from ../schemas/user.schema.ts
 
 // Get all users with pagination, filtering and sorting
 export async function getAllUsers(c: Context) {
@@ -93,17 +75,6 @@ export async function getUserById(c: Context) {
   }
 }
 
-// Create user schema
-export const createUserSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  password: z.string().min(8).max(100),
-  roles: z.array(z.string()).optional(),
-  tenantId: z.string().optional(),
-  externalId: z.string().optional(),
-  externalProvider: z.string().optional(),
-});
-
 // Create a new user
 export async function createUser(c: Context) {
   const { success, data, error } = await validateRequest(c, createUserSchema);
@@ -135,19 +106,6 @@ export async function createUser(c: Context) {
   }
 }
 
-// Bulk create users schema
-export const bulkCreateUsersSchema = z.object({
-  users: z.array(z.object({
-    name: z.string().min(2).max(100),
-    email: z.string().email(),
-    password: z.string().min(8).max(100).optional(),
-    roles: z.array(z.string()).optional(),
-    tenantId: z.string().optional(),
-    externalId: z.string().optional(),
-    externalProvider: z.string().optional(),
-  }))
-});
-
 // Bulk create users
 export async function bulkCreateUsers(c: Context) {
   const { success, data, error } = await validateRequest(c, bulkCreateUsersSchema);
@@ -176,60 +134,6 @@ export async function bulkCreateUsers(c: Context) {
     throw new HTTPException(500, { message: 'Failed to bulk create users' });
   }
 }
-
-// Update user schema
-export const updateUserSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  email: z.string().email().optional(),
-  password: z.string().min(8).max(100).optional(),
-  roles: z.array(z.string()).optional(),
-  tenantId: z.string().optional(),
-  externalId: z.string().optional(),
-  externalProvider: z.string().optional(),
-  active: z.boolean().optional(),
-  emailVerified: z.boolean().optional()
-});
-
-// Additional schemas from routes
-export const bulkUpdateUsersSchema = z.object({
-  users: z.array(z.object({
-    id: z.string(),
-    email: z.string().email().optional(),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    isActive: z.boolean().optional(),
-    metadata: z.record(z.any()).optional()
-  }))
-});
-
-export const bulkDeleteUsersSchema = z.object({
-  userIds: z.array(z.string())
-});
-
-export const assignRolesSchema = z.object({
-  roleIds: z.array(z.string())
-});
-
-export const checkPermissionsSchema = z.object({
-  permissions: z.array(z.string())
-});
-
-export const roleIdParamSchema = z.object({
-  roleId: z.string()
-});
-
-export const successResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string()
-});
-
-export const permissionCheckResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    hasPermissions: z.boolean(),
-    permissions: z.record(z.boolean())
-  })
-});
 
 // Update a user
 export async function updateUser(c: Context) {
@@ -263,8 +167,6 @@ export async function updateUser(c: Context) {
     throw new HTTPException(500, { message: 'Failed to update user' });
   }
 }
-
-// Schema imported from above
 
 // Bulk update users
 export async function bulkUpdateUsers(c: Context) {
@@ -312,8 +214,6 @@ export async function deleteUser(c: Context) {
     throw new HTTPException(500, { message: 'Failed to delete user' });
   }
 }
-
-// Schema imported from above
 
 // Bulk delete users
 export async function bulkDeleteUsers(c: Context) {

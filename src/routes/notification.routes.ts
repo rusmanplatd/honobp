@@ -4,12 +4,12 @@ import { authenticate, hasPermission, hasAnyPermission } from '../middlewares/au
 import { permissionMiddleware, anyPermissionMiddleware } from '../middlewares/permission';
 import { z } from 'zod';
 import {
-  // Import schemas from controller
   notificationSchema,
   notificationListResponseSchema,
   unreadCountResponseSchema,
   successResponseSchema,
   createNotificationSchema,
+  createTemplateSchema,
   getUserNotificationsQuerySchema,
   analyticsTimeRangeSchema,
   analyticsFiltersSchema,
@@ -18,7 +18,7 @@ import {
   analyticsReportResponseSchema,
   realTimeMetricsResponseSchema,
   insightsResponseSchema
-} from '../controllers/notification.controller';
+} from '../schemas/notification.schema';
 
 // Create router
 const router = new OpenAPIHono();
@@ -475,7 +475,7 @@ router.openapi(
       body: {
         content: {
           'application/json': {
-            schema: notificationController.createTemplateSchema,
+            schema: createTemplateSchema,
           },
         },
       },

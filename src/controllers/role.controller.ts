@@ -10,43 +10,9 @@ import { logger } from '../utils/observability';
 import * as roleHierarchy from '../utils/roleHierarchy';
 import { RoleSchema, PermissionSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 import { sql } from 'drizzle-orm';
+import { roleSchema, roleResponseSchema, rolesResponseSchema, permissionSchema, createRoleSchema, updateRoleSchema, errorResponseSchema } from '../schemas/role.schema';
 
-// Define schemas for OpenAPI
-export const roleSchema = RoleSchema.extend({
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-});
-
-export const roleResponseSchema = z.object({
-  success: z.boolean(),
-  data: roleSchema
-});
-
-export const rolesResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(roleSchema),
-  pagination: PaginationSchema.optional()
-});
-
-export const permissionSchema = PermissionSchema;
-
-// Create role validation schema
-export const createRoleSchema = z.object({
-  name: z.string().min(2).max(50),
-  description: z.string().optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-  permissions: z.array(z.string()).optional(),
-});
-
-// Update role validation schema
-export const updateRoleSchema = z.object({
-  name: z.string().min(2).max(50).optional(),
-  description: z.string().optional().nullable(),
-  permissions: z.array(z.string()).optional(),
-  inheritsFrom: z.array(z.string()).optional(),
-});
-
-export const errorResponseSchema = ErrorSchema;
+// Schemas are now imported from ../schemas/role.schema.ts
 
 // Create OpenAPI routes - export with the correct name pattern for OpenAPI collection
 // The name must match the pattern expected by collectOpenAPIRoutes: ${routeName}Routes

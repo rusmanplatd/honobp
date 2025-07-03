@@ -4,14 +4,17 @@ import {
   getPermissionById, 
   createPermission, 
   updatePermission, 
-  deletePermission,
-  // Import schemas from controller
+  deletePermission
+} from '../controllers/permission.controller';
+
+// Import schemas from schema files
+import {
   permissionSchema,
   createPermissionSchema,
   updatePermissionSchema,
   errorResponseSchema,
   permissionIdParamSchema
-} from '../controllers/permission.controller';
+} from '../schemas/permission.schema';
 import { authenticate, hasPermission } from '../middlewares/auth';
 import { z } from 'zod';
 

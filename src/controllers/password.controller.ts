@@ -8,6 +8,7 @@ import { logger } from '../utils/observability';
 import { getClientIp } from '../utils/requestUtils';
 import { authenticate } from '../middlewares/auth';
 import { HTTPException } from 'hono/http-exception';
+import { forgotPasswordSchema, requestResetSchema, resetPasswordSchema, verifyTokenSchema, changePasswordSchema, responseSchema, errorResponseSchema } from '../schemas/password.schema';
 
 // Password policy configuration from environment variables
 const passwordPolicy = {
@@ -23,49 +24,6 @@ const passwordPolicy = {
   checkBreachedPasswords: env.PASSWORD_CHECK_BREACHED === 'true',
   minEntropy: parseInt(env.PASSWORD_MIN_ENTROPY),
 };
-
-// Schema definitions
-export const forgotPasswordSchema = z.object({
-  email: z.string().email(),
-});
-
-export const requestResetSchema = z.object({
-  email: z.string().email(),
-});
-
-export const resetPasswordSchema = z.object({
-  token: z.string(),
-  password: z.string().min(8),
-  confirmPassword: z.string().min(8),
-}).refine(data => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
-
-export const verifyTokenSchema = z.object({
-  token: z.string(),
-});
-
-export const changePasswordSchema = z.object({
-  currentPassword: z.string(),
-  newPassword: z.string().min(8),
-  confirmPassword: z.string().min(8),
-}).refine(data => data.newPassword === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
-
-export const responseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  errors: z.array(z.string()).optional(),
-});
-
-export const errorResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  errors: z.array(z.string()).optional(),
-});
 
 // Create password routes
 

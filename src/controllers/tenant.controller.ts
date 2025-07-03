@@ -8,59 +8,9 @@ import { TenantSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
 import { db } from '../db';
 import { eq, sql } from 'drizzle-orm';
 import { userTenants, roles, permissions, tenants } from '../db/schema';
+import { tenantSchema, tenantResponseSchema, tenantsResponseSchema, tenantHierarchyResponseSchema, createTenantSchema, updateTenantSchema, errorResponseSchema, successResponseSchema } from '../schemas/tenant.schema';
 
-// OpenAPI schemas
-export const tenantSchema = TenantSchema;
-
-export const tenantResponseSchema = z.object({
-  success: z.boolean(),
-  data: tenantSchema
-});
-
-export const tenantsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.array(tenantSchema),
-  pagination: PaginationSchema.optional()
-});
-
-export const tenantTreeResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
-    tenant: tenantSchema,
-    ancestors: z.array(tenantSchema),
-    descendants: z.array(tenantSchema)
-  })
-});
-
-export const createTenantSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  domain: z.string().min(1, 'Domain is required'),
-  status: z.enum(['active', 'inactive']).default('active').optional(),
-  settings: z.string().or(z.record(z.any())).optional(),
-  metadata: z.record(z.any()).optional(),
-  parentId: z.string().length(26).optional(),
-  inheritSettings: z.boolean().default(true).optional(),
-  branding: z.record(z.any()).optional(),
-  usageQuota: z.number().optional(),
-});
-
-export const updateTenantSchema = z.object({
-  name: z.string().optional(),
-  domain: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'suspended']).optional(),
-  settings: z.string().or(z.record(z.any())).optional(),
-  metadata: z.record(z.any()).optional(),
-  parentId: z.string().length(26).nullable().optional(),
-  inheritSettings: z.boolean().optional(),
-  branding: z.record(z.any()).optional(),
-  usageQuota: z.number().optional(),
-});
-
-export const errorResponseSchema = ErrorSchema;
-
-export const successResponseSchema = z.object({
-  success: z.boolean()
-});
+// Schemas are now imported from ../schemas/tenant.schema.ts
 
 /**
  * Get all tenants

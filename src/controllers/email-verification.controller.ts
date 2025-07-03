@@ -1,26 +1,8 @@
 import type { Context } from 'hono';
-import { z } from 'zod';
 import * as emailVerificationService from '../services/email-verification.service';
 import { logger } from '../utils/observability';
 import { env } from '../config/env';
-
-// Schema definitions
-export const verifyEmailSchema = z.object({
-  token: z.string(),
-});
-
-export const resendVerificationSchema = z.object({
-  email: z.string().email().optional(),
-});
-
-export const responseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-export const verificationStatusSchema = z.object({
-  verified: z.boolean(),
-});
+import { verifyEmailSchema, resendVerificationSchema, responseSchema, verificationStatusSchema } from '../schemas/email-verification.schema';
 
 /**
  * Verify email with token

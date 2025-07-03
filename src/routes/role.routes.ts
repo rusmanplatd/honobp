@@ -15,14 +15,17 @@ import {
   getRoleHierarchyDiagram, 
   getRolesWithInheritance, 
   bulkAddPermissionsToRole, 
-  bulkCreateRoles,
-  // Import schemas from controller
+  bulkCreateRoles
+} from '../controllers/role.controller';
+
+// Import schemas from schema files
+import {
   roleSchema,
   roleResponseSchema,
   rolesResponseSchema,
   createRoleSchema,
   errorResponseSchema
-} from '../controllers/role.controller';
+} from '../schemas/role.schema';
 import { authenticate } from '../middlewares/auth';
 import { z } from 'zod';
 

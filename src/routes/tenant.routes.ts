@@ -3,17 +3,17 @@ import { authenticate as authMiddleware, hasPermission as permissionMiddleware }
 import { requireActiveTenantMiddleware, trackTenantUsageMiddleware } from '../middlewares/tenant';
 import * as tenantController from '../controllers/tenant.controller';
 import { z } from 'zod';
+// Import schemas from schema files
 import {
-  // Import schemas from controller
   tenantSchema,
   tenantResponseSchema,
   tenantsResponseSchema,
-  tenantTreeResponseSchema,
+  tenantHierarchyResponseSchema,
   errorResponseSchema,
   createTenantSchema,
   updateTenantSchema,
   successResponseSchema
-} from '../controllers/tenant.controller';
+} from '../schemas/tenant.schema';
 
 // Define schemas for OpenAPI documentation
 // All schemas moved to controller

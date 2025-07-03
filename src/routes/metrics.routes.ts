@@ -1,5 +1,6 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { getPrometheusMetrics, getMetrics, getCacheMetrics, cacheMetricsResponseSchema, errorResponseSchema } from '../controllers/metrics.controller';
+import { getPrometheusMetrics, getMetrics, getCacheMetrics } from '../controllers/metrics.controller';
+import { cacheMetricsResponseSchema, errorResponseSchema } from '../schemas/metrics.schema';
 import { z } from 'zod';
 
 // Create OpenAPI app

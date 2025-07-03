@@ -8,7 +8,9 @@ import {
   sendSMSCode,
   generateBackupCodes,
   getBackupCodes,
-  disableMFA,
+  disableMFA
+} from '../controllers/mfa.controller';
+import {
   initTOTPSchema,
   verifyTOTPSchema,
   initSMSSchema,
@@ -20,7 +22,7 @@ import {
   MFAStatusResponseSchema,
   BackupCodesResponseSchema,
   GenericSuccessResponseSchema
-} from '../controllers/mfa.controller';
+} from '../schemas/mfa.schema';
 import { authMiddleware } from '../middlewares/auth';
 import { tenantMiddleware } from '../middlewares/tenant';
 import { z } from 'zod';

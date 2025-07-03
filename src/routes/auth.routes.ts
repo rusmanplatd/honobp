@@ -18,7 +18,16 @@ import {
   terminateAllOtherSessions,
   detectSuspiciousActivity,
   refreshSession,
-  // Import schemas from controller
+  sessionAnalyticsResponseSchema,
+  globalSessionAnalyticsResponseSchema,
+  activeSessionsResponseSchema,
+  suspiciousActivityResponseSchema,
+  refreshSessionSchema,
+  refreshSessionResponseSchema
+} from '../controllers/auth.controller';
+
+// Import schemas from schema files
+import {
   registerSchema,
   loginSchema,
   userSchema,
@@ -27,14 +36,8 @@ import {
   loginResponseSchema,
   refreshTokenSchema,
   refreshTokenResponseSchema,
-  mfaVerificationSchema,
-  sessionAnalyticsResponseSchema,
-  globalSessionAnalyticsResponseSchema,
-  activeSessionsResponseSchema,
-  suspiciousActivityResponseSchema,
-  refreshSessionSchema,
-  refreshSessionResponseSchema
-} from '../controllers/auth.controller';
+  mfaVerificationSchema
+} from '../schemas/auth.schema';
 
 // Define common schemas for OpenAPI documentation
 // All schemas moved to controller

@@ -1,7 +1,8 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
-import { verifyEmail, resendVerificationEmail, checkEmailVerificationStatus, verifyEmailSchema, responseSchema, verificationStatusSchema } from '../controllers/email-verification.controller';
+import { verifyEmail, resendVerificationEmail, checkEmailVerificationStatus } from '../controllers/email-verification.controller';
+import { verifyEmailSchema, responseSchema, verificationStatusSchema } from '../schemas/email-verification.schema';
 
 // Create router
 const router = new OpenAPIHono();

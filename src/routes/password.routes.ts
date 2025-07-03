@@ -2,14 +2,14 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
 import {
-  // Import schemas from controller
   requestResetSchema,
   resetPasswordSchema,
   verifyTokenSchema,
   changePasswordSchema,
   responseSchema,
-  errorResponseSchema,
-  // Import controller functions
+  errorResponseSchema
+} from '../schemas/password.schema';
+import {
   requestReset,
   verifyToken,
   resetPassword,
