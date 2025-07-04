@@ -1,10 +1,4 @@
----
-description: 
-globs: 
-alwaysApply: true
----
-
-Default to using Bun instead of Node.js.
+- Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
 - Use `bun test` instead of `jest` or `vitest`
@@ -28,6 +22,157 @@ Default to using Bun instead of Node.js.
 
 - dont use "enhanced", "advanced", "comprehensive" etc in file name/variable/function name etc, just direct naming
 - dont remove features when simplifying
+
+## Controller Rules
+
+### Structure
+- **Use function exports**: Always use function exports for controllers: `export async function controllerName(c: Context)`
+- **Avoid class-based controllers**: Do not use class structures for controllers
+
+### Validation
+- **Use `validateRequestAndThrow()` utility**: For validating request bodies
+  ```typescript
+  const data = await validateRequestAndThrow(c, schema);
+  ```
+- **Use `zValidator` middleware**: For simple route-level validation
+- **For param validation**: Use simplified inline validation
+  ```typescript
+  if (!idSchema.safeParse({ id }).success) {
+    return badRequestResponse(c, 'Invalid ID');
+  }
+  ```
+
+### Error Handling
+- **Use helper functions**: For standard error responses instead of throwing HTTPException directly
+  ```typescript
+  if (!tenantId) {
+    return badRequestResponse(c, "Tenant ID is required");
+  }
+  
+  if (!resource) {
+    return notFoundResponse(c, "Resource not found");
+  }
+  
+  if (operationFailed) {
+    return errorResponse(c, "Operation failed", 500);
+  }
+  ```
+- **Use `handleControllerError`**: For consistent error handling in catch blocks
+  ```typescript
+  } catch (error) {
+    return handleControllerError(c, error, "resource operation");
+  }
+  ```
+
+### Response Format
+- **Use helper functions**: For consistent response formatting
+  ```typescript
+  return successResponse(c, result);
+  return createdResponse(c, newResource);
+  ```
+- **Use wrapper format**: Always use `{ success: boolean, data: any }` for success responses
+- **For errors**: Use `{ success: false, message: string }` format
+
+### Complete Controller Pattern
+```typescript
+export async function updateResource(c: Context) {
+  try {
+    const id = c.req.param('id');
+    const tenantId = c.get('tenant')?.id;
+
+    if (!tenantId) {
+      return badRequestResponse(c, "Tenant ID is required");
+    }
+
+    const data = await validateRequestAndThrow(c, updateResourceSchema);
+
+    const updatedResource = await resourceService.updateResource(id, data);
+    
+    if (!updatedResource) {
+      return errorResponse(c, "Failed to update resource", 500);
+    }
+
+    return successResponse(c, updatedResource);
+  } catch (error) {
+    return handleControllerError(c, error, "resource update");
+  }
+}
+```
+
+### Available Helper Functions
+
+**Response Helpers:**
+- `successResponse(c, data, status = 200)` - Success responses
+- `createdResponse(c, data)` - 201 Created responses
+- `errorResponse(c, message, status = 500)` - Custom error responses
+
+**Error Helpers:**
+- `badRequestResponse(c, message)` - 400 Bad Request
+- `unauthorizedResponse(c, message)` - 401 Unauthorized
+- `forbiddenResponse(c, message)` - 403 Forbidden
+- `notFoundResponse(c, message)` - 404 Not Found
+- `handleControllerError(c, error, resourceName)` - Standardized error handling
+
+## Service Rules
+
+### Structure
+- **Use class structure**: For complex services with state
+- **Use function exports**: For simple utility services
+- **Be consistent**: Don't mix both patterns in the same service
+
+### Error Handling
+- **Throw specific errors**: For exceptional cases
+- **Return null**: For not-found cases
+- **Always log errors**: Include context with the error
+
+### Database Operations
+- **Use Drizzle ORM**: Prefer native Drizzle methods over manual SQL
+- **Use transactions**: For multi-step operations
+- **Handle errors properly**: Catch and log database errors
+
+## Schema Rules
+
+### Validation
+- **Use `.optional()`**: For optional fields
+- **Be consistent**: Use the same patterns for similar field types
+- **Define response schemas**: Always define response schemas for OpenAPI
+
+### Organization
+- **Group related schemas**: Keep related schemas in the same file
+- **Export all schemas**: Export schemas used in routes
+- **Add JSDoc comments**: For complex schemas
+
+## Route Rules
+
+### Structure
+- **Use OpenAPIHono**: With createRoute pattern
+- **Apply middleware consistently**: In the order: auth, tenant, permission
+- **Import schemas**: Use imported schemas, avoid inline schemas
+
+### Validation
+- **Use imported schemas**: For validation
+- **Be consistent**: Use same validation patterns across similar routes
+- **Define error responses**: Use consistent error response schemas
+
+## Code Style
+
+### General
+- **Follow existing patterns**: Match the style of surrounding code
+- **Be consistent**: Use the same approach throughout the codebase
+- **Avoid comments**: Unless the code is complex or requires explanation
+
+### Naming
+- **Use descriptive names**: For variables, functions, and classes
+- **Follow existing conventions**: Match the naming style in the codebase
+- **Be consistent**: Use the same naming patterns throughout
+
+## Testing
+
+### Unit Tests
+- **Test all controller functions**: With standard patterns
+- **Test service layer consistency**: With integration tests
+- **Test API endpoints**: With end-to-end tests
+- **Test pattern compliance**: With automated pattern tests
 
 ## Frontend
 
@@ -109,4 +254,4 @@ DB_HOST=127.0.0.1
 DB_PORT=5432
 DB_USERNAME=postgres
 DB_PASSWORD=Your_Strong_P455word
-DB_NAME=honobp
+DB_NAME=honobp 

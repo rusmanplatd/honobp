@@ -1,8 +1,14 @@
-import type { Context } from 'hono';
-import { HTTPException } from 'hono/http-exception';
-import { ProjectService } from '../services/project.service';
-import { logger } from '../utils/observability/logger';
-import { validateRequest } from '../utils/validator';
+import type { Context } from "hono";
+import { ProjectService } from "../services/project.service";
+import { logger } from "../utils/observability/logger";
+import { validateRequestAndThrow } from "../utils/validator";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+  createdResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
 import {
   projectSchema,
   updateProjectSchema,
@@ -13,8 +19,9 @@ import {
   featureStatusResponseSchema,
   serviceSchema,
   servicesResponseSchema,
-  errorResponseSchema
-} from '../schemas/project.schema';
+  errorResponseSchema,
+} from "../schemas/project.schema";
+import { z } from "zod";
 
 const projectService = new ProjectService();
 
@@ -23,16 +30,23 @@ const projectService = new ProjectService();
  */
 export async function getProjects(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
-    const status = c.req.query('status');
-    const includeImages = c.req.query('includeImages') === 'true';
-    const withServices = c.req.query('withServices') === 'true';
-    const orderBy = c.req.query('orderBy') as 'name' | 'priority' | 'createdAt' | undefined;
-    const orderDirection = c.req.query('orderDirection') as 'asc' | 'desc' | undefined;
+    const status = c.req.query("status");
+    const includeImages = c.req.query("includeImages") === "true";
+    const withServices = c.req.query("withServices") === "true";
+    const orderBy = c.req.query("orderBy") as
+      | "name"
+      | "priority"
+      | "createdAt"
+      | undefined;
+    const orderDirection = c.req.query("orderDirection") as
+      | "asc"
+      | "desc"
+      | undefined;
 
     let projects;
     if (withServices) {
@@ -49,21 +63,9 @@ export async function getProjects(c: Context) {
       });
     }
 
-    return c.json({
-      success: true,
-      data: projects,
-    });
+    return successResponse(c, projects);
   } catch (error) {
-    logger.error('Error getting projects', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get projects' });
+    return handleControllerError(c, error, "projects");
   }
 }
 
@@ -72,30 +74,18 @@ export async function getProjects(c: Context) {
  */
 export async function getProjectById(c: Context) {
   try {
-    const id = c.req.param('id');
-    const includeImages = c.req.query('includeImages') !== 'false';
-    
+    const id = c.req.param("id");
+    const includeImages = c.req.query("includeImages") !== "false";
+
     const project = await projectService.getProjectById(id, includeImages);
-    
+
     if (!project) {
-      throw new HTTPException(404, { message: 'Project not found' });
+      return notFoundResponse(c, "Project not found");
     }
 
-    return c.json({
-      success: true,
-      data: project,
-    });
+    return successResponse(c, project);
   } catch (error) {
-    logger.error('Error getting project by ID', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get project' });
+    return handleControllerError(c, error, "project");
   }
 }
 
@@ -104,18 +94,12 @@ export async function getProjectById(c: Context) {
  */
 export async function createProject(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
-    const { success, data, error } = await validateRequest(c, projectSchema);
-    if (!success || !data) {
-      const errorMessage = error instanceof Error ? error.message : 
-                          error && 'message' in error ? error.message : 
-                          'Validation failed';
-      throw new HTTPException(400, { message: errorMessage });
-    }
+    const data = await validateRequestAndThrow(c, projectSchema);
 
     const projectData = {
       ...data,
@@ -124,26 +108,14 @@ export async function createProject(c: Context) {
     };
 
     const project = await projectService.createProject(tenantId, projectData);
-    
+
     if (!project) {
-      throw new HTTPException(500, { message: 'Failed to create project' });
+      return errorResponse(c, "Failed to create project", 500);
     }
 
-    return c.json({
-      success: true,
-      data: project,
-    }, 201);
+    return createdResponse(c, project);
   } catch (error) {
-    logger.error('Error creating project', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to create project' });
+    return handleControllerError(c, error, "project creation");
   }
 }
 
@@ -152,15 +124,9 @@ export async function createProject(c: Context) {
  */
 export async function updateProject(c: Context) {
   try {
-    const id = c.req.param('id');
-    
-    const { success, data, error } = await validateRequest(c, updateProjectSchema);
-    if (!success || !data) {
-      const errorMessage = error instanceof Error ? error.message : 
-                          error && 'message' in error ? error.message : 
-                          'Validation failed';
-      throw new HTTPException(400, { message: errorMessage });
-    }
+    const id = c.req.param("id");
+
+    const data = await validateRequestAndThrow(c, updateProjectSchema);
 
     const projectData = {
       ...data,
@@ -169,26 +135,14 @@ export async function updateProject(c: Context) {
     };
 
     const project = await projectService.updateProject(id, projectData);
-    
+
     if (!project) {
-      throw new HTTPException(404, { message: 'Project not found' });
+      return notFoundResponse(c, "Project not found");
     }
 
-    return c.json({
-      success: true,
-      data: project,
-    });
+    return successResponse(c, project);
   } catch (error) {
-    logger.error('Error updating project', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to update project' });
+    return handleControllerError(c, error, "project update");
   }
 }
 
@@ -197,29 +151,19 @@ export async function updateProject(c: Context) {
  */
 export async function deleteProject(c: Context) {
   try {
-    const id = c.req.param('id');
-    
+    const id = c.req.param("id");
+
     const success = await projectService.deleteProject(id);
-    
+
     if (!success) {
-      throw new HTTPException(404, { message: 'Project not found' });
+      return notFoundResponse(c, "Project not found");
     }
 
-    return c.json({
-      success: true,
-      message: 'Project deleted successfully',
+    return successResponse(c, {
+      message: "Project deleted successfully",
     });
   } catch (error) {
-    logger.error('Error deleting project', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to delete project' });
+    return handleControllerError(c, error, "project deletion");
   }
 }
 
@@ -228,25 +172,13 @@ export async function deleteProject(c: Context) {
  */
 export async function getProjectServices(c: Context) {
   try {
-    const projectId = c.req.param('id');
-    
+    const projectId = c.req.param("id");
+
     const services = await projectService.getProjectServices(projectId);
 
-    return c.json({
-      success: true,
-      data: services,
-    });
+    return successResponse(c, services);
   } catch (error) {
-    logger.error('Error getting project services', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get project services' });
+    return handleControllerError(c, error, "project services");
   }
 }
 
@@ -255,39 +187,33 @@ export async function getProjectServices(c: Context) {
  */
 export async function toggleProjectImagesFeature(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
-    const { enabled } = await c.req.json();
-    
-    if (typeof enabled !== 'boolean') {
-      throw new HTTPException(400, { message: 'enabled field must be a boolean' });
-    }
+    const { enabled } = await validateRequestAndThrow(
+      c,
+      z.object({
+        enabled: z.boolean(),
+      }),
+    );
 
-    const success = await projectService.toggleProjectImagesFeature(tenantId, enabled);
-    
+    const success = await projectService.toggleProjectImagesFeature(
+      tenantId,
+      enabled,
+    );
+
     if (!success) {
-      throw new HTTPException(500, { message: 'Failed to update feature flag' });
+      return errorResponse(c, "Failed to update feature flag", 500);
     }
 
-    return c.json({
-      success: true,
-      message: `Project images feature ${enabled ? 'enabled' : 'disabled'} successfully`,
-      data: { enabled },
+    return successResponse(c, {
+      message: `Project images feature ${enabled ? "enabled" : "disabled"} successfully`,
+      enabled,
     });
   } catch (error) {
-    logger.error('Error toggling project images feature', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to toggle project images feature' });
+    return handleControllerError(c, error, "toggle project images feature");
   }
 }
 
@@ -296,27 +222,15 @@ export async function toggleProjectImagesFeature(c: Context) {
  */
 export async function getProjectImagesFeatureStatus(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
     const enabled = await projectService.isProjectImagesEnabled(tenantId);
 
-    return c.json({
-      success: true,
-      data: { enabled },
-    });
+    return successResponse(c, { enabled });
   } catch (error) {
-    logger.error('Error getting project images feature status', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get project images feature status' });
+    return handleControllerError(c, error, "project images feature status");
   }
-} 
+}

@@ -1,154 +1,356 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
-  getAllRoles, 
-  getRoleById, 
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import {
+  getAllRoles,
+  getRoleById,
   createRole,
-  updateRole, 
-  deleteRole, 
-  getAllPermissions, 
-  createRoleFromTemplate, 
-  getInheritedRoles, 
-  getRolesInheritingFrom, 
-  addPermissionToRole, 
-  removePermissionFromRole, 
-  getRoleHierarchy, 
-  getRoleHierarchyDiagram, 
-  getRolesWithInheritance, 
-  bulkAddPermissionsToRole, 
-  bulkCreateRoles
-} from '../controllers/role.controller';
+  updateRole,
+  deleteRole,
+  getRolePermissions,
+  addPermissionToRole,
+  removePermissionFromRole,
+} from "../controllers/role.controller";
 
 // Import schemas from schema files
 import {
-  roleSchema,
   roleResponseSchema,
   rolesResponseSchema,
   createRoleSchema,
-  errorResponseSchema
-} from '../schemas/role.schema';
-import { authenticate } from '../middlewares/auth';
-import { z } from 'zod';
-
-// Define common schemas for OpenAPI documentation
-// All schemas moved to controller
+  updateRoleSchema,
+  errorResponseSchema,
+  roleIdParamSchema,
+  permissionsResponseSchema,
+  successResponseSchema,
+} from "../schemas/role.schema";
+import { authenticate } from "../middlewares/auth";
+import { z } from "zod";
 
 const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-router.use('/*', authenticate);
+router.use("/*", authenticate);
 
 // Get all roles
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/',
-    tags: ['Roles'],
-    summary: 'Get all roles',
-    description: 'Returns all roles',
+    method: "get",
+    path: "/",
+    tags: ["Roles"],
+    summary: "Get all roles",
+    description: "Returns all roles",
     responses: {
       200: {
-        description: 'Roles retrieved successfully',
+        description: "Roles retrieved successfully",
         content: {
-          'application/json': {
-            schema: rolesResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: rolesResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  getAllRoles
+  getAllRoles,
 );
 
 // Get role by ID
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/:id',
-    tags: ['Roles'],
-    summary: 'Get role by ID',
-    description: 'Returns a role by ID',
+    method: "get",
+    path: "/{id}",
+    tags: ["Roles"],
+    summary: "Get role by ID",
+    description: "Returns a role by ID",
     request: {
-      params: z.object({
-        id: z.string().transform(val => parseInt(val, 10))
-      })
+      params: roleIdParamSchema,
     },
     responses: {
       200: {
-        description: 'Role retrieved successfully',
+        description: "Role retrieved successfully",
         content: {
-          'application/json': {
-            schema: roleResponseSchema
-          }
-        }
+          "application/json": {
+            schema: roleResponseSchema,
+          },
+        },
       },
       404: {
-        description: 'Role not found',
+        description: "Role not found",
         content: {
-          'application/json': {
-            schema: errorResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  getRoleById
+  getRoleById,
 );
 
 // Create role
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/',
-    tags: ['Roles'],
-    summary: 'Create role',
-    description: 'Creates a new role',
+    method: "post",
+    path: "/",
+    tags: ["Roles"],
+    summary: "Create role",
+    description: "Creates a new role",
     request: {
       body: {
         content: {
-          'application/json': {
-            schema: createRoleSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: createRoleSchema,
+          },
+        },
+      },
     },
     responses: {
       201: {
-        description: 'Role created successfully',
+        description: "Role created successfully",
         content: {
-          'application/json': {
-            schema: roleResponseSchema
-          }
-        }
+          "application/json": {
+            schema: roleResponseSchema,
+          },
+        },
       },
       400: {
-        description: 'Invalid input',
+        description: "Invalid input",
         content: {
-          'application/json': {
-            schema: errorResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  createRole
+  createRole,
 );
 
-// Use regular routes for the remaining endpoints to avoid type errors
-router.put('/:id', updateRole);
-router.delete('/:id', deleteRole);
-router.get('/:id/permissions', getAllPermissions);
-router.post('/template', createRoleFromTemplate);
-router.get('/:id/inherited-roles', getInheritedRoles);
-router.get('/:id/inheriting-roles', getRolesInheritingFrom);
-router.post('/:id/permissions/:permissionId', addPermissionToRole);
-router.delete('/:id/permissions/:permissionId', removePermissionFromRole);
-router.get('/hierarchy', getRoleHierarchy);
-router.get('/hierarchy/diagram', getRoleHierarchyDiagram);
-router.get('/with-inheritance', getRolesWithInheritance);
-router.post('/:id/permissions', bulkAddPermissionsToRole);
-router.post('/bulk', bulkCreateRoles);
+// Update role
+router.openapi(
+  createRoute({
+    method: "put",
+    path: "/{id}",
+    tags: ["Roles"],
+    summary: "Update role",
+    description: "Updates an existing role",
+    request: {
+      params: roleIdParamSchema,
+      body: {
+        content: {
+          "application/json": {
+            schema: updateRoleSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "Role updated successfully",
+        content: {
+          "application/json": {
+            schema: roleResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: "Invalid input",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: "Role not found",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  updateRole,
+);
 
-export default router; 
+// Delete role
+router.openapi(
+  createRoute({
+    method: "delete",
+    path: "/{id}",
+    tags: ["Roles"],
+    summary: "Delete role",
+    description: "Deletes a role",
+    request: {
+      params: roleIdParamSchema,
+    },
+    responses: {
+      200: {
+        description: "Role deleted successfully",
+        content: {
+          "application/json": {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: "Cannot delete role",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: "Role not found",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  deleteRole,
+);
+
+// Get role permissions
+router.openapi(
+  createRoute({
+    method: "get",
+    path: "/{id}/permissions",
+    tags: ["Roles"],
+    summary: "Get role permissions",
+    description: "Returns all permissions for a role",
+    request: {
+      params: roleIdParamSchema,
+    },
+    responses: {
+      200: {
+        description: "Role permissions retrieved successfully",
+        content: {
+          "application/json": {
+            schema: permissionsResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: "Role not found",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  getRolePermissions,
+);
+
+// Add permission to role
+router.openapi(
+  createRoute({
+    method: "post",
+    path: "/{id}/permissions",
+    tags: ["Roles"],
+    summary: "Add permission to role",
+    description: "Adds a permission to a role",
+    request: {
+      params: roleIdParamSchema,
+      body: {
+        content: {
+          "application/json": {
+            schema: z.object({
+              permissionId: z.string(),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "Permission added to role successfully",
+        content: {
+          "application/json": {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: "Invalid input or permission already assigned",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: "Role or permission not found",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  addPermissionToRole,
+);
+
+// Remove permission from role
+router.openapi(
+  createRoute({
+    method: "delete",
+    path: "/{id}/permissions",
+    tags: ["Roles"],
+    summary: "Remove permission from role",
+    description: "Removes a permission from a role",
+    request: {
+      params: roleIdParamSchema,
+      body: {
+        content: {
+          "application/json": {
+            schema: z.object({
+              permissionId: z.string(),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "Permission removed from role successfully",
+        content: {
+          "application/json": {
+            schema: successResponseSchema,
+          },
+        },
+      },
+      400: {
+        description: "Invalid input or permission not assigned",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+      404: {
+        description: "Role or permission not found",
+        content: {
+          "application/json": {
+            schema: errorResponseSchema,
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  removePermissionFromRole,
+);
+
+export default router;

@@ -1,25 +1,26 @@
-import type { Context } from 'hono';
-import * as fileService from '../services/file.service';
-import type { FileMetadata, FileUploadOptions, ImageProcessingOptions, ImageVariant } from '../services/file.service';
-import { logger } from '../utils/observability';
-import { zValidator } from '@hono/zod-validator';
-import { validateRequest } from '../utils/validator';
-import { fileConfig } from '../config/file';
+import type { Context } from "hono";
+import * as fileService from "../services/file.service";
+import type {
+  FileUploadOptions,
+  ImageProcessingOptions,
+} from "../services/file.service";
+import { validateRequestAndThrow } from "../utils/validator";
+import { fileConfig } from "../config/file";
 import {
   uploadOptionsSchema,
   fileIdSchema,
   variantNameSchema,
   searchByTagsSchema,
   presignedUrlSchema,
-  fileMetadataSchema,
-  successResponseSchema,
-  errorResponseSchema,
-  fileUploadResponseSchema,
-  fileMetadataResponseSchema,
-  fileSearchResponseSchema,
-  presignedUrlResponseSchema,
-  storageInfoResponseSchema
-} from '../schemas/file.schema';
+} from "../schemas/file.schema";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+  createdResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
+import * as permissionService from "../services/permission.service";
 
 /**
  * Upload a file
@@ -27,65 +28,50 @@ import {
 export async function uploadFile(c: Context): Promise<Response> {
   try {
     const formData = await c.req.formData();
-    const file = formData.get('file');
-    
+    const file = formData.get("file");
+
     if (!file || !(file instanceof File)) {
-      return c.json({ error: 'No file provided' }, 400);
+      return errorResponse(c, "No file provided", 400);
     }
-    
+
     // Get upload options from form data
-    const optionsData = formData.get('options');
+    const optionsData = formData.get("options");
     let options: FileUploadOptions = {};
-    
-    if (optionsData && typeof optionsData === 'string') {
+
+    if (optionsData && typeof optionsData === "string") {
       try {
-        options = JSON.parse(optionsData);
+        const parsedOptions = JSON.parse(optionsData);
         // Validate options
-        const validatedOptions = uploadOptionsSchema.safeParse(options);
-        if (!validatedOptions.success) {
-          return c.json({ 
-            error: 'Invalid options', 
-            details: validatedOptions.error.errors 
-          }, 400);
-        }
-        options = validatedOptions.data;
+        options = await validateRequestAndThrow(
+          {
+            ...c,
+            req: { json: () => Promise.resolve(parsedOptions) },
+          } as Context,
+          uploadOptionsSchema,
+        );
       } catch (e) {
-        return c.json({ error: 'Invalid options format' }, 400);
+        return errorResponse(c, "Invalid options format", 400);
       }
     }
-    
+
     // Add user and tenant context if available
-    const user = c.get('user');
-    const tenant = c.get('tenant');
-    
+    const user = c.get("user");
+    const tenant = c.get("tenant");
+
     if (user?.id) {
       options.userId = String(user.id);
     }
-    
+
     if (tenant?.id) {
       options.tenantId = String(tenant.id);
     }
-    
+
     // Upload file
-    const metadata = await fileService.uploadFile(
-      file,
-      file.name,
-      options
-    );
-    
-    return c.json({ 
-      success: true, 
-      file: metadata 
-    }, 201);
+    const metadata = await fileService.uploadFile(file, file.name, options);
+
+    return createdResponse(c, { file: metadata });
   } catch (error) {
-    logger.error('File upload error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to upload file',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "file upload");
   }
 }
 
@@ -95,61 +81,52 @@ export async function uploadFile(c: Context): Promise<Response> {
 export async function getFile(c: Context): Promise<Response> {
   try {
     const { id } = c.req.param();
-    
+
     // Validate ID
-    const validatedParams = fileIdSchema.safeParse({ id });
-    if (!validatedParams.success) {
-      return c.json({ error: 'Invalid file ID' }, 400);
+    if (!fileIdSchema.safeParse({ id }).success) {
+      return errorResponse(c, "Invalid file ID", 400);
     }
-    
+
     // Check if user has access to this specific file
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id && id) {
       const hasAccess = await fileService.checkFileAccess(
         id,
         user.id,
-        'files:read',
-        tenantId
+        "files:read",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied to this file' }, 403);
+        return errorResponse(c, "Access denied to this file", 403);
       }
     }
-    
+
     // Get file
-    const result = await fileService.getFile(id || '');
-    
+    const result = await fileService.getFile(id || "");
+
     if (!result) {
-      return c.json({ error: 'File not found' }, 404);
+      return notFoundResponse(c, "File not found");
     }
-    
+
     const { data, metadata } = result;
-    
+
     // Return file as download or inline based on query param
-    const disposition = c.req.query('inline') === 'true' 
-      ? 'inline' 
-      : 'attachment';
-    
+    const disposition =
+      c.req.query("inline") === "true" ? "inline" : "attachment";
+
     return new Response(data, {
       headers: {
-        'Content-Type': metadata.mimeType,
-        'Content-Disposition': `${disposition}; filename="${encodeURIComponent(metadata.originalName)}"`,
-        'Content-Length': metadata.size.toString(),
-        'Cache-Control': 'max-age=3600',
+        "Content-Type": metadata.mimeType,
+        "Content-Disposition": `${disposition}; filename="${encodeURIComponent(metadata.originalName)}"`,
+        "Content-Length": metadata.size.toString(),
+        "Cache-Control": "max-age=3600",
       },
     });
   } catch (error) {
-    logger.error('File retrieval error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to retrieve file',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "file retrieval");
   }
 }
 
@@ -159,34 +136,23 @@ export async function getFile(c: Context): Promise<Response> {
 export async function getFileMetadata(c: Context): Promise<Response> {
   try {
     const { id } = c.req.param();
-    
+
     // Validate ID
-    const validatedParams = fileIdSchema.safeParse({ id });
-    if (!validatedParams.success) {
-      return c.json({ error: 'Invalid file ID' }, 400);
+    if (!fileIdSchema.safeParse({ id }).success) {
+      return errorResponse(c, "Invalid file ID", 400);
     }
-    
+
     // Get file
-    const result = await fileService.getFile(id || '');
-    
+    const result = await fileService.getFile(id || "");
+
     if (!result) {
-      return c.json({ error: 'File not found' }, 404);
+      return notFoundResponse(c, "File not found");
     }
-    
+
     // Return metadata only
-    return c.json({ 
-      success: true, 
-      metadata: result.metadata 
-    });
+    return successResponse(c, { metadata: result.metadata });
   } catch (error) {
-    logger.error('File metadata retrieval error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to retrieve file metadata',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "file metadata retrieval");
   }
 }
 
@@ -196,47 +162,39 @@ export async function getFileMetadata(c: Context): Promise<Response> {
 export async function deleteFile(c: Context): Promise<Response> {
   try {
     const { id } = c.req.param();
-    
+
     // Validate ID
-    const validatedParams = fileIdSchema.safeParse({ id });
-    if (!validatedParams.success) {
-      return c.json({ error: 'Invalid file ID' }, 400);
+    if (!fileIdSchema.safeParse({ id }).success) {
+      return errorResponse(c, "Invalid file ID", 400);
     }
-    
+
     // Check if user has access to delete this specific file
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id && id) {
       const hasAccess = await fileService.checkFileAccess(
         id,
         user.id,
-        'files:delete',
-        tenantId
+        "files:delete",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied to delete this file' }, 403);
+        return errorResponse(c, "Access denied to delete this file", 403);
       }
     }
-    
+
     // Delete file
-    const success = await fileService.deleteFile(id || '');
-    
+    const success = await fileService.deleteFile(id || "");
+
     if (!success) {
-      return c.json({ error: 'File not found or could not be deleted' }, 404);
+      return notFoundResponse(c, "File not found or could not be deleted");
     }
-    
-    return c.json({ success: true });
+
+    return successResponse(c, { message: "File deleted successfully" });
   } catch (error) {
-    logger.error('File deletion error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to delete file',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "file deletion");
   }
 }
 
@@ -246,51 +204,33 @@ export async function deleteFile(c: Context): Promise<Response> {
 export async function searchFilesByTags(c: Context): Promise<Response> {
   try {
     // Validate request body
-    const body = await c.req.json();
-    const validatedBody = searchByTagsSchema.safeParse(body);
-    
-    if (!validatedBody.success) {
-      return c.json({ 
-        error: 'Invalid request body', 
-        details: validatedBody.error.errors 
-      }, 400);
-    }
-    
-    const { tags } = validatedBody.data;
-    
+    const { tags } = await validateRequestAndThrow(c, searchByTagsSchema);
+
     // Get user and tenant context for filtering
-    const user = c.get('user');
-    const tenant = c.get('tenant');
-    
+    const user = c.get("user");
+    const tenant = c.get("tenant");
+
     const options: { userId?: string; tenantId?: string } = {};
-    
+
     // Only filter by user if requested in query
-    if (c.req.query('onlyMine') === 'true' && user?.id) {
+    if (c.req.query("onlyMine") === "true" && user?.id) {
       options.userId = String(user.id);
     }
-    
+
     // Always filter by tenant for security
     if (tenant?.id) {
       options.tenantId = String(tenant.id);
     }
-    
+
     // Search files
     const files = await fileService.findFilesByTags(tags, options);
-    
-    return c.json({ 
-      success: true, 
+
+    return successResponse(c, {
       count: files.length,
-      files 
+      files,
     });
   } catch (error) {
-    logger.error('File search error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to search files',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "file search");
   }
 }
 
@@ -300,66 +240,49 @@ export async function searchFilesByTags(c: Context): Promise<Response> {
 export async function getPresignedUrl(c: Context): Promise<Response> {
   try {
     const { id } = c.req.param();
-    
+
     // Validate ID
-    const validatedParams = fileIdSchema.safeParse({ id });
-    if (!validatedParams.success) {
-      return c.json({ error: 'Invalid file ID' }, 400);
+    if (!fileIdSchema.safeParse({ id }).success) {
+      return errorResponse(c, "Invalid file ID", 400);
     }
-    
+
     // Check if user has access to this file
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id && id) {
       const hasAccess = await fileService.checkFileAccess(
         id,
         user.id,
-        'files:read',
-        tenantId
+        "files:read",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied to this file' }, 403);
+        return errorResponse(c, "Access denied to this file", 403);
       }
     }
-    
+
     // Get expiration time from request body
-    const body = await c.req.json().catch(() => ({}));
-    const validatedBody = presignedUrlSchema.safeParse(body);
-    
-    if (!validatedBody.success) {
-      return c.json({ 
-        error: 'Invalid request body', 
-        details: validatedBody.error.errors 
-      }, 400);
-    }
-    
-    const { expiresIn } = validatedBody.data || {};
-    
+    const { expiresIn } = await validateRequestAndThrow(c, presignedUrlSchema);
+
     // Generate presigned URL
-    const url = await fileService.getPresignedUrl(id || '', expiresIn);
-    
+    const url = await fileService.getPresignedUrl(id || "", expiresIn);
+
     if (!url) {
-      return c.json({ 
-        error: 'Failed to generate presigned URL or not supported by storage provider' 
-      }, 400);
+      return errorResponse(
+        c,
+        "Failed to generate presigned URL or not supported by storage provider",
+        400,
+      );
     }
-    
-    return c.json({ 
-      success: true, 
+
+    return successResponse(c, {
       url,
-      expiresIn: expiresIn || 3600
+      expiresIn: expiresIn || 3600,
     });
   } catch (error) {
-    logger.error('Presigned URL generation error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to generate presigned URL',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "presigned URL generation");
   }
 }
 
@@ -370,42 +293,45 @@ export async function getStorageInfo(c: Context): Promise<Response> {
   try {
     // This would typically gather stats from the storage provider
     // For now, we'll just return basic configuration info
-    
+
     // Check if user has admin access
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id) {
       const hasAccess = await fileService.checkFileAccess(
-        'system', // Special ID for system-level operations
+        "system", // Special ID for system-level operations
         user.id,
-        'files:admin',
-        tenantId
+        "files:admin",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied. Admin privileges required.' }, 403);
+        return errorResponse(
+          c,
+          "Access denied. Admin privileges required.",
+          403,
+        );
       }
     }
-    
+
     // Get all file keys to calculate stats
     const fileKeys = await fileService.getAllFileKeys();
     let totalSize = 0;
     let fileCount = 0;
-    
+
     // Calculate stats
     for (const key of fileKeys) {
-      const fileId = key.replace('file:', '');
+      const fileId = key.replace("file:", "");
       const metadata = await fileService.getFileMetadata(fileId);
-      
+
       if (metadata) {
         totalSize += metadata.size;
         fileCount++;
       }
     }
-    
-    return c.json({
-      success: true,
+
+    return successResponse(c, {
       storageType: fileConfig.storageType,
       fileCount,
       totalSize,
@@ -413,17 +339,10 @@ export async function getStorageInfo(c: Context): Promise<Response> {
       config: {
         maxSize: fileConfig.maxSize,
         deduplicate: fileConfig.deduplicate,
-      }
+      },
     });
   } catch (error) {
-    logger.error('Storage info retrieval error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to retrieve storage information',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "storage info retrieval");
   }
 }
 
@@ -433,57 +352,49 @@ export async function getStorageInfo(c: Context): Promise<Response> {
 export async function getFileThumbnail(c: Context): Promise<Response> {
   try {
     const { id } = c.req.param();
-    
+
     // Validate ID
-    const validatedParams = fileIdSchema.safeParse({ id });
-    if (!validatedParams.success) {
-      return c.json({ error: 'Invalid file ID' }, 400);
+    if (!fileIdSchema.safeParse({ id }).success) {
+      return errorResponse(c, "Invalid file ID", 400);
     }
-    
+
     // Check if user has access to this specific file
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id && id) {
       const hasAccess = await fileService.checkFileAccess(
         id,
         user.id,
-        'files:read',
-        tenantId
+        "files:read",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied to this file' }, 403);
+        return errorResponse(c, "Access denied to this file", 403);
       }
     }
-    
+
     // Get file thumbnail
-    const result = await fileService.getFileThumbnail(id || '');
-    
+    const result = await fileService.getFileThumbnail(id || "");
+
     if (!result) {
-      return c.json({ error: 'Thumbnail not found' }, 404);
+      return notFoundResponse(c, "Thumbnail not found");
     }
-    
+
     const { data, metadata } = result;
-    
+
     // Return thumbnail
     return new Response(data, {
       headers: {
-        'Content-Type': metadata.mimeType,
-        'Content-Disposition': `inline; filename="thumb_${encodeURIComponent(metadata.originalName)}"`,
-        'Content-Length': metadata.size.toString(),
-        'Cache-Control': 'max-age=86400', // Cache thumbnails for 24 hours
+        "Content-Type": metadata.mimeType,
+        "Content-Disposition": `inline; filename="thumb_${encodeURIComponent(metadata.originalName)}"`,
+        "Content-Length": metadata.size.toString(),
+        "Cache-Control": "max-age=86400", // Cache thumbnails for 24 hours
       },
     });
   } catch (error) {
-    logger.error('Thumbnail retrieval error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    });
-    
-    return c.json({ 
-      error: 'Failed to retrieve thumbnail',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return handleControllerError(c, error, "thumbnail retrieval");
   }
 }
 
@@ -493,61 +404,115 @@ export async function getFileThumbnail(c: Context): Promise<Response> {
 export async function getFileVariant(c: Context): Promise<Response> {
   try {
     const { id, variant } = c.req.param();
-    
+
     // Validate ID and variant
-    const validatedId = fileIdSchema.safeParse({ id });
-    const validatedVariant = variantNameSchema.safeParse({ variant });
-    
-    if (!validatedId.success || !validatedVariant.success) {
-      return c.json({ error: 'Invalid file ID or variant name' }, 400);
+    const idValid = fileIdSchema.safeParse({ id }).success;
+    const variantValid = variantNameSchema.safeParse({ variant }).success;
+
+    if (!idValid || !variantValid) {
+      return errorResponse(c, "Invalid file ID or variant name", 400);
     }
-    
+
     // Check if user has access to this specific file
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     if (user?.id && id) {
       const hasAccess = await fileService.checkFileAccess(
         id,
         user.id,
-        'files:read',
-        tenantId
+        "files:read",
+        tenantId,
       );
-      
+
       if (!hasAccess) {
-        return c.json({ error: 'Access denied to this file' }, 403);
+        return errorResponse(c, "Access denied to this file", 403);
       }
     }
-    
+
     // Get file variant
-    const result = await fileService.getFileVariant(id || '', variant || '');
-    
+    const result = await fileService.getFileVariant(id || "", variant || "");
+
     if (!result) {
-      return c.json({ error: 'Variant not found' }, 404);
+      return notFoundResponse(c, "Variant not found");
     }
-    
+
     const { data, metadata } = result;
-    
+
     // Return variant
     return new Response(data, {
       headers: {
-        'Content-Type': metadata.mimeType,
-        'Content-Disposition': `inline; filename="${variant}_${encodeURIComponent(metadata.originalName)}"`,
-        'Content-Length': metadata.size.toString(),
-        'Cache-Control': 'max-age=86400', // Cache variants for 24 hours
+        "Content-Type": metadata.mimeType,
+        "Content-Disposition": `inline; filename="${variant}_${encodeURIComponent(metadata.originalName)}"`,
+        "Content-Length": metadata.size.toString(),
+        "Cache-Control": "max-age=86400", // Cache variants for 24 hours
       },
     });
   } catch (error) {
-    logger.error('Variant retrieval error', { 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+    return handleControllerError(c, error, "variant retrieval");
+  }
+}
+
+/**
+ * List files for a user
+ */
+export async function getUserFiles(c: Context): Promise<Response> {
+  try {
+    // Get user and tenant context for filtering
+    const user = c.get("user");
+    const tenant = c.get("tenant");
+
+    // Get pagination and sorting parameters
+    const page = parseInt(c.req.query("page") || "1");
+    const limit = parseInt(c.req.query("limit") || "20");
+    const sortBy =
+      (c.req.query("sortBy") as "createdAt" | "size" | "name") || "createdAt";
+    const sortOrder = (c.req.query("sortOrder") as "asc" | "desc") || "desc";
+
+    const options: {
+      userId?: string;
+      tenantId?: string;
+      page: number;
+      limit: number;
+      sortBy: "createdAt" | "size" | "name";
+      sortOrder: "asc" | "desc";
+    } = {
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+    };
+
+    // Only filter by user if requested in query or if no admin permission
+    if (
+      c.req.query("onlyMine") === "true" ||
+      !(await permissionService.hasPermission(
+        user.id,
+        "files:admin",
+        tenant?.id,
+      ))
+    ) {
+      options.userId = String(user.id);
+    }
+
+    // Always filter by tenant for security
+    if (tenant?.id) {
+      options.tenantId = String(tenant.id);
+    }
+
+    // Get files
+    const { files, total } = await fileService.getUserFiles(options);
+
+    return successResponse(c, {
+      page,
+      limit,
+      total,
+      files,
     });
-    
-    return c.json({ 
-      error: 'Failed to retrieve variant',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+  } catch (error) {
+    return handleControllerError(c, error, "file listing");
   }
 }
 
 // Export existing schemas for use in routes
-export { uploadOptionsSchema, searchByTagsSchema, presignedUrlSchema }; 
+export { uploadOptionsSchema, searchByTagsSchema, presignedUrlSchema };

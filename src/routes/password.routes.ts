@@ -1,39 +1,39 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { z } from 'zod';
-import { authMiddleware } from '../middlewares/auth';
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { z } from "zod";
+import { authMiddleware } from "../middlewares/auth";
 import {
   requestResetSchema,
   resetPasswordSchema,
   verifyTokenSchema,
   changePasswordSchema,
   responseSchema,
-  errorResponseSchema
-} from '../schemas/password.schema';
+  errorResponseSchema,
+} from "../schemas/password.schema";
 import {
   requestReset,
   verifyToken,
   resetPassword,
-  changePassword
-} from '../controllers/password.controller';
+  changePassword,
+} from "../controllers/password.controller";
 
 // Create a new OpenAPIHono instance for password routes
 const router = new OpenAPIHono();
 
 // Apply authentication middleware to protected routes
-router.use('/change', authMiddleware);
+router.use("/change", authMiddleware());
 
 // Request password reset route
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/request-reset',
-    tags: ['Password'],
-    summary: 'Request password reset',
-    description: 'Sends a password reset email to the user',
+    method: "post",
+    path: "/request-reset",
+    tags: ["Password"],
+    summary: "Request password reset",
+    description: "Sends a password reset email to the user",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: requestResetSchema,
           },
         },
@@ -41,38 +41,38 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Password reset email sent',
+        description: "Password reset email sent",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  requestReset
+  requestReset,
 );
 
 // Verify reset token route
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/verify-token',
-    tags: ['Password'],
-    summary: 'Verify reset token',
-    description: 'Verify if a password reset token is valid',
+    method: "post",
+    path: "/verify-token",
+    tags: ["Password"],
+    summary: "Verify reset token",
+    description: "Verify if a password reset token is valid",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: verifyTokenSchema,
           },
         },
@@ -80,46 +80,46 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Token is valid',
+        description: "Token is valid",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid or expired token',
+        description: "Invalid or expired token",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  verifyToken
+  verifyToken,
 );
 
 // Reset password route
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/reset',
-    tags: ['Password'],
-    summary: 'Reset password',
-    description: 'Reset password using token from email',
+    method: "post",
+    path: "/reset",
+    tags: ["Password"],
+    summary: "Reset password",
+    description: "Reset password using token from email",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: resetPasswordSchema,
           },
         },
@@ -127,47 +127,47 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Password reset successful',
+        description: "Password reset successful",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid input or token',
+        description: "Invalid input or token",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  resetPassword
+  resetPassword,
 );
 
 // Change password route
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/change',
-    tags: ['Password'],
+    method: "post",
+    path: "/change",
+    tags: ["Password"],
     security: [{ bearerAuth: [] }],
-    summary: 'Change password',
-    description: 'Change password for authenticated user',
+    summary: "Change password",
+    description: "Change password for authenticated user",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: changePasswordSchema,
           },
         },
@@ -175,40 +175,40 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Password changed successfully',
+        description: "Password changed successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid input',
+        description: "Invalid input",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  changePassword
+  changePassword,
 );
 
-export default router; 
+export default router;

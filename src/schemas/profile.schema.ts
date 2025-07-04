@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Validation schemas
 export const updateProfileSchema = z.object({
@@ -10,10 +10,10 @@ export const updateProfileSchema = z.object({
 
 // OpenAPI schemas
 export const userProfileSchema = z.object({
-  id: z.number(),
+  Id: z.string(),
   name: z.string(),
   email: z.string().email(),
-  tenantId: z.number().nullable(),
+  tenantId: z.string().nullable(),
   externalId: z.string().nullable(),
   externalProvider: z.string().nullable(),
   createdAt: z.string().datetime(),
@@ -24,11 +24,13 @@ export const userProfileResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     user: userProfileSchema,
-    roles: z.array(z.object({
-      id: z.number(),
-      name: z.string(),
-      description: z.string().nullable(),
-    })),
+    roles: z.array(
+      z.object({
+        Id: z.string(),
+        name: z.string(),
+        description: z.string().nullable(),
+      }),
+    ),
     permissions: z.array(z.string()),
   }),
 });
@@ -54,7 +56,7 @@ export const profileSchema = z.object({
 export const profileResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
-    id: z.number(),
+    Id: z.string(),
     name: z.string(),
     email: z.string().email(),
     avatarUrl: z.string().nullable().optional(),
@@ -65,4 +67,8 @@ export const profileResponseSchema = z.object({
     socialLinks: z.record(z.string()).optional(),
     skills: z.array(z.string()).optional(),
   }),
-}); 
+});
+
+export const changeAvatarSchema = z.object({
+  avatarUrl: z.string().url(),
+});

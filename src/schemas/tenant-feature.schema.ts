@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Validation schemas
 export const featureFlagSchema = z.object({
@@ -13,13 +13,13 @@ export const bulkFeatureFlagsSchema = z.record(
       enabled: z.boolean(),
       config: z.record(z.any()).optional(),
     }),
-  ])
+  ]),
 );
 
 // Response schemas
 export const tenantFeatureFlagSchema = z.object({
-  id: z.number(),
-  tenantId: z.number(),
+  Id: z.string(),
+  tenantId: z.string(),
   featureKey: z.string(),
   enabled: z.boolean(),
   config: z.record(z.any()),
@@ -40,4 +40,4 @@ export const tenantFeatureFlagResponseSchema = z.object({
 export const errorResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
-}); 
+});

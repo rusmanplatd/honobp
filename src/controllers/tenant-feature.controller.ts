@@ -1,15 +1,20 @@
-import type { Context } from 'hono';
-import { HTTPException } from 'hono/http-exception';
-import { TenantFeatureService } from '../services/tenant-feature.service';
-import { logger } from '../utils/observability/logger';
+import type { Context } from "hono";
+import { TenantFeatureService } from "../services/tenant-feature.service";
+import { logger } from "../utils/observability/logger";
+import { validateRequestAndThrow } from "../utils/validator";
+import {
+  successResponse,
+  errorResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
 import {
   featureFlagSchema,
   bulkFeatureFlagsSchema,
   tenantFeatureFlagSchema,
   tenantFeatureFlagsResponseSchema,
   tenantFeatureFlagResponseSchema,
-  errorResponseSchema
-} from '../schemas/tenant-feature.schema';
+  errorResponseSchema,
+} from "../schemas/tenant-feature.schema";
 
 const tenantFeatureService = new TenantFeatureService();
 
@@ -18,30 +23,21 @@ const tenantFeatureService = new TenantFeatureService();
  */
 export async function getAllTenantFeatures(c: Context) {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    
+    const tenantId = parseInt(c.req.param("tenantId"));
+
     // Check if user has access to this tenant
-    const user = c.get('user');
-    if (!user.tenantIds.includes(tenantId)) {
-      return c.json({
-        success: false,
-        message: 'You do not have access to this tenant',
-      }, 403);
+    const user = c.get("user");
+    if (!user.tenantIds.includes(tenantId.toString())) {
+      return errorResponse(c, "You do not have access to this tenant", 403);
     }
-    
-    const featureFlags = await tenantFeatureService.getTenantFeatureFlags(tenantId);
-    
-    return c.json({
-      success: true,
-      data: featureFlags,
-    });
+
+    const featureFlags = await tenantFeatureService.getTenantFeatureFlags(
+      tenantId.toString(),
+    );
+
+    return successResponse(c, featureFlags);
   } catch (error) {
-    logger.error('Error getting tenant feature flags', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to get feature flags' });
+    return handleControllerError(c, error, "tenant feature flags");
   }
 }
 
@@ -50,33 +46,27 @@ export async function getAllTenantFeatures(c: Context) {
  */
 export async function checkFeatureEnabled(c: Context) {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const featureKey = c.req.param('featureKey');
-    
+    const tenantId = parseInt(c.req.param("tenantId"));
+    const featureKey = c.req.param("featureKey");
+
     // Check if user has access to this tenant
-    const user = c.get('user');
-    if (!user.tenantIds.includes(tenantId)) {
-      return c.json({
-        success: false,
-        message: 'You do not have access to this tenant',
-      }, 403);
+    const user = c.get("user");
+    if (!user.tenantIds.includes(tenantId.toString())) {
+      return errorResponse(c, "You do not have access to this tenant", 403);
     }
-    
-    const enabled = await tenantFeatureService.isFeatureEnabled(tenantId, featureKey);
-    const config = await tenantFeatureService.getFeatureConfig(tenantId, featureKey);
-    
-    return c.json({
-      success: true,
-      enabled,
-      config,
-    });
+
+    const enabled = await tenantFeatureService.isFeatureEnabled(
+      tenantId.toString(),
+      featureKey,
+    );
+    const config = await tenantFeatureService.getFeatureConfig(
+      tenantId.toString(),
+      featureKey,
+    );
+
+    return successResponse(c, { enabled, config });
   } catch (error) {
-    logger.error('Error checking if feature is enabled', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to check feature status' });
+    return handleControllerError(c, error, "feature status check");
   }
 }
 
@@ -85,49 +75,31 @@ export async function checkFeatureEnabled(c: Context) {
  */
 export async function setFeatureFlag(c: Context) {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const featureKey = c.req.param('featureKey');
-    const data = await c.req.json();
-    
+    const tenantId = parseInt(c.req.param("tenantId"));
+    const featureKey = c.req.param("featureKey");
+
     // Check if user has access to this tenant
-    const user = c.get('user');
-    if (!user.tenantIds.includes(tenantId)) {
-      return c.json({
-        success: false,
-        message: 'You do not have access to this tenant',
-      }, 403);
+    const user = c.get("user");
+    if (!user.tenantIds.includes(tenantId.toString())) {
+      return errorResponse(c, "You do not have access to this tenant", 403);
     }
-    
+
     // Validate request data
-    const validationResult = featureFlagSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
-    }
-    
-    const { enabled, config = {} } = validationResult.data;
-    
+    const { enabled, config = {} } = await validateRequestAndThrow(
+      c,
+      featureFlagSchema,
+    );
+
     const featureFlag = await tenantFeatureService.setFeatureFlag(
-      tenantId,
+      tenantId.toString(),
       featureKey,
       enabled,
-      config
+      config,
     );
-    
-    return c.json({
-      success: true,
-      data: featureFlag,
-    });
+
+    return successResponse(c, featureFlag);
   } catch (error) {
-    logger.error('Error setting feature flag', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to set feature flag' });
+    return handleControllerError(c, error, "feature flag update");
   }
 }
 
@@ -136,31 +108,23 @@ export async function setFeatureFlag(c: Context) {
  */
 export async function deleteFeatureFlag(c: Context) {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const featureKey = c.req.param('featureKey');
-    
+    const tenantId = parseInt(c.req.param("tenantId"));
+    const featureKey = c.req.param("featureKey");
+
     // Check if user has access to this tenant
-    const user = c.get('user');
-    if (!user.tenantIds.includes(tenantId)) {
-      return c.json({
-        success: false,
-        message: 'You do not have access to this tenant',
-      }, 403);
+    const user = c.get("user");
+    if (!user.tenantIds.includes(tenantId.toString())) {
+      return errorResponse(c, "You do not have access to this tenant", 403);
     }
-    
-    await tenantFeatureService.deleteFeatureFlag(tenantId, featureKey);
-    
-    return c.json({
-      success: true,
-      message: 'Feature flag deleted successfully',
-    });
+
+    await tenantFeatureService.deleteFeatureFlag(
+      tenantId.toString(),
+      featureKey,
+    );
+
+    return successResponse(c, { message: "Feature flag deleted successfully" });
   } catch (error) {
-    logger.error('Error deleting feature flag', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to delete feature flag' });
+    return handleControllerError(c, error, "feature flag deletion");
   }
 }
 
@@ -169,42 +133,27 @@ export async function deleteFeatureFlag(c: Context) {
  */
 export async function setBulkFeatureFlags(c: Context) {
   try {
-    const tenantId = parseInt(c.req.param('tenantId'));
-    const data = await c.req.json();
-    
+    const tenantId = c.req.param("tenantId");
+
     // Check if user has access to this tenant
-    const user = c.get('user');
+    const user = c.get("user");
     if (!user.tenantIds.includes(tenantId)) {
-      return c.json({
-        success: false,
-        message: 'You do not have access to this tenant',
-      }, 403);
+      return errorResponse(c, "You do not have access to this tenant", 403);
     }
-    
+
     // Validate request data
-    const validationResult = bulkFeatureFlagsSchema.safeParse(data);
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      }, 400);
-    }
-    
-    const featureFlags = validationResult.data;
-    
-    const result = await tenantFeatureService.setBulkFeatureFlags(tenantId, featureFlags);
-    
-    return c.json({
-      success: true,
-      data: result,
-    });
+    const featureFlags = await validateRequestAndThrow(
+      c,
+      bulkFeatureFlagsSchema,
+    );
+
+    const result = await tenantFeatureService.setBulkFeatureFlags(
+      tenantId,
+      featureFlags,
+    );
+
+    return successResponse(c, result);
   } catch (error) {
-    logger.error('Error setting bulk feature flags', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to set bulk feature flags' });
+    return handleControllerError(c, error, "bulk feature flags");
   }
-} 
+}

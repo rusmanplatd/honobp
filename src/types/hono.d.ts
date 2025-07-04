@@ -1,5 +1,5 @@
-import { User, Tenant } from '../db/schema';
-import { JWTPayload } from 'jose';
+import { User, Tenant } from "../db/schema";
+import { JWTPayload } from "jose";
 
 type Variables = {
   user: User;
@@ -9,7 +9,7 @@ type Variables = {
   jwtPayload: JWTPayload;
 };
 
-declare module 'hono' {
+declare module "hono" {
   interface ContextVariableMap {
     // User context
     user: {
@@ -22,15 +22,15 @@ declare module 'hono' {
       metadata?: Record<string, any>;
       isAdmin?: boolean;
     };
-    
+
     // Tenant context
     tenantId: string;
     tenant: Tenant;
-    
+
     // Request tracking
     requestId: string;
     startTime: number;
-    
+
     // Authentication
     accessToken?: string;
     refreshToken?: string;
@@ -45,7 +45,7 @@ declare module 'hono' {
       scope?: string;
       [key: string]: any;
     };
-    
+
     // Permission context
     permissionContext?: {
       resourceId?: string;
@@ -53,11 +53,11 @@ declare module 'hono' {
       action?: string;
       attributes?: Record<string, any>;
     };
-    
+
     // Feature flags
     featureFlags?: Record<string, boolean>;
-    
+
     // Request metadata
     metadata?: Record<string, any>;
   }
-} 
+}

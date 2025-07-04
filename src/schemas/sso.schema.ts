@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Validation schemas
 export const ssoProviderSchema = z.object({
@@ -21,7 +21,7 @@ export const ssoAuthSchema = z.object({
 });
 
 export const oauthInitSchema = z.object({
-  providerId: z.number(),
+  providerId: z.string(),
   redirectUrl: z.string().url(),
 });
 
@@ -37,7 +37,7 @@ export const implicitCallbackSchema = z.object({
 });
 
 export const deviceFlowInitSchema = z.object({
-  providerId: z.number(),
+  providerId: z.string(),
   scope: z.string().optional(),
 });
 
@@ -51,7 +51,7 @@ export const oidcDiscoverySchema = z.object({
 
 export const tokenRevokeSchema = z.object({
   token: z.string(),
-  tokenType: z.enum(['access_token', 'refresh_token']).optional(),
+  tokenType: z.enum(["access_token", "refresh_token"]).optional(),
 });
 
 export const tokenRefreshSchema = z.object({
@@ -66,7 +66,7 @@ export const supportedFlowsSchema = z.object({
 export const ssoProviderResponseSchema = z.object({
   success: z.boolean(),
   provider: z.object({
-    id: z.number(),
+    Id: z.string(),
     name: z.string(),
     provider: z.string(),
     clientId: z.string(),
@@ -81,15 +81,17 @@ export const ssoProviderResponseSchema = z.object({
 
 export const ssoProvidersResponseSchema = z.object({
   success: z.boolean(),
-  providers: z.array(z.object({
-    id: z.number(),
-    name: z.string(),
-    provider: z.string(),
-    clientId: z.string(),
-    isOidc: z.boolean(),
-    issuerUrl: z.string().nullable(),
-    supportedFlows: z.array(z.string()).nullable(),
-  })),
+  providers: z.array(
+    z.object({
+      Id: z.string(),
+      name: z.string(),
+      provider: z.string(),
+      clientId: z.string(),
+      isOidc: z.boolean(),
+      issuerUrl: z.string().nullable(),
+      supportedFlows: z.array(z.string()).nullable(),
+    }),
+  ),
 });
 
 export const oauthInitResponseSchema = z.object({
@@ -117,7 +119,7 @@ export const deviceFlowInitResponseSchema = z.object({
 
 export const deviceFlowCheckResponseSchema = z.object({
   success: z.boolean(),
-  status: z.enum(['pending', 'complete', 'expired']),
+  status: z.enum(["pending", "complete", "expired"]),
   accessToken: z.string().optional(),
   refreshToken: z.string().optional(),
   idToken: z.string().optional(),
@@ -140,4 +142,4 @@ export const tokenRefreshResponseSchema = z.object({
 export const errorResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
-}); 
+});

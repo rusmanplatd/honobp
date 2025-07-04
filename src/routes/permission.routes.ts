@@ -1,11 +1,11 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
-  getAllPermissions, 
-  getPermissionById, 
-  createPermission, 
-  updatePermission, 
-  deletePermission
-} from '../controllers/permission.controller';
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import {
+  getAllPermissions,
+  getPermissionById,
+  createPermission,
+  updatePermission,
+  deletePermission,
+} from "../controllers/permission.controller";
 
 // Import schemas from schema files
 import {
@@ -13,15 +13,15 @@ import {
   createPermissionSchema,
   updatePermissionSchema,
   errorResponseSchema,
-  permissionIdParamSchema
-} from '../schemas/permission.schema';
-import { authenticate, hasPermission } from '../middlewares/auth';
-import { z } from 'zod';
+  permissionIdParamSchema,
+} from "../schemas/permission.schema";
+import { authenticate, hasPermission } from "../middlewares/auth";
+import { z } from "zod";
 
 const router = new OpenAPIHono();
 
 // Apply authentication middleware to all routes
-router.use('/*', authenticate);
+router.use("/*", authenticate);
 
 // Define schemas
 // All schemas moved to controller
@@ -29,115 +29,115 @@ router.use('/*', authenticate);
 // Get all permissions
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/',
-    tags: ['Permissions'],
+    method: "get",
+    path: "/",
+    tags: ["Permissions"],
     security: [{ bearerAuth: [] }],
-    summary: 'Get all permissions',
-    description: 'Returns a list of all permissions',
+    summary: "Get all permissions",
+    description: "Returns a list of all permissions",
     responses: {
       200: {
-        description: 'List of permissions',
+        description: "List of permissions",
         content: {
-          'application/json': {
+          "application/json": {
             schema: z.array(permissionSchema),
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       403: {
-        description: 'Forbidden',
+        description: "Forbidden",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  hasPermission('permissions.view'),
-  getAllPermissions
+  hasPermission("permissions.view"),
+  getAllPermissions,
 );
 
 // Get permission by ID
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/:id',
-    tags: ['Permissions'],
+    method: "get",
+    path: "/:id",
+    tags: ["Permissions"],
     security: [{ bearerAuth: [] }],
-    summary: 'Get permission by ID',
-    description: 'Returns a permission by its ID',
+    summary: "Get permission by ID",
+    description: "Returns a permission by its ID",
     request: {
       params: permissionIdParamSchema,
     },
     responses: {
       200: {
-        description: 'Permission details',
+        description: "Permission details",
         content: {
-          'application/json': {
+          "application/json": {
             schema: permissionSchema,
           },
         },
       },
       400: {
-        description: 'Invalid permission ID',
+        description: "Invalid permission ID",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       403: {
-        description: 'Forbidden',
+        description: "Forbidden",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       404: {
-        description: 'Permission not found',
+        description: "Permission not found",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  hasPermission('permissions.view'),
-  getPermissionById
+  hasPermission("permissions.view"),
+  getPermissionById,
 );
 
 // Create permission
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/',
-    tags: ['Permissions'],
+    method: "post",
+    path: "/",
+    tags: ["Permissions"],
     security: [{ bearerAuth: [] }],
-    summary: 'Create a new permission',
-    description: 'Creates a new permission',
+    summary: "Create a new permission",
+    description: "Creates a new permission",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: createPermissionSchema,
           },
         },
@@ -145,57 +145,57 @@ router.openapi(
     },
     responses: {
       201: {
-        description: 'Permission created successfully',
+        description: "Permission created successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: permissionSchema,
           },
         },
       },
       400: {
-        description: 'Invalid input or permission name already exists',
+        description: "Invalid input or permission name already exists",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       403: {
-        description: 'Forbidden',
+        description: "Forbidden",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  hasPermission('permissions.create'),
-  createPermission
+  hasPermission("permissions.create"),
+  createPermission,
 );
 
 // Update permission
 router.openapi(
   createRoute({
-    method: 'put',
-    path: '/:id',
-    tags: ['Permissions'],
+    method: "put",
+    path: "/:id",
+    tags: ["Permissions"],
     security: [{ bearerAuth: [] }],
-    summary: 'Update a permission',
-    description: 'Updates an existing permission',
+    summary: "Update a permission",
+    description: "Updates an existing permission",
     request: {
       params: permissionIdParamSchema,
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: updatePermissionSchema,
           },
         },
@@ -203,108 +203,108 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Permission updated successfully',
+        description: "Permission updated successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: permissionSchema,
           },
         },
       },
       400: {
-        description: 'Invalid input or permission name already exists',
+        description: "Invalid input or permission name already exists",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       403: {
-        description: 'Forbidden',
+        description: "Forbidden",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       404: {
-        description: 'Permission not found',
+        description: "Permission not found",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  hasPermission('permissions.update'),
-  updatePermission
+  hasPermission("permissions.update"),
+  updatePermission,
 );
 
 // Delete permission
 router.openapi(
   createRoute({
-    method: 'delete',
-    path: '/:id',
-    tags: ['Permissions'],
+    method: "delete",
+    path: "/:id",
+    tags: ["Permissions"],
     security: [{ bearerAuth: [] }],
-    summary: 'Delete a permission',
-    description: 'Deletes an existing permission',
+    summary: "Delete a permission",
+    description: "Deletes an existing permission",
     request: {
       params: permissionIdParamSchema,
     },
     responses: {
       200: {
-        description: 'Permission deleted successfully',
+        description: "Permission deleted successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid permission ID',
+        description: "Invalid permission ID",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       403: {
-        description: 'Forbidden',
+        description: "Forbidden",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       404: {
-        description: 'Permission not found',
+        description: "Permission not found",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  hasPermission('permissions.delete'),
-  deletePermission
+  hasPermission("permissions.delete"),
+  deletePermission,
 );
 
-export default router; 
+export default router;

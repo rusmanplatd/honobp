@@ -1,8 +1,14 @@
-import type { Context } from 'hono';
-import * as ssoService from '../services/sso.service';
-import * as tenantService from '../services/tenant.service';
-import { HTTPException } from 'hono/http-exception';
-import { logger } from '../utils/observability';
+import type { Context } from "hono";
+import * as ssoService from "../services/sso.service";
+import * as tenantService from "../services/tenant.service";
+import { logger } from "../utils/observability";
+import { validateRequestAndThrow } from "../utils/validator";
+import {
+  successResponse,
+  createdResponse,
+  handleControllerError,
+  notFoundResponse,
+} from "../utils/responseUtils";
 import {
   ssoProviderSchema,
   ssoAuthSchema,
@@ -23,206 +29,155 @@ import {
   deviceFlowCheckResponseSchema,
   tokenRevokeResponseSchema,
   tokenRefreshResponseSchema,
-  errorResponseSchema
-} from '../schemas/sso.schema';
+  errorResponseSchema,
+} from "../schemas/sso.schema";
 
-// Controller functions
+/**
+ * Get all SSO providers for the current tenant
+ */
 export async function getProviders(c: Context) {
   try {
-    const tenantId = c.get('tenantId');
-    
+    const tenantId = c.get("tenantId");
+
     const providers = await ssoService.getProviders(tenantId);
-    
-    return c.json({
-      success: true,
-      providers: providers.map(provider => ({
-        id: provider.id,
-        name: provider.name,
-        provider: provider.provider,
-        clientId: provider.clientId,
-        isOidc: provider.isOidc,
-        issuerUrl: provider.issuerUrl,
-        supportedFlows: provider.supportedFlows,
-      })),
-    });
+
+    const mappedProviders = providers.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+      provider: provider.provider,
+      clientId: provider.clientId,
+      isOidc: provider.isOidc,
+      issuerUrl: provider.issuerUrl,
+      supportedFlows: provider.supportedFlows,
+    }));
+
+    return successResponse(c, { providers: mappedProviders });
   } catch (error) {
-    logger.error('Error getting SSO providers', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to get SSO providers' });
+    return handleControllerError(c, error, "SSO providers");
   }
 }
 
+/**
+ * Create a new SSO provider for the current tenant
+ */
 export async function createProvider(c: Context) {
   try {
-    const tenantId = c.get('tenantId');
-    const providerData = await c.req.json();
-    
+    const tenantId = c.get("tenantId");
+    const providerData = await validateRequestAndThrow(c, ssoProviderSchema);
+
     const provider = await ssoService.createProvider({
       ...providerData,
       tenantId,
     });
-    
-    return c.json({
-      success: true,
-      provider,
-    }, 201);
+
+    return createdResponse(c, provider);
   } catch (error) {
-    logger.error('Error creating SSO provider', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, { message: 'Failed to create SSO provider' });
+    return handleControllerError(c, error, "SSO provider creation");
   }
 }
 
+/**
+ * Get an SSO provider by ID
+ */
 export async function getProviderById(c: Context) {
   try {
-    const tenantId = c.get('tenantId');
-    const providerId = Number(c.req.param('providerId'));
-    
-    const provider = await ssoService.getProviderById(providerId, tenantId);
-    
+    const tenantId = c.get("tenantId");
+    const providerId = c.req.param("providerId");
+
+    const provider = await ssoService.getProviderById(providerId);
+
     if (!provider) {
-      return c.json({
-        success: false,
-        message: 'SSO provider not found',
-      }, 404);
+      return notFoundResponse(c, "SSO provider not found");
     }
-    
-    return c.json({
-      success: true,
-      provider,
-    });
+
+    return successResponse(c, { provider });
   } catch (error) {
-    logger.error('Error getting SSO provider', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to get SSO provider' });
+    return handleControllerError(c, error, "SSO provider");
   }
 }
 
+/**
+ * Update an existing SSO provider
+ */
 export async function updateProvider(c: Context) {
   try {
-    const tenantId = c.get('tenantId');
-    const providerId = Number(c.req.param('providerId'));
-    const providerData = await c.req.json();
-    
-    const provider = await ssoService.updateProvider(providerId, {
-      ...providerData,
-      tenantId,
-    });
-    
+    const tenantId = c.get("tenantId");
+    const providerId = c.req.param("providerId");
+    const providerData = await validateRequestAndThrow(c, ssoProviderSchema);
+
+    const provider = await ssoService.updateProvider(providerId, providerData);
+
     if (!provider) {
-      return c.json({
-        success: false,
-        message: 'SSO provider not found',
-      }, 404);
+      return notFoundResponse(c, "SSO provider not found");
     }
-    
-    return c.json({
-      success: true,
-      provider,
-    });
+
+    return successResponse(c, { provider });
   } catch (error) {
-    logger.error('Error updating SSO provider', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to update SSO provider' });
+    return handleControllerError(c, error, "SSO provider update");
   }
 }
 
+/**
+ * Delete an SSO provider
+ */
 export async function deleteProvider(c: Context) {
   try {
-    const tenantId = c.get('tenantId');
-    const providerId = Number(c.req.param('providerId'));
-    
-    const deleted = await ssoService.deleteProvider(providerId, tenantId);
-    
+    const tenantId = c.get("tenantId");
+    const providerId = c.req.param("providerId");
+
+    const deleted = await ssoService.deleteProvider(providerId);
+
     if (!deleted) {
-      return c.json({
-        success: false,
-        message: 'SSO provider not found',
-      }, 404);
+      return notFoundResponse(c, "SSO provider not found");
     }
-    
-    return c.json({
-      success: true,
-      message: 'SSO provider deleted successfully',
-    });
+
+    return successResponse(c, { message: "SSO provider deleted successfully" });
   } catch (error) {
-    logger.error('Error deleting SSO provider', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to delete SSO provider' });
+    return handleControllerError(c, error, "SSO provider deletion");
   }
 }
 
+/**
+ * Initialize an OAuth flow with a provider
+ */
 export async function initializeOAuthFlow(c: Context) {
   try {
-    const { providerId, redirectUrl } = await c.req.json();
-    const tenantId = c.get('tenantId');
-    
-    const authUrl = await ssoService.initializeOAuthFlow(providerId, redirectUrl, tenantId);
-    
-    return c.json({
-      success: true,
-      authorizationUrl: authUrl,
-    });
+    const { providerId, redirectUrl } = await validateRequestAndThrow(
+      c,
+      oauthInitSchema,
+    );
+    const tenantId = c.get("tenantId");
+
+    const authUrl = await ssoService.initializeOAuthFlow(
+      providerId,
+      redirectUrl,
+      tenantId,
+    );
+
+    return successResponse(c, { authorizationUrl: authUrl });
   } catch (error) {
-    logger.error('Error initializing OAuth flow', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    if (error instanceof HTTPException) {
-      throw error;
+    if (error instanceof Error && error.message.includes("not found")) {
+      return notFoundResponse(c, "SSO provider not found");
     }
-    
-    if (error instanceof Error && error.message.includes('not found')) {
-      return c.json({
-        success: false,
-        message: 'SSO provider not found',
-      }, 404);
-    }
-    
-    throw new HTTPException(500, { message: 'Failed to initialize OAuth flow' });
+    return handleControllerError(c, error, "OAuth flow initialization");
   }
 }
 
+/**
+ * Handle OAuth callback after user authentication
+ */
 export async function handleOAuthCallback(c: Context) {
   try {
-    const { code, state } = await c.req.json();
-    const tenantId = c.get('tenantId');
-    
-    const result = await ssoService.handleOAuthCallback(code, state, tenantId);
-    
-    return c.json({
-      success: true,
-      ...result,
-    });
+    const { code, state } = await validateRequestAndThrow(
+      c,
+      oauthCallbackSchema,
+    );
+    const tenantId = c.get("tenantId");
+
+    const result = await ssoService.handleOAuthCallback(code, state);
+
+    return successResponse(c, result);
   } catch (error) {
-    logger.error('Error processing OAuth callback', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    return c.json({
-      success: false,
-      message: error instanceof Error ? error.message : 'Failed to process OAuth callback',
-    }, 400);
+    return handleControllerError(c, error, "OAuth callback");
   }
 }

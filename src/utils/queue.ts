@@ -1,13 +1,13 @@
-import { nanoid } from 'nanoid';
-import { logger } from './observability';
+import { nanoid } from "nanoid";
+import { logger } from "./observability";
 
 export enum JobStatus {
-  PENDING = 'pending',
-  ACTIVE = 'active',
-  COMPLETED = 'completed',
-  FAILED = 'failed',
-  DELAYED = 'delayed',
-  RETRYING = 'retrying',
+  PENDING = "pending",
+  ACTIVE = "active",
+  COMPLETED = "completed",
+  FAILED = "failed",
+  DELAYED = "delayed",
+  RETRYING = "retrying",
 }
 
 export enum JobPriority {
@@ -56,9 +56,11 @@ export class Queue {
     this.queueName = queueName;
     // @ts-ignore - Global type definition issue
     this.redisClient = global.redisClient;
-    
+
     if (!this.redisClient) {
-      logger.warn(`Redis client not available for queue: ${queueName}. Queue will not be persistent.`);
+      logger.warn(
+        `Redis client not available for queue: ${queueName}. Queue will not be persistent.`,
+      );
     }
   }
 
@@ -68,17 +70,20 @@ export class Queue {
   async add<T = any>(
     jobName: string,
     data: T,
-    options: JobOptions = {}
+    options: JobOptions = {},
   ): Promise<string> {
     const jobId = nanoid();
     const now = Date.now();
-    
+
     const job: JobData = {
       id: jobId,
       queue: this.queueName,
       name: jobName,
       data,
-      status: options.delay && options.delay > 0 ? JobStatus.DELAYED : JobStatus.PENDING,
+      status:
+        options.delay && options.delay > 0
+          ? JobStatus.DELAYED
+          : JobStatus.PENDING,
       priority: options.priority || JobPriority.NORMAL,
       attempts: 0,
       maxAttempts: options.maxAttempts || 3,
@@ -124,10 +129,12 @@ export class Queue {
    */
   process<T = any, R = any>(
     jobName: string,
-    handler: (data: T) => Promise<R>
+    handler: (data: T) => Promise<R>,
   ): void {
     this.handlers.set(jobName, handler as (data: any) => Promise<any>);
-    logger.info(`Registered handler for job type: ${jobName} in queue: ${this.queueName}`);
+    logger.info(
+      `Registered handler for job type: ${jobName} in queue: ${this.queueName}`,
+    );
   }
 
   /**
@@ -156,12 +163,12 @@ export class Queue {
     }
 
     this.isProcessing = false;
-    
+
     if (this.pollTimer) {
       clearTimeout(this.pollTimer);
       this.pollTimer = null;
     }
-    
+
     logger.info(`Stopped processing queue: ${this.queueName}`);
   }
 
@@ -174,12 +181,12 @@ export class Queue {
     try {
       // First, move any ready delayed jobs to the pending queue
       await this.moveDelayedToPending();
-      
+
       // Then process pending jobs
       await this.processPendingJobs();
     } catch (error) {
       logger.error(`Error polling queue ${this.queueName}`, {
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: error instanceof Error ? error.message : "Unknown error",
         stack: error instanceof Error ? error.stack : undefined,
       });
     } finally {
@@ -195,32 +202,32 @@ export class Queue {
     if (!this.redisClient) return;
 
     const now = Date.now();
-    
+
     // Get all delayed jobs that are ready to be processed
     const jobs = await this.redisClient.zRangeByScore(
       `queue:${this.queueName}:delayed`,
       0,
-      now
+      now,
     );
 
     if (jobs && jobs.length > 0) {
       const pipeline = this.redisClient.pipeline();
-      
+
       for (const jobId of jobs) {
         // Get job data
         const jobKey = `queue:${this.queueName}:job:${jobId}`;
         const job = await this.redisClient.hGetAll(jobKey);
-        
+
         if (job) {
           // Update status
           job.status = JobStatus.PENDING;
           job.updatedAt = now;
-          
+
           pipeline.hSet(jobKey, {
             status: JobStatus.PENDING,
             updatedAt: now,
           });
-          
+
           // Move from delayed to pending
           pipeline.zRem(`queue:${this.queueName}:delayed`, jobId);
           pipeline.zAdd(`queue:${this.queueName}:pending`, {
@@ -229,9 +236,11 @@ export class Queue {
           });
         }
       }
-      
+
       await pipeline.exec();
-      logger.debug(`Moved ${jobs.length} delayed jobs to pending in queue ${this.queueName}`);
+      logger.debug(
+        `Moved ${jobs.length} delayed jobs to pending in queue ${this.queueName}`,
+      );
     }
   }
 
@@ -246,7 +255,7 @@ export class Queue {
       `queue:${this.queueName}:pending`,
       0,
       9,
-      { REV: true }
+      { REV: true },
     );
 
     if (!jobs || jobs.length === 0) return;
@@ -283,25 +292,27 @@ export class Queue {
     // Parse job data
     const job: JobData = {
       ...jobData,
-      data: JSON.parse(jobData.data || '{}'),
-      attempts: parseInt(jobData.attempts || '0', 10),
-      maxAttempts: parseInt(jobData.maxAttempts || '3', 10),
-      priority: parseInt(jobData.priority || '2', 10),
-      delay: parseInt(jobData.delay || '0', 10),
-      createdAt: parseInt(jobData.createdAt || '0', 10),
-      updatedAt: parseInt(jobData.updatedAt || '0', 10),
+      data: JSON.parse(jobData.data || "{}"),
+      attempts: parseInt(jobData.attempts || "0", 10),
+      maxAttempts: parseInt(jobData.maxAttempts || "3", 10),
+      priority: parseInt(jobData.priority || "2", 10),
+      delay: parseInt(jobData.delay || "0", 10),
+      createdAt: parseInt(jobData.createdAt || "0", 10),
+      updatedAt: parseInt(jobData.updatedAt || "0", 10),
     };
 
     // Check if we have a handler for this job type
     const handler = this.handlers.get(job.name);
     if (!handler) {
-      logger.warn(`No handler registered for job type: ${job.name} in queue: ${this.queueName}`);
-      
+      logger.warn(
+        `No handler registered for job type: ${job.name} in queue: ${this.queueName}`,
+      );
+
       // Move to failed
       await this.markJobAsFailed(
-        jobId, 
-        job, 
-        new Error(`No handler registered for job type: ${job.name}`)
+        jobId,
+        job,
+        new Error(`No handler registered for job type: ${job.name}`),
       );
       return;
     }
@@ -314,10 +325,10 @@ export class Queue {
       startedAt: now,
       updatedAt: now,
     });
-    
+
     // Remove from pending list
     await this.redisClient.zRem(`queue:${this.queueName}:pending`, jobId);
-    
+
     // Add to active list
     await this.redisClient.zAdd(`queue:${this.queueName}:active`, {
       score: now,
@@ -326,23 +337,27 @@ export class Queue {
 
     // Set up timeout for long-running jobs
     const timeout = setTimeout(() => {
-      logger.warn(`Job ${jobId} (${job.name}) timed out after ${this.processingTimeout}ms`);
+      logger.warn(
+        `Job ${jobId} (${job.name}) timed out after ${this.processingTimeout}ms`,
+      );
     }, this.processingTimeout);
 
     try {
       // Execute the handler
-      logger.debug(`Processing job ${jobId} (${job.name}) in queue ${this.queueName}`);
+      logger.debug(
+        `Processing job ${jobId} (${job.name}) in queue ${this.queueName}`,
+      );
       const result = await handler(job.data);
-      
+
       // Job completed successfully
       await this.markJobAsCompleted(jobId, job, result);
     } catch (error) {
       // Job failed
       logger.error(`Error processing job ${jobId} (${job.name})`, {
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: error instanceof Error ? error.message : "Unknown error",
         stack: error instanceof Error ? error.stack : undefined,
       });
-      
+
       // Check if we should retry
       if (job.attempts < job.maxAttempts - 1) {
         await this.retryJob(jobId, job, error as Error);
@@ -360,13 +375,13 @@ export class Queue {
   private async markJobAsCompleted(
     jobId: string,
     job: JobData,
-    result: any
+    result: any,
   ): Promise<void> {
     if (!this.redisClient) return;
 
     const now = Date.now();
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
-    
+
     // Update job
     await this.redisClient.hSet(jobKey, {
       status: JobStatus.COMPLETED,
@@ -374,19 +389,19 @@ export class Queue {
       updatedAt: now,
       result: JSON.stringify(result),
     });
-    
+
     // Remove from active list
     await this.redisClient.zRem(`queue:${this.queueName}:active`, jobId);
-    
+
     // Add to completed list
     await this.redisClient.zAdd(`queue:${this.queueName}:completed`, {
       score: now,
       value: jobId,
     });
-    
+
     // Set expiry for completed job (24 hours)
     await this.redisClient.expire(jobKey, 86400);
-    
+
     logger.debug(`Job ${jobId} (${job.name}) completed successfully`);
   }
 
@@ -396,13 +411,13 @@ export class Queue {
   private async markJobAsFailed(
     jobId: string,
     job: JobData,
-    error: Error
+    error: Error,
   ): Promise<void> {
     if (!this.redisClient) return;
 
     const now = Date.now();
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
-    
+
     // Update job
     await this.redisClient.hSet(jobKey, {
       status: JobStatus.FAILED,
@@ -410,17 +425,19 @@ export class Queue {
       updatedAt: now,
       error: error.message,
     });
-    
+
     // Remove from active list
     await this.redisClient.zRem(`queue:${this.queueName}:active`, jobId);
-    
+
     // Add to failed list
     await this.redisClient.zAdd(`queue:${this.queueName}:failed`, {
       score: now,
       value: jobId,
     });
-    
-    logger.error(`Job ${jobId} (${job.name}) failed after ${job.attempts} attempts: ${error.message}`);
+
+    logger.error(
+      `Job ${jobId} (${job.name}) failed after ${job.attempts} attempts: ${error.message}`,
+    );
   }
 
   /**
@@ -429,34 +446,36 @@ export class Queue {
   private async retryJob(
     jobId: string,
     job: JobData,
-    error: Error
+    error: Error,
   ): Promise<void> {
     if (!this.redisClient) return;
 
     const now = Date.now();
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
-    
+
     // Calculate backoff delay (exponential)
     const backoff = Math.pow(2, job.attempts) * 1000; // 2^attempts seconds
     const nextAttemptAt = now + backoff;
-    
+
     // Update job
     await this.redisClient.hSet(jobKey, {
       status: JobStatus.RETRYING,
       updatedAt: now,
       error: error.message,
     });
-    
+
     // Remove from active list
     await this.redisClient.zRem(`queue:${this.queueName}:active`, jobId);
-    
+
     // Add to delayed list with backoff
     await this.redisClient.zAdd(`queue:${this.queueName}:delayed`, {
       score: nextAttemptAt,
       value: jobId,
     });
-    
-    logger.warn(`Job ${jobId} (${job.name}) failed, will retry in ${backoff}ms: ${error.message}`);
+
+    logger.warn(
+      `Job ${jobId} (${job.name}) failed, will retry in ${backoff}ms: ${error.message}`,
+    );
   }
 
   /**
@@ -467,22 +486,26 @@ export class Queue {
 
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
     const jobData = await this.redisClient.hGetAll(jobKey);
-    
+
     if (!jobData || Object.keys(jobData).length === 0) {
       return null;
     }
-    
+
     return {
       ...jobData,
-      data: JSON.parse(jobData.data || '{}'),
-      attempts: parseInt(jobData.attempts || '0', 10),
-      maxAttempts: parseInt(jobData.maxAttempts || '3', 10),
-      priority: parseInt(jobData.priority || '2', 10),
-      delay: parseInt(jobData.delay || '0', 10),
-      createdAt: parseInt(jobData.createdAt || '0', 10),
-      updatedAt: parseInt(jobData.updatedAt || '0', 10),
-      startedAt: jobData.startedAt ? parseInt(jobData.startedAt, 10) : undefined,
-      completedAt: jobData.completedAt ? parseInt(jobData.completedAt, 10) : undefined,
+      data: JSON.parse(jobData.data || "{}"),
+      attempts: parseInt(jobData.attempts || "0", 10),
+      maxAttempts: parseInt(jobData.maxAttempts || "3", 10),
+      priority: parseInt(jobData.priority || "2", 10),
+      delay: parseInt(jobData.delay || "0", 10),
+      createdAt: parseInt(jobData.createdAt || "0", 10),
+      updatedAt: parseInt(jobData.updatedAt || "0", 10),
+      startedAt: jobData.startedAt
+        ? parseInt(jobData.startedAt, 10)
+        : undefined,
+      completedAt: jobData.completedAt
+        ? parseInt(jobData.completedAt, 10)
+        : undefined,
       failedAt: jobData.failedAt ? parseInt(jobData.failedAt, 10) : undefined,
       result: jobData.result ? JSON.parse(jobData.result) : undefined,
     };
@@ -494,26 +517,30 @@ export class Queue {
   async getJobsByStatus(
     status: JobStatus,
     offset = 0,
-    limit = 10
+    limit = 10,
   ): Promise<JobData[]> {
     if (!this.redisClient) return [];
 
     const listKey = `queue:${this.queueName}:${status}`;
-    const jobIds = await this.redisClient.zRange(listKey, offset, offset + limit - 1);
-    
+    const jobIds = await this.redisClient.zRange(
+      listKey,
+      offset,
+      offset + limit - 1,
+    );
+
     if (!jobIds || jobIds.length === 0) {
       return [];
     }
-    
+
     const jobs: JobData[] = [];
-    
+
     for (const jobId of jobIds) {
       const job = await this.getJob(jobId);
       if (job) {
         jobs.push(job);
       }
     }
-    
+
     return jobs;
   }
 
@@ -534,30 +561,30 @@ export class Queue {
     if (!this.redisClient) return false;
 
     const job = await this.getJob(jobId);
-    
+
     if (!job || job.status !== JobStatus.FAILED) {
       return false;
     }
-    
+
     const now = Date.now();
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
-    
+
     // Reset attempts and status
     await this.redisClient.hSet(jobKey, {
       status: JobStatus.PENDING,
       attempts: 0,
       updatedAt: now,
     });
-    
+
     // Remove from failed list
     await this.redisClient.zRem(`queue:${this.queueName}:failed`, jobId);
-    
+
     // Add to pending list
     await this.redisClient.zAdd(`queue:${this.queueName}:pending`, {
       score: job.priority,
       value: jobId,
     });
-    
+
     logger.info(`Retrying failed job ${jobId} (${job.name})`);
     return true;
   }
@@ -569,23 +596,23 @@ export class Queue {
     if (!this.redisClient) return false;
 
     const job = await this.getJob(jobId);
-    
+
     if (!job) {
       return false;
     }
-    
+
     const jobKey = `queue:${this.queueName}:job:${jobId}`;
-    
+
     // Remove from all lists
     await this.redisClient.zRem(`queue:${this.queueName}:pending`, jobId);
     await this.redisClient.zRem(`queue:${this.queueName}:active`, jobId);
     await this.redisClient.zRem(`queue:${this.queueName}:completed`, jobId);
     await this.redisClient.zRem(`queue:${this.queueName}:failed`, jobId);
     await this.redisClient.zRem(`queue:${this.queueName}:delayed`, jobId);
-    
+
     // Delete job data
     await this.redisClient.del(jobKey);
-    
+
     logger.info(`Removed job ${jobId} (${job.name})`);
     return true;
   }
@@ -619,9 +646,9 @@ export class Queue {
       this.redisClient.zCard(`queue:${this.queueName}:failed`),
       this.redisClient.zCard(`queue:${this.queueName}:delayed`),
     ]);
-    
+
     const total = pending + active + completed + failed + delayed;
-    
+
     return {
       pending,
       active,

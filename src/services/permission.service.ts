@@ -1,29 +1,36 @@
-import { db } from '../db';
-import { users, roles, permissions, rolePermissions, userRoles, userPermissions, permissionGroups, permissionGroupMappings, conditionalPermissions, permissionPolicies, rolePolicyAssignments } from '../db/schema';
-import { eq, and, inArray, like, or, sql, desc } from 'drizzle-orm';
-import { 
-  clearPermissionCache, 
-  getUserPermissionsFromCache, 
-  cacheUserPermissions, 
+import { db } from "../db";
+import {
+  users,
+  roles,
+  permissions,
+  rolePermissions,
+  userRoles,
+  userPermissions,
+} from "../db/schema";
+import { eq, and, inArray, like, or, sql, desc, isNull } from "drizzle-orm";
+import {
+  clearPermissionCache,
+  getUserPermissionsFromCache,
+  cacheUserPermissions,
   clearUserPermissionsCache,
   cacheUserRoles,
   fetchCachedRoles as getCachedRoles,
   clearUserRolesCache,
   hasPermissionInCache,
   cachePermissionResult,
-  hasRoleInCache
-} from '../utils/permissionCache';
-import type { Role, Permission, ConditionalPermission, User } from '../db/schema';
-import { logger } from '../utils/observability';
-import * as roleService from './role.service';
+  hasRoleInCache,
+} from "../utils/permissionCache";
+import type { Role, Permission, User } from "../db/schema";
+import { logger } from "../utils/observability";
+import * as roleService from "./role.service";
 
 /**
- * Get all permissions for a user
+ * Get all permissions for a user (from roles and direct assignments)
  */
 export async function getUserPermissions(userId: string): Promise<string[]> {
   const permissionService = new PermissionService();
   const permissions = await permissionService.getAllPermissionsForUser(userId);
-  return permissions.map(permission => permission.name);
+  return permissions.map((permission) => permission.name);
 }
 
 /**
@@ -45,79 +52,73 @@ export async function getUserRoles(userId: string): Promise<string[]> {
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
     .where(eq(userRoles.userId, userId));
 
-  const userRoleNames = roleEntries.map(entry => entry.role.name);
-  
+  const userRoleNames = roleEntries.map((entry) => entry.role.name);
+
   // Cache the roles
   await cacheUserRoles(userId, userRoleNames);
-  
+
   return userRoleNames;
 }
 
 /**
  * Get permission by name
  */
-export async function getPermissionByName(permissionName: string, tenantId?: string): Promise<Permission | null> {
+export async function getPermissionByName(
+  permissionName: string,
+  tenantId?: string,
+): Promise<Permission | null> {
   try {
+    let whereConditions = [eq(permissions.name, permissionName)];
+
+    if (tenantId !== undefined) {
+      if (tenantId) {
+        whereConditions.push(eq(permissions.tenantId, tenantId));
+      } else {
+        whereConditions.push(isNull(permissions.tenantId));
+      }
+    }
+
     const permission = await db
       .select()
       .from(permissions)
-      .where(
-        and(
-          eq(permissions.name, permissionName),
-          tenantId ? eq(permissions.tenantId, tenantId) : undefined
-        )
-      )
+      .where(and(...whereConditions))
       .limit(1)
-      .then(rows => rows[0] || null);
-    
+      .then((rows) => rows[0] || null);
+
     return permission;
   } catch (error) {
-    logger.error('Get permission by name error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Get permission by name error:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
       permissionName,
-      tenantId
+      tenantId,
     });
     return null;
   }
 }
 
 /**
- * Check if a permission name matches a pattern
- * Supports wildcards, e.g., "users.*" matches "users.create", "users.update", etc.
- */
-export function permissionMatchesPattern(permissionName: string, pattern: string): boolean {
-  if (pattern === '*') {
-    return true; // Superadmin wildcard
-  }
-  
-  if (pattern.endsWith('.*')) {
-    const prefix = pattern.slice(0, -2);
-    return permissionName.startsWith(prefix);
-  }
-  
-  return permissionName === pattern;
-}
-
-/**
  * Check if a user has a specific permission
  */
 export async function userHasPermission(
-  userId: string, 
-  permissionName: string, 
-  tenantId?: string
+  userId: string,
+  permissionName: string,
+  tenantId?: string,
 ): Promise<boolean> {
   try {
-    // Use the PermissionService class method
     const permissionService = new PermissionService();
-    return await permissionService.hasPermission(userId, permissionName, tenantId);
+    return await permissionService.hasPermission(
+      userId,
+      permissionName,
+      tenantId,
+    );
   } catch (error) {
-    logger.error('Error checking user permission:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking user permission:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
       userId,
       permissionName,
-      tenantId
+      tenantId,
     });
     return false;
   }
@@ -127,21 +128,24 @@ export async function userHasPermission(
  * Check if a user has any of the specified permissions
  */
 export async function userHasAnyPermission(
-  userId: string, 
-  permissionNames: string[], 
-  tenantId?: string
+  userId: string,
+  permissionNames: string[],
+  tenantId?: string,
 ): Promise<boolean> {
   try {
-    // Use the PermissionService class method
     const permissionService = new PermissionService();
-    return await permissionService.hasAnyPermission(userId, permissionNames, tenantId);
+    return await permissionService.hasAnyPermission(
+      userId,
+      permissionNames,
+      tenantId,
+    );
   } catch (error) {
-    logger.error('Error checking user has any permission:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking user has any permission:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
       userId,
       permissionNames,
-      tenantId
+      tenantId,
     });
     return false;
   }
@@ -151,537 +155,225 @@ export async function userHasAnyPermission(
  * Check if a user has all of the specified permissions
  */
 export async function userHasAllPermissions(
-  userId: string, 
-  permissionNames: string[], 
-  tenantId?: string
+  userId: string,
+  permissionNames: string[],
+  tenantId?: string,
 ): Promise<boolean> {
   try {
-    // Use the PermissionService class method
     const permissionService = new PermissionService();
-    return await permissionService.hasAllPermissions(userId, permissionNames, tenantId);
+    return await permissionService.hasAllPermissions(
+      userId,
+      permissionNames,
+      tenantId,
+    );
   } catch (error) {
-    logger.error('Error checking user has all permissions:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking user has all permissions:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
       userId,
       permissionNames,
-      tenantId
+      tenantId,
     });
     return false;
   }
 }
 
 /**
- * Get all permissions for a user
+ * Get all permissions for a user (from roles and direct assignments)
  */
 export async function getAllPermissionsForUser(
-  userId: string, 
-  tenantId?: string
+  userId: string,
+  tenantId?: string,
 ): Promise<Permission[]> {
   const permissionService = new PermissionService();
   return await permissionService.getAllPermissionsForUser(userId, tenantId);
 }
 
 /**
- * Get permissions from policies assigned to user roles
+ * Simplified Permission Service class following Spatie approach
  */
-export async function getPermissionsFromPolicies(
-  userId: string,
-  roleIds: string[],
-  tenantId?: string
-): Promise<Permission[]> {
-  try {
-    if (roleIds.length === 0) {
-      return [];
-    }
-    
-    // Get policies assigned to the roles
-    const rolePolicies = await db
-      .select({
-        policy: permissionPolicies,
-      })
-      .from(rolePolicyAssignments)
-      .innerJoin(
-        permissionPolicies, 
-        eq(rolePolicyAssignments.policyId, permissionPolicies.id)
-      )
-      .where(
-        and(
-          inArray(rolePolicyAssignments.roleId, roleIds),
-          eq(permissionPolicies.active, true),
-          tenantId ? eq(permissionPolicies.tenantId, tenantId) : sql`1=1`
-        )
-      )
-      .orderBy(permissionPolicies.priority);
-    
-    // Extract permissions from policies
-    const policyPermissions: Permission[] = [];
-    
-    // Process each policy and extract permissions based on rules
-    // This is a simplified implementation - in a real system, you'd evaluate
-    // the policy rules against the current context
-    
-    for (const { policy } of rolePolicies) {
-      for (const rule of policy.rules) {
-        if (rule.effect === 'allow') {
-          // Find or create permission based on resource and action
-          const permName = `${rule.resource}.${rule.action}`;
-          
-          // Check if this permission already exists in the DB
-          const existingPerm = await db
-            .select()
-            .from(permissions)
-            .where(eq(permissions.name, permName))
-            .limit(1)
-            .then(rows => rows[0] || null);
-          
-          if (existingPerm) {
-            policyPermissions.push(existingPerm);
-          }
-        }
-      }
-    }
-    
-    return policyPermissions;
-  } catch (error) {
-    logger.error('Error getting permissions from policies:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      userId,
-      roleIds,
-      tenantId
-    });
-    return [];
-  }
-}
-
-/**
- * Check if a user has a conditional permission
- */
-export async function userHasConditionalPermission(
-  userId: string,
-  permissionName: string,
-  context: Record<string, any>,
-  tenantId?: string
-): Promise<boolean> {
-  try {
-    // First check if user has direct permission
-    const hasDirectPermission = await userHasPermission(userId, permissionName, tenantId);
-    
-    if (hasDirectPermission) {
-      return true;
-    }
-    
-    // Get user roles
-    const userRolesList = await db
-      .select({
-        roleId: userRoles.roleId,
-      })
-      .from(userRoles)
-      .where(eq(userRoles.userId, userId));
-    
-    const roleIds = userRolesList.map(ur => ur.roleId);
-    
-    if (roleIds.length === 0) {
-      return false;
-    }
-    
-    // Find permission ID for the given name
-    const permission = await db
-      .select()
-      .from(permissions)
-      .where(eq(permissions.name, permissionName))
-      .limit(1)
-      .then(rows => rows[0] || null);
-    
-    if (!permission) {
-      return false;
-    }
-    
-    // Get conditional permissions
-    const conditionalPermsList = await db
-      .select()
-      .from(conditionalPermissions)
-      .where(
-        and(
-          inArray(conditionalPermissions.roleId, roleIds),
-          eq(conditionalPermissions.permissionId, permission.id)
-        )
-      );
-    
-    if (conditionalPermsList.length === 0) {
-      return false;
-    }
-    
-    // Evaluate conditions
-    return conditionalPermsList.some(condPerm => 
-      evaluateCondition(condPerm.condition, context)
-    );
-  } catch (error) {
-    logger.error('Error checking conditional permission:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      userId,
-      permissionName,
-      context,
-      tenantId
-    });
-    return false;
-  }
-}
-
-/**
- * Evaluate a condition against a context
- */
-export function evaluateCondition(
-  condition: ConditionalPermission['condition'],
-  context: Record<string, any>
-): boolean {
-  try {
-    // Handle different condition types
-    switch (condition.type) {
-      case 'equals':
-        return context[condition.field as string] === condition.value;
-      
-      case 'notEquals':
-        return context[condition.field as string] !== condition.value;
-      
-      case 'contains':
-        return Array.isArray(context[condition.field as string]) && 
-          context[condition.field as string].includes(condition.value);
-      
-      case 'greaterThan':
-        return context[condition.field as string] > condition.value;
-      
-      case 'lessThan':
-        return context[condition.field as string] < condition.value;
-      
-      case 'and':
-        return (condition.conditions || []).every(subCond => 
-          evaluateCondition(subCond, context)
-        );
-      
-      case 'or':
-        return (condition.conditions || []).some(subCond => 
-          evaluateCondition(subCond, context)
-        );
-      
-      case 'not':
-        return !(condition.conditions || []).every(subCond => 
-          evaluateCondition(subCond, context)
-        );
-      
-      default:
-        return false;
-    }
-  } catch (error) {
-    logger.error('Error evaluating condition:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      condition,
-      context
-    });
-    return false;
-  }
-}
-
-/**
- * Create a permission policy
- */
-export async function createPermissionPolicy(policyData: {
-  name: string;
-  description?: string;
-  tenantId?: string;
-  priority?: number;
-  rules: Array<{
-    resource: string;
-    action: string;
-    effect: 'allow' | 'deny';
-    condition?: Record<string, any>;
-  }>;
-}) {
-  try {
-    const policy = await db.insert(permissionPolicies).values({
-      name: policyData.name,
-      description: policyData.description || null,
-      tenantId: policyData.tenantId || null,
-      priority: policyData.priority || 0,
-      rules: policyData.rules,
-      active: true,
-    }).returning();
-    
-    return policy[0];
-  } catch (error) {
-    logger.error('Create permission policy error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      policyName: policyData.name
-    });
-    return null;
-  }
-}
-
-/**
- * Assign a policy to a role
- */
-export async function assignPolicyToRole(roleId: string, policyId: string) {
-  try {
-    await db.insert(rolePolicyAssignments).values({
-      roleId,
-      policyId,
-      grantedAt: new Date(),
-    });
-    
-    return true;
-  } catch (error) {
-    logger.error('Assign policy to role error:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      roleId,
-      policyId
-    });
-    return false;
-  }
-}
-
-/**
- * Create a conditional permission
- */
-export async function createConditionalPermission(data: {
-  roleId: string;
-  permissionName: string;
-  condition: ConditionalPermission['condition'];
-  description?: string;
-}) {
-  try {
-    // Find permission ID for the given name
-    const permission = await db
-      .select()
-      .from(permissions)
-      .where(eq(permissions.name, data.permissionName))
-      .limit(1)
-      .then(rows => rows[0] || null);
-    
-    if (!permission) {
-      throw new Error(`Permission not found: ${data.permissionName}`);
-    }
-    
-    const [conditionalPerm] = await db
-      .insert(conditionalPermissions)
-      .values({
-        roleId: data.roleId,
-        permissionId: permission.id,
-        condition: data.condition,
-        description: data.description,
-      })
-      .returning();
-    
-    return conditionalPerm;
-  } catch (error) {
-    logger.error('Error creating conditional permission:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      data
-    });
-    throw error;
-  }
-}
-
 export class PermissionService {
   /**
-   * Get all permissions
+   * Get all permissions for a tenant
    */
-  async getAllPermissions(tenantId?: string) {
-    if (tenantId) {
-      return await db.select().from(permissions).where(eq(permissions.tenantId, tenantId));
+  async getAllPermissions(tenantId?: string): Promise<Permission[]> {
+    try {
+      let whereConditions = [];
+
+      if (tenantId !== undefined) {
+        if (tenantId) {
+          whereConditions.push(eq(permissions.tenantId, tenantId));
+        } else {
+          whereConditions.push(isNull(permissions.tenantId));
+        }
+      }
+
+      const result = await db
+        .select()
+        .from(permissions)
+        .where(whereConditions.length > 0 ? and(...whereConditions) : undefined)
+        .orderBy(permissions.name);
+
+      return result;
+    } catch (error) {
+      logger.error("Error getting all permissions:", error);
+      return [];
     }
-    return await db.select().from(permissions);
   }
 
   /**
    * Get permission by ID
    */
-  async getPermissionById(id: string) {
-    const result = await db.select().from(permissions).where(eq(permissions.id, id));
-    return result[0] || null;
-  }
-
-  /**
-   * Get permission by name
-   */
-  async getPermissionByName(permissionName: string, tenantId?: string): Promise<Permission | null> {
+  async getPermissionById(id: string): Promise<Permission | null> {
     try {
       const permission = await db
         .select()
         .from(permissions)
-        .where(
-          and(
-            eq(permissions.name, permissionName),
-            tenantId ? eq(permissions.tenantId, tenantId) : undefined
-          )
-        )
+        .where(eq(permissions.id, id))
         .limit(1)
-        .then(rows => rows[0] || null);
-      
+        .then((rows) => rows[0] || null);
+
       return permission;
     } catch (error) {
-      logger.error('Get permission by name error:', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
-        permissionName,
-        tenantId
-      });
+      logger.error("Error getting permission by ID:", error);
       return null;
     }
   }
 
   /**
+   * Get permission by name
+   */
+  async getPermissionByName(
+    permissionName: string,
+    tenantId?: string,
+  ): Promise<Permission | null> {
+    return await getPermissionByName(permissionName, tenantId);
+  }
+
+  /**
    * Create a new permission
    */
-  async createPermission(name: string, description: string, tenantId?: string) {
-    const result = await db.insert(permissions).values({
-      name,
-      description,
-      tenantId,
-    }).returning();
-    
-    // Clear permission cache since permissions have changed
-    clearPermissionCache();
-    
-    return result[0];
+  async createPermission(
+    name: string,
+    description: string,
+    tenantId?: string,
+  ): Promise<Permission | null> {
+    try {
+      const permission = await db
+        .insert(permissions)
+        .values({
+          name,
+          description,
+          tenantId: tenantId || null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning()
+        .then((rows) => rows[0] || null);
+
+      // Clear permission cache
+      clearPermissionCache();
+
+      return permission;
+    } catch (error) {
+      logger.error("Error creating permission:", error);
+      return null;
+    }
   }
 
   /**
-   * Update a permission
+   * Update permission
    */
-  async updatePermission(id: string, data: { name?: string; description?: string }) {
-    const result = await db.update(permissions)
-      .set({
-        ...data,
-        updatedAt: new Date(),
-      })
-      .where(eq(permissions.id, id))
-      .returning();
-    
-    // Clear permission cache since permissions have changed
-    clearPermissionCache();
-    
-    return result[0] || null;
+  async updatePermission(
+    id: string,
+    data: { name?: string; description?: string },
+  ): Promise<Permission | null> {
+    try {
+      const permission = await db
+        .update(permissions)
+        .set({
+          ...data,
+          updatedAt: new Date(),
+        })
+        .where(eq(permissions.id, id))
+        .returning()
+        .then((rows) => rows[0] || null);
+
+      // Clear permission cache
+      clearPermissionCache();
+
+      return permission;
+    } catch (error) {
+      logger.error("Error updating permission:", error);
+      return null;
+    }
   }
 
   /**
-   * Delete a permission
+   * Delete permission
    */
-  async deletePermission(id: string) {
-    const result = await db.delete(permissions)
-      .where(eq(permissions.id, id))
-      .returning();
-    
-    // Clear permission cache since permissions have changed
-    clearPermissionCache();
-    
-    return result[0] || null;
+  async deletePermission(id: string): Promise<boolean> {
+    try {
+      await db.delete(permissions).where(eq(permissions.id, id));
+
+      // Clear permission cache
+      clearPermissionCache();
+
+      return true;
+    } catch (error) {
+      logger.error("Error deleting permission:", error);
+      return false;
+    }
   }
 
   /**
-   * Check if a user has a specific permission
+   * Check if user has permission (via roles or direct assignment)
    */
-  async hasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
+  async hasPermission(
+    userId: string,
+    permissionName: string,
+    tenantId?: string,
+  ): Promise<boolean> {
     try {
       // Check cache first
-      const cachedResult = await hasPermissionInCache(userId, permissionName, tenantId);
-      if (cachedResult !== undefined) {
+      const cacheKey = `${userId}:${permissionName}:${tenantId || "global"}`;
+      const cachedResult = await hasPermissionInCache(cacheKey);
+      if (cachedResult !== null) {
         return cachedResult;
       }
-      
-      // Check if user has superadmin permission
-      const superadminPermission = await db
-        .select()
-        .from(userPermissions)
-        .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
-        .where(
-          and(
-            eq(userPermissions.userId, userId),
-            eq(permissions.name, '*'),
-            tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
-          )
-        )
-        .limit(1);
-      
-      if (superadminPermission.length > 0) {
-        // Cache result
-        await cachePermissionResult(userId, permissionName, true, tenantId);
-        return true;
-      }
-      
-      // Check direct permission assignment
-      const directPermission = await db
-        .select()
-        .from(userPermissions)
-        .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
-        .where(
-          and(
-            eq(userPermissions.userId, userId),
-            eq(permissions.name, permissionName),
-            tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
-          )
-        )
-        .limit(1);
-      
-      if (directPermission.length > 0) {
-        // Cache result
-        await cachePermissionResult(userId, permissionName, true, tenantId);
-        return true;
-      }
-      
-      // Check role-based permissions
-      const rolePermissionsList = await db
-        .select({
-          permission: permissions
-        })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
-        .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-        .where(
-          and(
-            eq(userRoles.userId, userId),
-            tenantId ? eq(userRoles.tenantId, tenantId) : undefined
-          )
-        );
-      
-      // Check if any permission matches
-      for (const { permission } of rolePermissionsList) {
-        if (
-          permission.name === permissionName ||
-          permission.name === '*' ||
-          permissionMatchesPattern(permissionName, permission.name)
-        ) {
-          // Cache result
-          await cachePermissionResult(userId, permissionName, true, tenantId);
-          return true;
-        }
-      }
-      
-      // Cache negative result
-      await cachePermissionResult(userId, permissionName, false, tenantId);
-      return false;
+
+      // Get user's permissions (from roles and direct assignments)
+      const userPermissions = await this.getAllPermissionsForUser(
+        userId,
+        tenantId,
+      );
+      const hasPermission = userPermissions.some(
+        (p) => p.name === permissionName,
+      );
+
+      // Cache the result
+      await cachePermissionResult(cacheKey, hasPermission);
+
+      return hasPermission;
     } catch (error) {
-      logger.error('Error checking permission:', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
+      logger.error("Error checking permission:", {
+        error: error instanceof Error ? error.message : "Unknown error",
         userId,
         permissionName,
-        tenantId
+        tenantId,
       });
       return false;
     }
   }
 
   /**
-   * Check if a user has any of the specified permissions
+   * Check if user has any of the specified permissions
    */
-  async hasAnyPermission(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
+  async hasAnyPermission(
+    userId: string,
+    permissionNames: string[],
+    tenantId?: string,
+  ): Promise<boolean> {
     try {
       for (const permissionName of permissionNames) {
         if (await this.hasPermission(userId, permissionName, tenantId)) {
@@ -690,21 +382,19 @@ export class PermissionService {
       }
       return false;
     } catch (error) {
-      logger.error('User has any permission check error:', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
-        userId,
-        permissionNames,
-        tenantId
-      });
+      logger.error("Error checking any permission:", error);
       return false;
     }
   }
 
   /**
-   * Check if a user has all of the specified permissions
+   * Check if user has all of the specified permissions
    */
-  async hasAllPermissions(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
+  async hasAllPermissions(
+    userId: string,
+    permissionNames: string[],
+    tenantId?: string,
+  ): Promise<boolean> {
     try {
       for (const permissionName of permissionNames) {
         if (!(await this.hasPermission(userId, permissionName, tenantId))) {
@@ -713,161 +403,182 @@ export class PermissionService {
       }
       return true;
     } catch (error) {
-      logger.error('User has all permissions check error:', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
-        userId,
-        permissionNames,
-        tenantId
-      });
+      logger.error("Error checking all permissions:", error);
       return false;
     }
   }
 
   /**
-   * Assign a permission to a role
+   * Assign permission to role
    */
-  async assignPermissionToRole(permissionId: string, roleId: string) {
+  async assignPermissionToRole(
+    permissionId: string,
+    roleId: string,
+  ): Promise<boolean> {
     try {
       await db.insert(rolePermissions).values({
         permissionId,
         roleId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
-      
+
       // Clear permission cache since role permissions have changed
       clearPermissionCache();
-      
+
       return true;
     } catch (error) {
+      logger.error("Error assigning permission to role:", error);
       return false;
     }
   }
 
   /**
-   * Remove a permission from a role
+   * Remove permission from role
    */
-  async removePermissionFromRole(permissionId: string, roleId: string) {
-    const result = await db.delete(rolePermissions)
-      .where(
-        and(
-          eq(rolePermissions.permissionId, permissionId),
-          eq(rolePermissions.roleId, roleId)
-        )
-      );
-    
-    // Clear permission cache since role permissions have changed
-    clearPermissionCache();
-    
-    return result.count > 0;
+  async removePermissionFromRole(
+    permissionId: string,
+    roleId: string,
+  ): Promise<boolean> {
+    try {
+      await db
+        .delete(rolePermissions)
+        .where(
+          and(
+            eq(rolePermissions.permissionId, permissionId),
+            eq(rolePermissions.roleId, roleId),
+          ),
+        );
+
+      // Clear permission cache since role permissions have changed
+      clearPermissionCache();
+
+      return true;
+    } catch (error) {
+      logger.error("Error removing permission from role:", error);
+      return false;
+    }
   }
 
   /**
-   * Assign a permission directly to a user
+   * Assign permission directly to user
    */
-  async assignPermissionToUser(permissionId: string, userId: string) {
+  async assignPermissionToUser(
+    permissionId: string,
+    userId: string,
+  ): Promise<boolean> {
     try {
       await db.insert(userPermissions).values({
         permissionId,
         userId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
-      
-      // Clear user permissions cache
-      await clearUserPermissionsCache(userId);
-      
+
+      // Clear permission cache since user permissions have changed
+      clearUserPermissionsCache(userId);
+
       return true;
     } catch (error) {
+      logger.error("Error assigning permission to user:", error);
       return false;
     }
   }
 
   /**
-   * Remove a direct permission from a user
+   * Remove permission from user
    */
-  async removePermissionFromUser(permissionId: string, userId: string) {
-    const result = await db.delete(userPermissions)
-      .where(
-        and(
-          eq(userPermissions.permissionId, permissionId),
-          eq(userPermissions.userId, userId)
-        )
-      );
-    
-    // Clear user permissions cache
-    await clearUserPermissionsCache(userId);
-    
-    return result.count > 0;
+  async removePermissionFromUser(
+    permissionId: string,
+    userId: string,
+  ): Promise<boolean> {
+    try {
+      await db
+        .delete(userPermissions)
+        .where(
+          and(
+            eq(userPermissions.permissionId, permissionId),
+            eq(userPermissions.userId, userId),
+          ),
+        );
+
+      // Clear permission cache since user permissions have changed
+      clearUserPermissionsCache(userId);
+
+      return true;
+    } catch (error) {
+      logger.error("Error removing permission from user:", error);
+      return false;
+    }
   }
 
   /**
-   * Get all permissions for a user
+   * Get all permissions for a user (from roles and direct assignments)
    */
-  async getAllPermissionsForUser(userId: string, tenantId?: string): Promise<Permission[]> {
+  async getAllPermissionsForUser(
+    userId: string,
+    tenantId?: string,
+  ): Promise<Permission[]> {
     try {
-      // Get direct user permissions
-      const directPermissionsList = await db
+      // Check cache first
+      const cachedPermissions = await getUserPermissionsFromCache(userId);
+      if (cachedPermissions) {
+        return cachedPermissions;
+      }
+
+      // Get permissions from roles
+      const rolePermissionsQuery = db
+        .select({
+          permission: permissions,
+        })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+        .innerJoin(
+          permissions,
+          eq(rolePermissions.permissionId, permissions.id),
+        )
+        .where(eq(userRoles.userId, userId));
+
+      // Get direct permissions
+      const directPermissionsQuery = db
         .select({
           permission: permissions,
         })
         .from(userPermissions)
-        .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
-        .where(
-          and(
-            eq(userPermissions.userId, userId),
-            tenantId ? eq(userPermissions.tenantId, tenantId) : undefined
-          )
-        );
-      
-      // Get permissions from roles
-      const userRolesList = await db
-        .select({
-          roleId: userRoles.roleId,
-        })
-        .from(userRoles)
-        .where(
-          and(
-            eq(userRoles.userId, userId),
-            tenantId ? eq(userRoles.tenantId, tenantId) : undefined
-          )
-        );
-      
-      const roleIds = userRolesList.map(ur => ur.roleId);
-      
-      if (roleIds.length === 0) {
-        return directPermissionsList.map(dp => dp.permission);
-      }
-      
-      const rolePermissionsList = await db
-        .select({
-          permission: permissions,
-        })
-        .from(rolePermissions)
-        .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-        .where(
-          and(
-            inArray(rolePermissions.roleId, roleIds),
-            tenantId ? eq(rolePermissions.tenantId, tenantId) : undefined
-          )
-        );
-      
-      // Combine direct permissions and role permissions
-      const allPermissions = [
-        ...directPermissionsList.map(dp => dp.permission),
-        ...rolePermissionsList.map(rp => rp.permission),
-      ];
-      
-      // Remove duplicates
-      const uniquePermissions = allPermissions.filter(
-        (permission, index, self) => 
-          index === self.findIndex(p => p.id === permission.id)
-      );
-      
-      return uniquePermissions;
+        .innerJoin(
+          permissions,
+          eq(userPermissions.permissionId, permissions.id),
+        )
+        .where(eq(userPermissions.userId, userId));
+
+      const [rolePermissionsResult, directPermissionsResult] =
+        await Promise.all([rolePermissionsQuery, directPermissionsQuery]);
+
+      // Combine and deduplicate permissions
+      const allPermissions = new Map<string, Permission>();
+
+      // Add role permissions
+      rolePermissionsResult.forEach(({ permission }) => {
+        allPermissions.set(permission.id, permission);
+      });
+
+      // Add direct permissions
+      directPermissionsResult.forEach(({ permission }) => {
+        allPermissions.set(permission.id, permission);
+      });
+
+      const permissions_list = Array.from(allPermissions.values());
+
+      // Cache the permissions
+      await cacheUserPermissions(userId, permissions_list);
+
+      return permissions_list;
     } catch (error) {
-      logger.error('Error getting all permissions for user:', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
+      logger.error("Error getting all permissions for user:", {
+        error: error instanceof Error ? error.message : "Unknown error",
         userId,
-        tenantId
+        tenantId,
       });
       return [];
     }
@@ -876,158 +587,214 @@ export class PermissionService {
   /**
    * Get all permissions for a role
    */
-  async getRolePermissions(roleId: string) {
-    const result = await db
-      .select({
-        permission: permissions,
-      })
-      .from(rolePermissions)
-      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-      .where(eq(rolePermissions.roleId, roleId));
-    
-    return result.map(r => r.permission);
-  }
+  async getRolePermissions(roleId: string): Promise<Permission[]> {
+    try {
+      const result = await db
+        .select({
+          permission: permissions,
+        })
+        .from(rolePermissions)
+        .innerJoin(
+          permissions,
+          eq(rolePermissions.permissionId, permissions.id),
+        )
+        .where(eq(rolePermissions.roleId, roleId));
 
-  /**
-   * Sync role permissions (replace all permissions with the given list)
-   */
-  async syncRolePermissions(roleId: string, permissionIds: string[]) {
-    // Start a transaction
-    return await db.transaction(async (tx) => {
-      // Delete existing permissions
-      await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId));
-      
-      // Add new permissions
-      if (permissionIds.length > 0) {
-        await tx.insert(rolePermissions).values(
-          permissionIds.map(permissionId => ({
-            roleId,
-            permissionId,
-          }))
-        );
-      }
-      
-      return true;
-    });
-  }
-
-  /**
-   * Get all users with a specific permission
-   */
-  async getUsersWithPermission(permissionName: string, tenantId?: string) {
-    const permission = await this.getPermissionByName(permissionName, tenantId);
-    
-    if (!permission) {
+      return result.map((r) => r.permission);
+    } catch (error) {
+      logger.error("Error getting role permissions:", error);
       return [];
     }
-    
-    // Get users with direct permission
-    const directQuery = db
-      .select({
-        userId: userPermissions.userId,
-      })
-      .from(userPermissions)
-      .where(eq(userPermissions.permissionId, permission.id));
-    
-    // Get users with role-based permission
-    const roleQuery = db
-      .select({
-        userId: userRoles.userId,
-      })
-      .from(rolePermissions)
-      .innerJoin(userRoles, eq(rolePermissions.roleId, userRoles.roleId))
-      .where(eq(rolePermissions.permissionId, permission.id));
-    
-    const [directUsers, roleUsers] = await Promise.all([directQuery, roleQuery]);
-    
-    // Combine and deduplicate user IDs
-    const allUserIds = [...directUsers, ...roleUsers].map(u => u.userId);
-    const uniqueUserIds = [...new Set(allUserIds)];
-    
-    return uniqueUserIds;
+  }
+
+  /**
+   * Get users with a specific permission
+   */
+  async getUsersWithPermission(
+    permissionName: string,
+    tenantId?: string,
+  ): Promise<User[]> {
+    try {
+      // Get permission first
+      const permission = await this.getPermissionByName(
+        permissionName,
+        tenantId,
+      );
+      if (!permission) {
+        return [];
+      }
+
+      // Get users with this permission via roles
+      const usersViaRoles = await db
+        .select({
+          user: users,
+        })
+        .from(userRoles)
+        .innerJoin(users, eq(userRoles.userId, users.id))
+        .innerJoin(
+          rolePermissions,
+          eq(userRoles.roleId, rolePermissions.roleId),
+        )
+        .where(eq(rolePermissions.permissionId, permission.id));
+
+      // Get users with direct permission assignment
+      const usersViaDirect = await db
+        .select({
+          user: users,
+        })
+        .from(userPermissions)
+        .innerJoin(users, eq(userPermissions.userId, users.id))
+        .where(eq(userPermissions.permissionId, permission.id));
+
+      // Combine and deduplicate users
+      const allUsers = new Map<string, User>();
+
+      usersViaRoles.forEach(({ user }) => {
+        allUsers.set(user.id, user);
+      });
+
+      usersViaDirect.forEach(({ user }) => {
+        allUsers.set(user.id, user);
+      });
+
+      return Array.from(allUsers.values());
+    } catch (error) {
+      logger.error("Error getting users with permission:", error);
+      return [];
+    }
   }
 }
 
-// Check if user has a specific permission through their roles
-export async function checkUserPermission(userId: string, permissionName: string): Promise<boolean> {
-  const permissionService = new PermissionService();
-  return await permissionService.userHasPermission(userId, permissionName);
+// Legacy function aliases for backward compatibility
+export async function checkUserPermission(
+  userId: string,
+  permissionName: string,
+): Promise<boolean> {
+  return await userHasPermission(userId, permissionName);
+}
+
+export async function hasPermission(
+  userId: string,
+  permissionName: string,
+  tenantId?: string,
+): Promise<boolean> {
+  return await userHasPermission(userId, permissionName, tenantId);
+}
+
+export async function hasAnyPermission(
+  userId: string,
+  permissionNames: string[],
+  tenantId?: string,
+): Promise<boolean> {
+  return await userHasAnyPermission(userId, permissionNames, tenantId);
+}
+
+export async function hasAllPermissions(
+  userId: string,
+  permissionNames: string[],
+  tenantId?: string,
+): Promise<boolean> {
+  return await userHasAllPermissions(userId, permissionNames, tenantId);
 }
 
 /**
- * Wrapper function to check if a user has a specific permission using the PermissionService class
+ * Assign role to user
  */
-export async function hasPermission(userId: string, permissionName: string, tenantId?: string): Promise<boolean> {
-  const permissionService = new PermissionService();
-  return await permissionService.hasPermission(userId, permissionName, tenantId);
-}
-
-/**
- * Wrapper function to check if a user has any of the specified permissions using the PermissionService class
- */
-export async function hasAnyPermission(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
-  const permissionService = new PermissionService();
-  return await permissionService.hasAnyPermission(userId, permissionNames, tenantId);
-}
-
-/**
- * Wrapper function to check if a user has all of the specified permissions using the PermissionService class
- */
-export async function hasAllPermissions(userId: string, permissionNames: string[], tenantId?: string): Promise<boolean> {
-  const permissionService = new PermissionService();
-  return await permissionService.hasAllPermissions(userId, permissionNames, tenantId);
-}
-
-/**
- * Wrapper function to get all permissions for a user using the PermissionService class
- */
-export async function getAllPermissionsForUser(userId: string, tenantId?: string): Promise<Permission[]> {
-  const permissionService = new PermissionService();
-  return await permissionService.getAllPermissionsForUser(userId, tenantId);
-}
-
-/**
- * Synchronize user roles
- * This will remove all existing roles and assign the new ones
- */
-export async function syncRoles(userId: string, roleNames: string[]): Promise<boolean> {
+export async function assignRoleToUser(
+  userId: string,
+  roleName: string,
+  tenantId?: string,
+): Promise<boolean> {
   try {
-    // First, get all role IDs for the provided role names
-    const roleRecords = await db
+    // Get role by name
+    const role = await roleService.getRoleByName(roleName, tenantId);
+    if (!role) {
+      return false;
+    }
+
+    // Check if user already has this role
+    const existingAssignment = await db
       .select()
-      .from(roles)
-      .where(inArray(roles.name, roleNames));
-    
-    const roleIds = roleRecords.map(role => role.id);
-    
-    // Begin transaction
-    await db.transaction(async (tx) => {
-      // Delete all existing user roles
-      await tx.delete(userRoles).where(eq(userRoles.userId, userId));
-      
-      // Insert new roles
-      if (roleIds.length > 0) {
-        const valuesToInsert = roleIds.map(roleId => ({
-          userId,
-          roleId,
-          grantedAt: new Date()
-        }));
-        
-        await tx.insert(userRoles).values(valuesToInsert);
-      }
+      .from(userRoles)
+      .where(and(eq(userRoles.userId, userId), eq(userRoles.roleId, role.id)))
+      .limit(1)
+      .then((rows) => rows[0] || null);
+
+    if (existingAssignment) {
+      return true; // Already assigned
+    }
+
+    // Assign role to user
+    await db.insert(userRoles).values({
+      userId,
+      roleId: role.id,
+      tenantId: role.tenantId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
-    
-    // Clear user roles cache
-    await clearUserRolesCache(userId);
-    
+
+    // Clear user caches
+    clearUserPermissionsCache(userId);
+    clearUserRolesCache(userId);
+
     return true;
   } catch (error) {
-    logger.error('Error syncing roles:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      userId,
-      roleNames
-    });
+    logger.error("Error assigning role to user:", error);
     return false;
   }
-} 
+}
+
+/**
+ * Remove role from user
+ */
+export async function removeRoleFromUser(
+  userId: string,
+  roleName: string,
+  tenantId?: string,
+): Promise<boolean> {
+  try {
+    // Get role by name
+    const role = await roleService.getRoleByName(roleName, tenantId);
+    if (!role) {
+      return false;
+    }
+
+    // Remove role from user
+    await db
+      .delete(userRoles)
+      .where(and(eq(userRoles.userId, userId), eq(userRoles.roleId, role.id)));
+
+    // Clear user caches
+    clearUserPermissionsCache(userId);
+    clearUserRolesCache(userId);
+
+    return true;
+  } catch (error) {
+    logger.error("Error removing role from user:", error);
+    return false;
+  }
+}
+
+/**
+ * Sync user roles (replace all roles)
+ */
+export async function syncUserRoles(
+  userId: string,
+  roleNames: string[],
+  tenantId?: string,
+): Promise<boolean> {
+  try {
+    // Remove all existing roles for this user
+    await db.delete(userRoles).where(eq(userRoles.userId, userId));
+
+    // Add new roles
+    for (const roleName of roleNames) {
+      await assignRoleToUser(userId, roleName, tenantId);
+    }
+
+    return true;
+  } catch (error) {
+    logger.error("Error syncing user roles:", error);
+    return false;
+  }
+}

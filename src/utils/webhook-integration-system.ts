@@ -1,49 +1,49 @@
 /**
  * Webhook and Event-Driven Integration System
- * 
+ *
  * Comprehensive webhook management with event streaming, retry logic,
  * security verification, and integration monitoring.
  */
 
-import { logger } from './observability';
-import { getCache } from './cache';
-import { auditComplianceSystem } from './audit-compliance-system';
-import { tenantAnalyticsSystem } from './tenant-analytics-system';
-import crypto from 'crypto';
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import { auditComplianceSystem } from "./audit-compliance-system";
+import { tenantAnalyticsSystem } from "./tenant-analytics-system";
+import crypto from "crypto";
 
 export enum WebhookEvent {
-  USER_CREATED = 'user.created',
-  USER_UPDATED = 'user.updated',
-  USER_DELETED = 'user.deleted',
-  USER_LOGIN = 'user.login',
-  USER_LOGOUT = 'user.logout',
-  TENANT_CREATED = 'tenant.created',
-  TENANT_UPDATED = 'tenant.updated',
-  TENANT_DELETED = 'tenant.deleted',
-  ROLE_ASSIGNED = 'role.assigned',
-  ROLE_REMOVED = 'role.removed',
-  PERMISSION_GRANTED = 'permission.granted',
-  PERMISSION_REVOKED = 'permission.revoked',
-  NOTIFICATION_SENT = 'notification.sent',
-  PAYMENT_PROCESSED = 'payment.processed',
-  SECURITY_ALERT = 'security.alert',
-  QUOTA_EXCEEDED = 'quota.exceeded',
-  SYSTEM_MAINTENANCE = 'system.maintenance'
+  USER_CREATED = "user.created",
+  USER_UPDATED = "user.updated",
+  USER_DELETED = "user.deleted",
+  USER_LOGIN = "user.login",
+  USER_LOGOUT = "user.logout",
+  TENANT_CREATED = "tenant.created",
+  TENANT_UPDATED = "tenant.updated",
+  TENANT_DELETED = "tenant.deleted",
+  ROLE_ASSIGNED = "role.assigned",
+  ROLE_REMOVED = "role.removed",
+  PERMISSION_GRANTED = "permission.granted",
+  PERMISSION_REVOKED = "permission.revoked",
+  NOTIFICATION_SENT = "notification.sent",
+  PAYMENT_PROCESSED = "payment.processed",
+  SECURITY_ALERT = "security.alert",
+  QUOTA_EXCEEDED = "quota.exceeded",
+  SYSTEM_MAINTENANCE = "system.maintenance",
 }
 
 export enum WebhookStatus {
-  ACTIVE = 'active',
-  PAUSED = 'paused',
-  DISABLED = 'disabled',
-  FAILED = 'failed'
+  ACTIVE = "active",
+  PAUSED = "paused",
+  DISABLED = "disabled",
+  FAILED = "failed",
 }
 
 export enum DeliveryStatus {
-  PENDING = 'pending',
-  DELIVERED = 'delivered',
-  FAILED = 'failed',
-  RETRY = 'retry',
-  EXPIRED = 'expired'
+  PENDING = "pending",
+  DELIVERED = "delivered",
+  FAILED = "failed",
+  RETRY = "retry",
+  EXPIRED = "expired",
 }
 
 interface WebhookEndpoint {
@@ -59,7 +59,7 @@ interface WebhookEndpoint {
   retryPolicy: {
     enabled: boolean;
     maxAttempts: number;
-    backoffStrategy: 'linear' | 'exponential' | 'fixed';
+    backoffStrategy: "linear" | "exponential" | "fixed";
     initialDelay: number; // ms
     maxDelay: number; // ms
   };
@@ -89,7 +89,15 @@ interface WebhookEndpoint {
 
 interface WebhookCondition {
   field: string;
-  operator: 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'greater_than' | 'less_than' | 'in' | 'not_in';
+  operator:
+    | "equals"
+    | "not_equals"
+    | "contains"
+    | "not_contains"
+    | "greater_than"
+    | "less_than"
+    | "in"
+    | "not_in";
   value: any;
 }
 
@@ -160,48 +168,50 @@ export class WebhookIntegrationSystem {
     this.startDeliveryProcessor();
     this.startRetryProcessor();
     this.startStatsAggregation();
-    
-    logger.info('Webhook integration system initialized');
+
+    logger.info("Webhook integration system initialized");
   }
 
   /**
    * Register a webhook endpoint
    */
-  async registerWebhook(webhook: Omit<WebhookEndpoint, 'id' | 'secret' | 'createdAt' | 'updatedAt'>): Promise<string> {
+  async registerWebhook(
+    webhook: Omit<WebhookEndpoint, "id" | "secret" | "createdAt" | "updatedAt">,
+  ): Promise<string> {
     const webhookId = `webhook_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const secret = crypto.randomBytes(32).toString('hex');
-    
+    const secret = crypto.randomBytes(32).toString("hex");
+
     const webhookEndpoint: WebhookEndpoint = {
       ...webhook,
       id: webhookId,
       secret,
       createdAt: new Date(),
-      updatedAt: new Date()
+      updatedAt: new Date(),
     };
 
     this.webhooks.set(webhookId, webhookEndpoint);
-    
+
     // Cache for quick access
     await this.cache.set(`webhook:${webhookId}`, webhookEndpoint, 3600);
 
     // Verify webhook endpoint
     await this.verifyWebhookEndpoint(webhookEndpoint);
 
-    logger.info('Webhook registered', {
+    logger.info("Webhook registered", {
       webhookId,
       tenantId: webhook.tenantId,
       url: webhook.url,
-      events: webhook.events
+      events: webhook.events,
     });
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'ADMIN_CONFIG_CHANGE' as any,
-      resource: { type: 'webhook', id: webhookId },
-      action: 'register',
-      outcome: 'success',
+      eventType: "ADMIN_CONFIG_CHANGE" as any,
+      resource: { type: "webhook", id: webhookId },
+      action: "register",
+      outcome: "success",
       tenantId: webhook.tenantId,
-      details: { webhookUrl: webhook.url, events: webhook.events }
+      details: { webhookUrl: webhook.url, events: webhook.events },
     });
 
     return webhookId;
@@ -210,10 +220,13 @@ export class WebhookIntegrationSystem {
   /**
    * Update webhook endpoint
    */
-  async updateWebhook(webhookId: string, updates: Partial<WebhookEndpoint>): Promise<void> {
+  async updateWebhook(
+    webhookId: string,
+    updates: Partial<WebhookEndpoint>,
+  ): Promise<void> {
     const existing = this.webhooks.get(webhookId);
     if (!existing) {
-      throw new Error('Webhook not found');
+      throw new Error("Webhook not found");
     }
 
     const updated = {
@@ -221,21 +234,24 @@ export class WebhookIntegrationSystem {
       ...updates,
       id: webhookId, // Ensure ID doesn't change
       secret: existing.secret, // Preserve secret unless explicitly updated
-      updatedAt: new Date()
+      updatedAt: new Date(),
     };
 
     this.webhooks.set(webhookId, updated);
     await this.cache.set(`webhook:${webhookId}`, updated, 3600);
 
-    logger.info('Webhook updated', { webhookId, updates: Object.keys(updates) });
+    logger.info("Webhook updated", {
+      webhookId,
+      updates: Object.keys(updates),
+    });
 
     await auditComplianceSystem.logEvent({
-      eventType: 'ADMIN_CONFIG_CHANGE' as any,
-      resource: { type: 'webhook', id: webhookId },
-      action: 'update',
-      outcome: 'success',
+      eventType: "ADMIN_CONFIG_CHANGE" as any,
+      resource: { type: "webhook", id: webhookId },
+      action: "update",
+      outcome: "success",
       tenantId: existing.tenantId,
-      details: { changes: Object.keys(updates) }
+      details: { changes: Object.keys(updates) },
     });
   }
 
@@ -245,20 +261,20 @@ export class WebhookIntegrationSystem {
   async deleteWebhook(webhookId: string): Promise<void> {
     const webhook = this.webhooks.get(webhookId);
     if (!webhook) {
-      throw new Error('Webhook not found');
+      throw new Error("Webhook not found");
     }
 
     this.webhooks.delete(webhookId);
     await this.cache.del(`webhook:${webhookId}`);
 
-    logger.info('Webhook deleted', { webhookId, tenantId: webhook.tenantId });
+    logger.info("Webhook deleted", { webhookId, tenantId: webhook.tenantId });
 
     await auditComplianceSystem.logEvent({
-      eventType: 'ADMIN_CONFIG_CHANGE' as any,
-      resource: { type: 'webhook', id: webhookId },
-      action: 'delete',
-      outcome: 'success',
-      tenantId: webhook.tenantId
+      eventType: "ADMIN_CONFIG_CHANGE" as any,
+      resource: { type: "webhook", id: webhookId },
+      action: "delete",
+      outcome: "success",
+      tenantId: webhook.tenantId,
     });
   }
 
@@ -272,7 +288,7 @@ export class WebhookIntegrationSystem {
       tenantId?: string;
       userId?: string;
       source?: string;
-    } = {}
+    } = {},
   ): Promise<void> {
     const payload: WebhookPayload = {
       id: `event_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -282,19 +298,19 @@ export class WebhookIntegrationSystem {
       userId: context.userId,
       data,
       metadata: {
-        source: context.source || 'system',
-        version: '1.0',
-        originalTimestamp: new Date()
-      }
+        source: context.source || "system",
+        version: "1.0",
+        originalTimestamp: new Date(),
+      },
     };
 
     // Find matching webhooks
     const matchingWebhooks = this.findMatchingWebhooks(payload);
 
-    logger.debug('Webhook event triggered', {
+    logger.debug("Webhook event triggered", {
       event,
       matchingWebhooks: matchingWebhooks.length,
-      tenantId: context.tenantId
+      tenantId: context.tenantId,
     });
 
     // Queue deliveries
@@ -312,7 +328,7 @@ export class WebhookIntegrationSystem {
         status: DeliveryStatus.PENDING,
         attempts: [],
         scheduledFor: new Date(),
-        createdAt: new Date()
+        createdAt: new Date(),
       };
 
       this.deliveryQueue.push(delivery);
@@ -322,9 +338,9 @@ export class WebhookIntegrationSystem {
     if (context.tenantId) {
       await tenantAnalyticsSystem.recordUsage(
         context.tenantId,
-        'NOTIFICATIONS_SENT' as any,
+        "NOTIFICATIONS_SENT" as any,
         matchingWebhooks.length,
-        { event, webhookCount: matchingWebhooks.length }
+        { event, webhookCount: matchingWebhooks.length },
       );
     }
   }
@@ -334,7 +350,7 @@ export class WebhookIntegrationSystem {
    */
   async getDeliveryStatus(deliveryId: string): Promise<WebhookDelivery | null> {
     // Would query from persistent storage
-    return this.deliveryQueue.find(d => d.id === deliveryId) || null;
+    return this.deliveryQueue.find((d) => d.id === deliveryId) || null;
   }
 
   /**
@@ -343,7 +359,7 @@ export class WebhookIntegrationSystem {
   async getWebhookStats(
     webhookId: string,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
   ): Promise<WebhookStats | null> {
     const webhook = this.webhooks.get(webhookId);
     if (!webhook) {
@@ -352,7 +368,7 @@ export class WebhookIntegrationSystem {
 
     const cacheKey = `webhook_stats:${webhookId}:${startDate.toISOString()}:${endDate.toISOString()}`;
     const cached = await this.cache.get(cacheKey);
-    
+
     if (cached) {
       return cached as WebhookStats;
     }
@@ -367,15 +383,15 @@ export class WebhookIntegrationSystem {
       averageResponseTime: 250,
       uptimePercentage: 0.95,
       errorBreakdown: {
-        '500': 3,
-        '404': 1,
-        'timeout': 1
+        "500": 3,
+        "404": 1,
+        timeout: 1,
       },
-             eventBreakdown: {
-         [WebhookEvent.USER_CREATED]: 20,
-         [WebhookEvent.USER_UPDATED]: 30,
-         [WebhookEvent.USER_LOGIN]: 50
-       } as Partial<Record<WebhookEvent, number>>
+      eventBreakdown: {
+        [WebhookEvent.USER_CREATED]: 20,
+        [WebhookEvent.USER_UPDATED]: 30,
+        [WebhookEvent.USER_LOGIN]: 50,
+      } as Partial<Record<WebhookEvent, number>>,
     };
 
     await this.cache.set(cacheKey, stats, 3600); // Cache for 1 hour
@@ -393,7 +409,7 @@ export class WebhookIntegrationSystem {
   }> {
     const webhook = this.webhooks.get(webhookId);
     if (!webhook) {
-      throw new Error('Webhook not found');
+      throw new Error("Webhook not found");
     }
 
     const testPayload: WebhookPayload = {
@@ -401,46 +417,47 @@ export class WebhookIntegrationSystem {
       event: WebhookEvent.SYSTEM_MAINTENANCE,
       timestamp: new Date(),
       tenantId: webhook.tenantId,
-      data: { test: true, message: 'This is a test webhook delivery' },
+      data: { test: true, message: "This is a test webhook delivery" },
       metadata: {
-        source: 'webhook_test',
-        version: '1.0'
-      }
+        source: "webhook_test",
+        version: "1.0",
+      },
     };
 
     const startTime = Date.now();
-    
+
     try {
       const result = await this.deliverWebhook(webhook, testPayload);
       const responseTime = Date.now() - startTime;
 
-      logger.info('Webhook test completed', {
+      logger.info("Webhook test completed", {
         webhookId,
         success: result.success,
         responseTime,
-        httpStatus: result.httpStatus
+        httpStatus: result.httpStatus,
       });
 
       return {
         success: result.success,
         responseTime,
         httpStatus: result.httpStatus,
-        error: result.error
+        error: result.error,
       };
     } catch (error) {
       const responseTime = Date.now() - startTime;
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
 
-      logger.error('Webhook test failed', {
+      logger.error("Webhook test failed", {
         webhookId,
         error: errorMessage,
-        responseTime
+        responseTime,
       });
 
       return {
         success: false,
         responseTime,
-        error: errorMessage
+        error: errorMessage,
       };
     }
   }
@@ -449,7 +466,7 @@ export class WebhookIntegrationSystem {
    * Get webhook health status
    */
   async getWebhookHealth(webhookId: string): Promise<{
-    status: 'healthy' | 'degraded' | 'unhealthy';
+    status: "healthy" | "degraded" | "unhealthy";
     uptime: number;
     averageResponseTime: number;
     errorRate: number;
@@ -460,31 +477,38 @@ export class WebhookIntegrationSystem {
     const stats = await this.getWebhookStats(
       webhookId,
       new Date(Date.now() - 24 * 60 * 60 * 1000), // Last 24 hours
-      new Date()
+      new Date(),
     );
 
     if (!stats) {
-      throw new Error('Webhook not found');
+      throw new Error("Webhook not found");
     }
 
-    const errorRate = stats.totalDeliveries > 0 ? stats.failedDeliveries / stats.totalDeliveries : 0;
-    let status: 'healthy' | 'degraded' | 'unhealthy' = 'healthy';
-    
+    const errorRate =
+      stats.totalDeliveries > 0
+        ? stats.failedDeliveries / stats.totalDeliveries
+        : 0;
+    let status: "healthy" | "degraded" | "unhealthy" = "healthy";
+
     if (errorRate > 0.1 || stats.averageResponseTime > 5000) {
-      status = 'unhealthy';
+      status = "unhealthy";
     } else if (errorRate > 0.05 || stats.averageResponseTime > 2000) {
-      status = 'degraded';
+      status = "degraded";
     }
 
     const recommendations: string[] = [];
     if (errorRate > 0.05) {
-      recommendations.push('High error rate detected - check endpoint availability');
+      recommendations.push(
+        "High error rate detected - check endpoint availability",
+      );
     }
     if (stats.averageResponseTime > 2000) {
-      recommendations.push('Slow response times - optimize endpoint performance');
+      recommendations.push(
+        "Slow response times - optimize endpoint performance",
+      );
     }
     if (stats.uptimePercentage < 0.95) {
-      recommendations.push('Low uptime - review endpoint reliability');
+      recommendations.push("Low uptime - review endpoint reliability");
     }
 
     return {
@@ -492,7 +516,7 @@ export class WebhookIntegrationSystem {
       uptime: stats.uptimePercentage,
       averageResponseTime: stats.averageResponseTime,
       errorRate,
-      recommendations
+      recommendations,
     };
   }
 
@@ -542,50 +566,58 @@ export class WebhookIntegrationSystem {
     return matching;
   }
 
-  private evaluateCondition(condition: WebhookCondition, data: Record<string, any>): boolean {
+  private evaluateCondition(
+    condition: WebhookCondition,
+    data: Record<string, any>,
+  ): boolean {
     const fieldValue = this.getNestedValue(data, condition.field);
-    
+
     switch (condition.operator) {
-      case 'equals':
+      case "equals":
         return fieldValue === condition.value;
-      case 'not_equals':
+      case "not_equals":
         return fieldValue !== condition.value;
-      case 'contains':
+      case "contains":
         return String(fieldValue).includes(String(condition.value));
-      case 'not_contains':
+      case "not_contains":
         return !String(fieldValue).includes(String(condition.value));
-      case 'greater_than':
+      case "greater_than":
         return Number(fieldValue) > Number(condition.value);
-      case 'less_than':
+      case "less_than":
         return Number(fieldValue) < Number(condition.value);
-      case 'in':
-        return Array.isArray(condition.value) && condition.value.includes(fieldValue);
-      case 'not_in':
-        return Array.isArray(condition.value) && !condition.value.includes(fieldValue);
+      case "in":
+        return (
+          Array.isArray(condition.value) && condition.value.includes(fieldValue)
+        );
+      case "not_in":
+        return (
+          Array.isArray(condition.value) &&
+          !condition.value.includes(fieldValue)
+        );
       default:
         return false;
     }
   }
 
   private getNestedValue(obj: Record<string, any>, path: string): any {
-    return path.split('.').reduce((current, key) => current?.[key], obj);
+    return path.split(".").reduce((current, key) => current?.[key], obj);
   }
 
   private async verifyWebhookEndpoint(webhook: WebhookEndpoint): Promise<void> {
     try {
       const verification = await this.testWebhook(webhook.id);
       if (!verification.success) {
-        logger.warn('Webhook endpoint verification failed', {
+        logger.warn("Webhook endpoint verification failed", {
           webhookId: webhook.id,
           url: webhook.url,
-          error: verification.error
+          error: verification.error,
         });
       }
     } catch (error) {
-      logger.error('Webhook endpoint verification error', {
+      logger.error("Webhook endpoint verification error", {
         webhookId: webhook.id,
         url: webhook.url,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
     }
   }
@@ -597,15 +629,20 @@ export class WebhookIntegrationSystem {
       }
 
       this.processingDeliveries = true;
-      
+
       try {
-        const deliveries = this.deliveryQueue.splice(0, this.maxConcurrentDeliveries);
-        const promises = deliveries.map(delivery => this.processDelivery(delivery));
-        
+        const deliveries = this.deliveryQueue.splice(
+          0,
+          this.maxConcurrentDeliveries,
+        );
+        const promises = deliveries.map((delivery) =>
+          this.processDelivery(delivery),
+        );
+
         await Promise.allSettled(promises);
       } catch (error) {
-        logger.error('Delivery processor error', {
-          error: error instanceof Error ? error.message : 'Unknown error'
+        logger.error("Delivery processor error", {
+          error: error instanceof Error ? error.message : "Unknown error",
         });
       } finally {
         this.processingDeliveries = false;
@@ -616,15 +653,17 @@ export class WebhookIntegrationSystem {
   private startRetryProcessor(): void {
     setInterval(async () => {
       const now = new Date();
-      const retryDeliveries = this.retryQueue.filter(d => d.scheduledFor <= now);
-      
+      const retryDeliveries = this.retryQueue.filter(
+        (d) => d.scheduledFor <= now,
+      );
+
       if (retryDeliveries.length === 0) {
         return;
       }
 
       // Move from retry queue to delivery queue
       for (const delivery of retryDeliveries) {
-        this.retryQueue = this.retryQueue.filter(d => d.id !== delivery.id);
+        this.retryQueue = this.retryQueue.filter((d) => d.id !== delivery.id);
         this.deliveryQueue.push(delivery);
       }
     }, 5000); // Check every 5 seconds
@@ -633,21 +672,26 @@ export class WebhookIntegrationSystem {
   private async processDelivery(delivery: WebhookDelivery): Promise<void> {
     const webhook = this.webhooks.get(delivery.webhookId);
     if (!webhook) {
-      logger.warn('Webhook not found for delivery', { deliveryId: delivery.id, webhookId: delivery.webhookId });
+      logger.warn("Webhook not found for delivery", {
+        deliveryId: delivery.id,
+        webhookId: delivery.webhookId,
+      });
       return;
     }
 
     try {
       const result = await this.deliverWebhook(webhook, delivery.payload);
-      
+
       const attempt: WebhookAttempt = {
         id: `attempt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         timestamp: new Date(),
-        status: result.success ? DeliveryStatus.DELIVERED : DeliveryStatus.FAILED,
+        status: result.success
+          ? DeliveryStatus.DELIVERED
+          : DeliveryStatus.FAILED,
         httpStatus: result.httpStatus,
         responseTime: result.responseTime || 0,
         response: result.response,
-        error: result.error
+        error: result.error,
       };
 
       delivery.attempts.push(attempt);
@@ -658,14 +702,13 @@ export class WebhookIntegrationSystem {
       } else {
         await this.handleFailedDelivery(delivery, webhook, attempt);
       }
-
     } catch (error) {
       const attempt: WebhookAttempt = {
         id: `attempt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         timestamp: new Date(),
         status: DeliveryStatus.FAILED,
         responseTime: 0,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
 
       delivery.attempts.push(attempt);
@@ -673,7 +716,10 @@ export class WebhookIntegrationSystem {
     }
   }
 
-  private async deliverWebhook(webhook: WebhookEndpoint, payload: WebhookPayload): Promise<{
+  private async deliverWebhook(
+    webhook: WebhookEndpoint,
+    payload: WebhookPayload,
+  ): Promise<{
     success: boolean;
     httpStatus?: number;
     responseTime?: number;
@@ -681,52 +727,55 @@ export class WebhookIntegrationSystem {
     error?: string;
   }> {
     const startTime = Date.now();
-    
+
     try {
       // Transform payload if needed
-      const transformedPayload = webhook.transformation.enabled 
+      const transformedPayload = webhook.transformation.enabled
         ? this.transformPayload(payload, webhook.transformation)
         : payload;
 
       // Generate signature
-      const signature = this.generateSignature(JSON.stringify(transformedPayload), webhook.secret);
+      const signature = this.generateSignature(
+        JSON.stringify(transformedPayload),
+        webhook.secret,
+      );
 
       // Prepare headers
       const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'X-Webhook-Signature': signature,
-        'X-Webhook-Event': payload.event,
-        'X-Webhook-Timestamp': payload.timestamp.toISOString(),
-        'X-Webhook-ID': payload.id,
-        'User-Agent': 'MultiTenant-Webhook/1.0',
-        ...webhook.headers
+        "Content-Type": "application/json",
+        "X-Webhook-Signature": signature,
+        "X-Webhook-Event": payload.event,
+        "X-Webhook-Timestamp": payload.timestamp.toISOString(),
+        "X-Webhook-ID": payload.id,
+        "User-Agent": "MultiTenant-Webhook/1.0",
+        ...webhook.headers,
       };
 
       // Add basic auth if configured
       if (webhook.security.basicAuth) {
         const auth = Buffer.from(
-          `${webhook.security.basicAuth.username}:${webhook.security.basicAuth.password}`
-        ).toString('base64');
-        headers['Authorization'] = `Basic ${auth}`;
+          `${webhook.security.basicAuth.username}:${webhook.security.basicAuth.password}`,
+        ).toString("base64");
+        headers["Authorization"] = `Basic ${auth}`;
       }
 
       // Make HTTP request (mock implementation)
       const response = await this.makeHttpRequest({
         url: webhook.url,
-        method: 'POST',
+        method: "POST",
         headers,
         body: JSON.stringify(transformedPayload),
-        timeout: webhook.timeout * 1000
+        timeout: webhook.timeout * 1000,
       });
 
       const responseTime = Date.now() - startTime;
 
-      logger.debug('Webhook delivered', {
+      logger.debug("Webhook delivered", {
         webhookId: webhook.id,
         url: webhook.url,
         event: payload.event,
         httpStatus: response.status,
-        responseTime
+        responseTime,
       });
 
       return {
@@ -735,26 +784,26 @@ export class WebhookIntegrationSystem {
         responseTime,
         response: {
           headers: response.headers,
-          body: response.body
-        }
+          body: response.body,
+        },
       };
-
     } catch (error) {
       const responseTime = Date.now() - startTime;
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
 
-      logger.error('Webhook delivery failed', {
+      logger.error("Webhook delivery failed", {
         webhookId: webhook.id,
         url: webhook.url,
         event: payload.event,
         error: errorMessage,
-        responseTime
+        responseTime,
       });
 
       return {
         success: false,
         responseTime,
-        error: errorMessage
+        error: errorMessage,
       };
     }
   }
@@ -762,7 +811,7 @@ export class WebhookIntegrationSystem {
   private async handleFailedDelivery(
     delivery: WebhookDelivery,
     webhook: WebhookEndpoint,
-    attempt: WebhookAttempt
+    attempt: WebhookAttempt,
   ): Promise<void> {
     if (!webhook.retryPolicy.enabled) {
       delivery.status = DeliveryStatus.FAILED;
@@ -772,16 +821,16 @@ export class WebhookIntegrationSystem {
     }
 
     const attemptCount = delivery.attempts.length;
-    
+
     if (attemptCount >= webhook.retryPolicy.maxAttempts) {
       delivery.status = DeliveryStatus.EXPIRED;
       delivery.completedAt = new Date();
       delivery.errorMessage = `Max retry attempts (${webhook.retryPolicy.maxAttempts}) exceeded`;
-      
-      logger.warn('Webhook delivery expired', {
+
+      logger.warn("Webhook delivery expired", {
         deliveryId: delivery.id,
         webhookId: webhook.id,
-        attempts: attemptCount
+        attempts: attemptCount,
       });
       return;
     }
@@ -791,41 +840,41 @@ export class WebhookIntegrationSystem {
       attemptCount,
       webhook.retryPolicy.backoffStrategy,
       webhook.retryPolicy.initialDelay,
-      webhook.retryPolicy.maxDelay
+      webhook.retryPolicy.maxDelay,
     );
 
     delivery.status = DeliveryStatus.RETRY;
     delivery.scheduledFor = new Date(Date.now() + delay);
-    
+
     // Update payload metadata for retry
     delivery.payload.metadata.retryCount = attemptCount;
-    
+
     this.retryQueue.push(delivery);
 
-    logger.debug('Webhook delivery scheduled for retry', {
+    logger.debug("Webhook delivery scheduled for retry", {
       deliveryId: delivery.id,
       webhookId: webhook.id,
       attemptCount,
-      nextAttempt: delivery.scheduledFor
+      nextAttempt: delivery.scheduledFor,
     });
   }
 
   private calculateRetryDelay(
     attemptCount: number,
-    strategy: 'linear' | 'exponential' | 'fixed',
+    strategy: "linear" | "exponential" | "fixed",
     initialDelay: number,
-    maxDelay: number
+    maxDelay: number,
   ): number {
     let delay: number;
 
     switch (strategy) {
-      case 'linear':
+      case "linear":
         delay = initialDelay * attemptCount;
         break;
-      case 'exponential':
+      case "exponential":
         delay = initialDelay * Math.pow(2, attemptCount - 1);
         break;
-      case 'fixed':
+      case "fixed":
       default:
         delay = initialDelay;
         break;
@@ -834,7 +883,10 @@ export class WebhookIntegrationSystem {
     return Math.min(delay, maxDelay);
   }
 
-  private transformPayload(payload: WebhookPayload, transformation: WebhookEndpoint['transformation']): any {
+  private transformPayload(
+    payload: WebhookPayload,
+    transformation: WebhookEndpoint["transformation"],
+  ): any {
     let transformed = { ...payload };
 
     if (transformation.includeFields) {
@@ -863,9 +915,9 @@ export class WebhookIntegrationSystem {
   }
 
   private setNestedValue(obj: any, path: string, value: any): void {
-    const keys = path.split('.');
+    const keys = path.split(".");
     const lastKey = keys.pop()!;
-    
+
     let current = obj;
     for (const key of keys) {
       if (!(key in current)) {
@@ -873,14 +925,14 @@ export class WebhookIntegrationSystem {
       }
       current = current[key];
     }
-    
+
     current[lastKey] = value;
   }
 
   private deleteNestedValue(obj: any, path: string): void {
-    const keys = path.split('.');
+    const keys = path.split(".");
     const lastKey = keys.pop()!;
-    
+
     let current = obj;
     for (const key of keys) {
       if (!(key in current)) {
@@ -888,15 +940,12 @@ export class WebhookIntegrationSystem {
       }
       current = current[key];
     }
-    
+
     delete current[lastKey];
   }
 
   private generateSignature(payload: string, secret: string): string {
-    return crypto
-      .createHmac('sha256', secret)
-      .update(payload)
-      .digest('hex');
+    return crypto.createHmac("sha256", secret).update(payload).digest("hex");
   }
 
   private async makeHttpRequest(options: {
@@ -910,16 +959,54 @@ export class WebhookIntegrationSystem {
     headers: Record<string, string>;
     body: string;
   }> {
-    // Mock HTTP request - in production, use actual HTTP client
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ success: true })
-        });
-      }, Math.random() * 500); // Random delay 0-500ms
-    });
+    try {
+      // Set up AbortController for timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), options.timeout);
+
+      // Make the request
+      const response = await fetch(options.url, {
+        method: options.method,
+        headers: options.headers,
+        body: options.body,
+        signal: controller.signal,
+        // Don't follow redirects automatically
+        redirect: "manual",
+        // Disable caching
+        cache: "no-store",
+      });
+
+      // Clear the timeout
+      clearTimeout(timeoutId);
+
+      // Read the response body
+      const responseText = await response.text();
+
+      // Convert headers to a plain object
+      const headers: Record<string, string> = {};
+      response.headers.forEach((value, key) => {
+        headers[key.toLowerCase()] = value;
+      });
+
+      return {
+        status: response.status,
+        headers,
+        body: responseText,
+      };
+    } catch (error) {
+      // Handle timeout errors
+      if (error instanceof Error && error.name === "AbortError") {
+        throw new Error(`Request timed out after ${options.timeout}ms`);
+      }
+
+      // Handle network errors
+      if (error instanceof TypeError && error.message.includes("fetch")) {
+        throw new Error(`Network error: ${error.message}`);
+      }
+
+      // Re-throw other errors
+      throw error;
+    }
   }
 
   private startStatsAggregation(): void {
@@ -930,20 +1017,20 @@ export class WebhookIntegrationSystem {
 
   private async aggregateStats(): Promise<void> {
     // Aggregate webhook statistics
-    logger.debug('Webhook stats aggregation started');
-    
+    logger.debug("Webhook stats aggregation started");
+
     for (const webhook of this.webhooks.values()) {
       // Would aggregate actual delivery statistics
       const stats = {
         deliveries: Math.floor(Math.random() * 100),
         successes: Math.floor(Math.random() * 95),
-        failures: Math.floor(Math.random() * 5)
+        failures: Math.floor(Math.random() * 5),
       };
-      
+
       await this.cache.set(`webhook_stats_realtime:${webhook.id}`, stats, 300);
     }
   }
 }
 
 // Global instance
-export const webhookIntegrationSystem = new WebhookIntegrationSystem(); 
+export const webhookIntegrationSystem = new WebhookIntegrationSystem();

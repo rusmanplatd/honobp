@@ -3,11 +3,7 @@ import { cors } from 'hono/cors';
 import { logger as honoLogger } from 'hono/logger';
 import { env } from './src/config/env';
 import router from './src/routes';
-import { db } from './src/db';
-import { seed } from './src/db/seed';
-import * as tenantService from './src/services/tenant.service';
 import { serveStatic } from 'hono/bun';
-import { logger } from './src/utils/observability';
 
 const app = new Hono();
 

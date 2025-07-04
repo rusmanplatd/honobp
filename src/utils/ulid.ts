@@ -1,4 +1,4 @@
-import { ulid, decodeTime } from 'ulid';
+import { ulid, decodeTime } from "ulid";
 
 /**
  * Generate a new ULID
@@ -25,9 +25,9 @@ export function isValidUlid(id: string): boolean {
  */
 export function getTimestampFromUlid(id: string): number {
   if (!isValidUlid(id)) {
-    throw new Error('Invalid ULID');
+    throw new Error("Invalid ULID");
   }
-  
+
   return decodeTime(id);
 }
 
@@ -77,4 +77,4 @@ export function generateUlidWithTimestamp(timestamp: number): string {
  */
 export function getUlidAge(id: string): number {
   return Date.now() - getTimestampFromUlid(id);
-} 
+}

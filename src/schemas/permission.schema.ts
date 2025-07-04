@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { PermissionSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
+import { z } from "zod";
+import { PermissionSchema, ErrorSchema } from "../utils/openapi";
 
 // Validation schemas
 export const createPermissionSchema = z.object({
@@ -24,11 +24,11 @@ export const permissionIdParamSchema = z.object({
 export const permissionSchema = PermissionSchema;
 
 export const permissionResponseSchema = z.object({
-  permission: permissionSchema
+  permission: permissionSchema,
 });
 
 export const permissionsResponseSchema = z.object({
-  permissions: z.array(permissionSchema)
+  permissions: z.array(permissionSchema),
 });
 
 export const successResponseSchema = z.object({
@@ -36,4 +36,4 @@ export const successResponseSchema = z.object({
   message: z.string(),
 });
 
-export const errorResponseSchema = ErrorSchema; 
+export const errorResponseSchema = ErrorSchema;

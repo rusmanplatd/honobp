@@ -1,24 +1,32 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { z } from 'zod';
-import { authMiddleware } from '../middlewares/auth';
-import { verifyEmail, resendVerificationEmail, checkEmailVerificationStatus } from '../controllers/email-verification.controller';
-import { verifyEmailSchema, responseSchema, verificationStatusSchema } from '../schemas/email-verification.schema';
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { z } from "zod";
+import { authMiddleware } from "../middlewares/auth";
+import {
+  verifyEmail,
+  resendVerificationEmail,
+  checkEmailVerificationStatus,
+} from "../controllers/email-verification.controller";
+import {
+  verifyEmailSchema,
+  responseSchema,
+  verificationStatusSchema,
+} from "../schemas/email-verification.schema";
 
 // Create router
 const router = new OpenAPIHono();
 
-// Verify email route
+// Verify email route (public)
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/verify',
-    tags: ['Email Verification'],
-    summary: 'Verify email address',
-    description: 'Verify email address with token',
+    method: "post",
+    path: "/verify",
+    tags: ["Email Verification"],
+    summary: "Verify email address",
+    description: "Verify email address with token",
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: verifyEmailSchema,
           },
         },
@@ -26,94 +34,90 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Email verified successfully',
+        description: "Email verified successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid token',
+        description: "Invalid token",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
     },
   }),
-  verifyEmail
+  verifyEmail,
 );
 
-// Add authentication middleware for protected routes
-const authenticatedRouter = new OpenAPIHono();
-authenticatedRouter.use('*', authMiddleware);
+// Apply authentication middleware for protected routes
+router.use("/resend", authMiddleware());
+router.use("/status", authMiddleware());
 
 // Resend verification email route (authenticated)
-authenticatedRouter.openapi(
+router.openapi(
   createRoute({
-    method: 'post',
-    path: '/resend',
-    tags: ['Email Verification'],
-    summary: 'Resend verification email',
-    description: 'Resend verification email to current user',
+    method: "post",
+    path: "/resend",
+    tags: ["Email Verification"],
+    summary: "Resend verification email",
+    description: "Resend verification email to current user",
     security: [{ bearerAuth: [] }],
     responses: {
       200: {
-        description: 'Verification email sent',
+        description: "Verification email sent",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
     },
   }),
-  resendVerificationEmail
+  resendVerificationEmail,
 );
 
 // Check verification status (authenticated)
-authenticatedRouter.openapi(
+router.openapi(
   createRoute({
-    method: 'get',
-    path: '/status',
-    tags: ['Email Verification'],
-    summary: 'Check email verification status',
-    description: 'Check if current user\'s email is verified',
+    method: "get",
+    path: "/status",
+    tags: ["Email Verification"],
+    summary: "Check email verification status",
+    description: "Check if current user's email is verified",
     security: [{ bearerAuth: [] }],
     responses: {
       200: {
-        description: 'Email verification status',
+        description: "Email verification status",
         content: {
-          'application/json': {
+          "application/json": {
             schema: verificationStatusSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: responseSchema,
           },
         },
       },
     },
   }),
-  checkEmailVerificationStatus
+  checkEmailVerificationStatus,
 );
 
-// Mount authenticated routes
-router.route('/resend', authenticatedRouter);
-router.route('/status', authenticatedRouter);
-
-export default router; 
+export default router;

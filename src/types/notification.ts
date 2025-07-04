@@ -2,78 +2,78 @@
  * Notification channel types
  */
 export enum NotificationChannelType {
-  IN_APP = 'in-app',
-  EMAIL = 'email',
-  SMS = 'sms',
-  PUSH = 'push',
-  WEBSOCKET = 'websocket'
+  IN_APP = "in-app",
+  EMAIL = "email",
+  SMS = "sms",
+  PUSH = "push",
+  WEBSOCKET = "websocket",
 }
 
 /**
  * Notification type enum
  */
 export enum NotificationType {
-  INFO = 'info',
-  WARNING = 'warning',
-  ERROR = 'error',
-  SUCCESS = 'success'
+  INFO = "info",
+  WARNING = "warning",
+  ERROR = "error",
+  SUCCESS = "success",
 }
 
 /**
  * Notification priority levels
  */
 export enum NotificationPriority {
-  LOW = 'low',
-  MEDIUM = 'medium',
-  HIGH = 'high',
-  URGENT = 'urgent'
+  LOW = "low",
+  MEDIUM = "medium",
+  HIGH = "high",
+  URGENT = "urgent",
 }
 
 /**
  * Notification status enum
  */
 export enum NotificationStatus {
-  UNREAD = 'unread',
-  READ = 'read',
-  SNOOZED = 'snoozed',
-  ARCHIVED = 'archived'
+  UNREAD = "unread",
+  READ = "read",
+  SNOOZED = "snoozed",
+  ARCHIVED = "archived",
 }
 
 /**
  * Notification categories for better organization
  */
 export enum NotificationCategory {
-  SECURITY = 'security',
-  SYSTEM = 'system',
-  MARKETING = 'marketing',
-  SOCIAL = 'social',
-  UPDATES = 'updates',
-  REMINDERS = 'reminders',
-  ALERTS = 'alerts',
-  ANNOUNCEMENTS = 'announcements'
+  SECURITY = "security",
+  SYSTEM = "system",
+  MARKETING = "marketing",
+  SOCIAL = "social",
+  UPDATES = "updates",
+  REMINDERS = "reminders",
+  ALERTS = "alerts",
+  ANNOUNCEMENTS = "announcements",
 }
 
 /**
  * Notification delivery status
  */
 export enum NotificationDeliveryStatus {
-  PENDING = 'pending',
-  SCHEDULED = 'scheduled',
-  SENT = 'sent',
-  DELIVERED = 'delivered',
-  FAILED = 'failed',
-  CANCELLED = 'cancelled'
+  PENDING = "pending",
+  SCHEDULED = "scheduled",
+  SENT = "sent",
+  DELIVERED = "delivered",
+  FAILED = "failed",
+  CANCELLED = "cancelled",
 }
 
 /**
  * Digest frequency options
  */
 export enum DigestFrequency {
-  IMMEDIATE = 'immediate',
-  HOURLY = 'hourly',
-  DAILY = 'daily',
-  WEEKLY = 'weekly',
-  NEVER = 'never'
+  IMMEDIATE = "immediate",
+  HOURLY = "hourly",
+  DAILY = "daily",
+  WEEKLY = "weekly",
+  NEVER = "never",
 }
 
 /**
@@ -95,8 +95,8 @@ export interface NotificationAction {
   title: string;
   icon?: string;
   url?: string;
-  action: 'view' | 'dismiss' | 'archive' | 'custom';
-  style?: 'primary' | 'secondary' | 'danger';
+  action: "view" | "dismiss" | "archive" | "custom";
+  style?: "primary" | "secondary" | "danger";
 }
 
 /**
@@ -104,7 +104,7 @@ export interface NotificationAction {
  */
 export interface NotificationAttachment {
   id: string;
-  type: 'image' | 'file' | 'link';
+  type: "image" | "file" | "link";
   url: string;
   name: string;
   size?: number;
@@ -136,7 +136,7 @@ export interface NotificationScheduleOptions {
   scheduledFor: Date;
   timezone?: string;
   recurring?: {
-    frequency: 'daily' | 'weekly' | 'monthly';
+    frequency: "daily" | "weekly" | "monthly";
     interval: number;
     endDate?: Date;
     daysOfWeek?: number[]; // 0-6, Sunday=0
@@ -192,18 +192,24 @@ export interface BatchNotificationOptions {
 export interface NotificationPreferences {
   userId: string;
   tenantId?: string;
-  channelPreferences: Record<NotificationChannelType, {
-    enabled: boolean;
-    soundEnabled: boolean;
-    vibrationEnabled: boolean;
-    customSound?: string;
-  }>;
-  categoryPreferences: Record<NotificationCategory, {
-    enabled: boolean;
-    channels: NotificationChannelType[];
-    priority: NotificationPriority;
-    digestSettings: NotificationDigestSettings;
-  }>;
+  channelPreferences: Record<
+    NotificationChannelType,
+    {
+      enabled: boolean;
+      soundEnabled: boolean;
+      vibrationEnabled: boolean;
+      customSound?: string;
+    }
+  >;
+  categoryPreferences: Record<
+    NotificationCategory,
+    {
+      enabled: boolean;
+      channels: NotificationChannelType[];
+      priority: NotificationPriority;
+      digestSettings: NotificationDigestSettings;
+    }
+  >;
   doNotDisturb: DoNotDisturbSettings;
   globalDigest: NotificationDigestSettings;
-} 
+}

@@ -1,14 +1,22 @@
 /**
  * RBAC Analyzer Utility
- * 
+ *
  * Provides advanced analysis capabilities for role-based access control,
  * including security analysis, permission optimization, and compliance checking.
  */
 
-import { db } from '../db';
-import { roles, permissions, rolePermissions, userRoles, users, tenants, userTenants } from '../db/schema';
-import { eq, and, sql, inArray, isNull, ne, gte, count } from 'drizzle-orm';
-import { logger } from './observability';
+import { db } from "../db";
+import {
+  roles,
+  permissions,
+  rolePermissions,
+  userRoles,
+  users,
+  tenants,
+  userTenants,
+} from "../db/schema";
+import { eq, and, sql, inArray, isNull, ne } from "drizzle-orm";
+import { logger } from "./observability";
 
 export interface RoleAnalysis {
   roleId: string;
@@ -26,7 +34,7 @@ export interface PermissionAnalysis {
   permissionName: string;
   roleCount: number;
   userCount: number;
-  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  riskLevel: "low" | "medium" | "high" | "critical";
   usageFrequency: number;
   recommendations: string[];
 }
@@ -35,12 +43,12 @@ export interface SecurityReport {
   overallScore: number;
   riskFactors: Array<{
     factor: string;
-    severity: 'low' | 'medium' | 'high' | 'critical';
+    severity: "low" | "medium" | "high" | "critical";
     description: string;
     recommendation: string;
   }>;
   permissionConflicts: Array<{
-    type: 'redundant' | 'conflicting' | 'excessive';
+    type: "redundant" | "conflicting" | "excessive";
     description: string;
     affectedRoles: string[];
     affectedUsers: string[];
@@ -59,7 +67,7 @@ export interface TenantSecurityAnalysis {
   securityScore: number;
   vulnerabilities: Array<{
     type: string;
-    severity: 'low' | 'medium' | 'high' | 'critical';
+    severity: "low" | "medium" | "high" | "critical";
     description: string;
     count: number;
   }>;
@@ -75,26 +83,46 @@ export async function analyzeRoles(tenantId?: string): Promise<RoleAnalysis[]> {
       .select({
         role: roles,
         userCount: sql<number>`count(distinct ${userRoles.userId})`,
-        permissionCount: sql<number>`count(distinct ${rolePermissions.permissionId})`
+        permissionCount: sql<number>`count(distinct ${rolePermissions.permissionId})`,
       })
       .from(roles)
       .leftJoin(userRoles, eq(roles.id, userRoles.roleId))
       .leftJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
-      .groupBy(roles.id, roles.name, roles.description, roles.tenantId, roles.createdAt, roles.updatedAt, roles.createdBy, roles.updatedBy);
+      .groupBy(
+        roles.id,
+        roles.name,
+        roles.description,
+        roles.tenantId,
+        roles.createdAt,
+        roles.updatedAt,
+        roles.createdBy,
+        roles.updatedBy,
+      );
 
     if (tenantId) {
       roleQuery = roleQuery.where(eq(roles.tenantId, tenantId));
     }
 
     const roleData = await roleQuery;
-    
+
     const analysis: RoleAnalysis[] = [];
 
     for (const roleInfo of roleData) {
       const riskScore = await calculateRoleRiskScore(roleInfo.role.id);
-      const redundancyScore = await calculateRoleRedundancyScore(roleInfo.role.id, tenantId);
-      const utilizationScore = calculateRoleUtilizationScore(roleInfo.userCount, roleInfo.permissionCount);
-      const recommendations = await generateRoleRecommendations(roleInfo.role.id, riskScore, redundancyScore, utilizationScore);
+      const redundancyScore = await calculateRoleRedundancyScore(
+        roleInfo.role.id,
+        tenantId,
+      );
+      const utilizationScore = calculateRoleUtilizationScore(
+        roleInfo.userCount,
+        roleInfo.permissionCount,
+      );
+      const recommendations = await generateRoleRecommendations(
+        roleInfo.role.id,
+        riskScore,
+        redundancyScore,
+        utilizationScore,
+      );
 
       analysis.push({
         roleId: roleInfo.role.id,
@@ -104,16 +132,16 @@ export async function analyzeRoles(tenantId?: string): Promise<RoleAnalysis[]> {
         riskScore,
         redundancyScore,
         utilizationScore,
-        recommendations
+        recommendations,
       });
     }
 
     return analysis;
   } catch (error) {
-    logger.error('Error analyzing roles:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error analyzing roles:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return [];
   }
@@ -122,31 +150,57 @@ export async function analyzeRoles(tenantId?: string): Promise<RoleAnalysis[]> {
 /**
  * Analyze permissions for usage patterns and security implications
  */
-export async function analyzePermissions(tenantId?: string): Promise<PermissionAnalysis[]> {
+export async function analyzePermissions(
+  tenantId?: string,
+): Promise<PermissionAnalysis[]> {
   try {
     let permissionQuery = db
       .select({
         permission: permissions,
         roleCount: sql<number>`count(distinct ${rolePermissions.roleId})`,
-        userCount: sql<number>`count(distinct ${userRoles.userId})`
+        userCount: sql<number>`count(distinct ${userRoles.userId})`,
       })
       .from(permissions)
-      .leftJoin(rolePermissions, eq(permissions.id, rolePermissions.permissionId))
+      .leftJoin(
+        rolePermissions,
+        eq(permissions.id, rolePermissions.permissionId),
+      )
       .leftJoin(userRoles, eq(rolePermissions.roleId, userRoles.roleId))
-      .groupBy(permissions.id, permissions.name, permissions.description, permissions.tenantId, permissions.createdAt, permissions.updatedAt, permissions.createdBy, permissions.updatedBy);
+      .groupBy(
+        permissions.id,
+        permissions.name,
+        permissions.description,
+        permissions.tenantId,
+        permissions.createdAt,
+        permissions.updatedAt,
+        permissions.createdBy,
+        permissions.updatedBy,
+      );
 
     if (tenantId) {
-      permissionQuery = permissionQuery.where(eq(permissions.tenantId, tenantId));
+      permissionQuery = permissionQuery.where(
+        eq(permissions.tenantId, tenantId),
+      );
     }
 
     const permissionData = await permissionQuery;
-    
+
     const analysis: PermissionAnalysis[] = [];
 
     for (const permInfo of permissionData) {
-      const riskLevel = calculatePermissionRiskLevel(permInfo.permission.name, permInfo.userCount);
-      const usageFrequency = calculatePermissionUsageFrequency(permInfo.roleCount, permInfo.userCount);
-      const recommendations = generatePermissionRecommendations(permInfo.permission.name, riskLevel, usageFrequency);
+      const riskLevel = calculatePermissionRiskLevel(
+        permInfo.permission.name,
+        permInfo.userCount,
+      );
+      const usageFrequency = calculatePermissionUsageFrequency(
+        permInfo.roleCount,
+        permInfo.userCount,
+      );
+      const recommendations = generatePermissionRecommendations(
+        permInfo.permission.name,
+        riskLevel,
+        usageFrequency,
+      );
 
       analysis.push({
         permissionId: permInfo.permission.id,
@@ -155,16 +209,16 @@ export async function analyzePermissions(tenantId?: string): Promise<PermissionA
         userCount: permInfo.userCount || 0,
         riskLevel,
         usageFrequency,
-        recommendations
+        recommendations,
       });
     }
 
     return analysis;
   } catch (error) {
-    logger.error('Error analyzing permissions:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error analyzing permissions:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return [];
   }
@@ -173,35 +227,41 @@ export async function analyzePermissions(tenantId?: string): Promise<PermissionA
 /**
  * Generate comprehensive security report
  */
-export async function generateSecurityReport(tenantId?: string): Promise<SecurityReport> {
+export async function generateSecurityReport(
+  tenantId?: string,
+): Promise<SecurityReport> {
   try {
     const roleAnalysis = await analyzeRoles(tenantId);
     const permissionAnalysis = await analyzePermissions(tenantId);
-    
+
     const riskFactors = await identifyRiskFactors(tenantId);
     const permissionConflicts = await detectPermissionConflicts(tenantId);
     const complianceIssues = await checkCompliance(tenantId);
-    
+
     // Calculate overall security score
-    const overallScore = calculateOverallSecurityScore(roleAnalysis, permissionAnalysis, riskFactors);
+    const overallScore = calculateOverallSecurityScore(
+      roleAnalysis,
+      permissionAnalysis,
+      riskFactors,
+    );
 
     return {
       overallScore,
       riskFactors,
       permissionConflicts,
-      complianceIssues
+      complianceIssues,
     };
   } catch (error) {
-    logger.error('Error generating security report:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error generating security report:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return {
       overallScore: 0,
       riskFactors: [],
       permissionConflicts: [],
-      complianceIssues: []
+      complianceIssues: [],
     };
   }
 }
@@ -209,42 +269,45 @@ export async function generateSecurityReport(tenantId?: string): Promise<Securit
 /**
  * Analyze tenant security posture
  */
-export async function analyzeTenantSecurity(tenantId: string): Promise<TenantSecurityAnalysis> {
+export async function analyzeTenantSecurity(
+  tenantId: string,
+): Promise<TenantSecurityAnalysis> {
   try {
     const tenant = await db
       .select()
       .from(tenants)
       .where(eq(tenants.id, tenantId))
       .limit(1)
-      .then(rows => rows[0]);
+      .then((rows) => rows[0]);
 
     if (!tenant) {
-      throw new Error('Tenant not found');
+      throw new Error("Tenant not found");
     }
 
     const vulnerabilities = await identifyTenantVulnerabilities(tenantId);
     const securityScore = calculateTenantSecurityScore(vulnerabilities);
-    const recommendations = generateTenantSecurityRecommendations(vulnerabilities);
+    const recommendations =
+      generateTenantSecurityRecommendations(vulnerabilities);
 
     return {
       tenantId,
       tenantName: tenant.name,
       securityScore,
       vulnerabilities,
-      recommendations
+      recommendations,
     };
   } catch (error) {
-    logger.error('Error analyzing tenant security:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error analyzing tenant security:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return {
       tenantId,
-      tenantName: 'Unknown',
+      tenantName: "Unknown",
       securityScore: 0,
       vulnerabilities: [],
-      recommendations: []
+      recommendations: [],
     };
   }
 }
@@ -260,14 +323,23 @@ async function calculateRoleRiskScore(roleId: string): Promise<number> {
     .where(eq(rolePermissions.roleId, roleId));
 
   let riskScore = 0;
-  
+
   for (const perm of rolePerms) {
     // High-risk permissions
-    if (perm.permission.name.includes('delete') || perm.permission.name.includes('admin')) {
+    if (
+      perm.permission.name.includes("delete") ||
+      perm.permission.name.includes("admin")
+    ) {
       riskScore += 30;
-    } else if (perm.permission.name.includes('manage') || perm.permission.name.includes('create')) {
+    } else if (
+      perm.permission.name.includes("manage") ||
+      perm.permission.name.includes("create")
+    ) {
       riskScore += 20;
-    } else if (perm.permission.name.includes('update') || perm.permission.name.includes('edit')) {
+    } else if (
+      perm.permission.name.includes("update") ||
+      perm.permission.name.includes("edit")
+    ) {
       riskScore += 10;
     } else {
       riskScore += 5;
@@ -277,28 +349,33 @@ async function calculateRoleRiskScore(roleId: string): Promise<number> {
   return Math.min(riskScore, 100);
 }
 
-async function calculateRoleRedundancyScore(roleId: string, tenantId?: string): Promise<number> {
+async function calculateRoleRedundancyScore(
+  roleId: string,
+  tenantId?: string,
+): Promise<number> {
   // Get all roles with similar permissions
   const rolePerms = await db
     .select({ permissionId: rolePermissions.permissionId })
     .from(rolePermissions)
     .where(eq(rolePermissions.roleId, roleId));
 
-  const permissionIds = rolePerms.map(rp => rp.permissionId);
-  
+  const permissionIds = rolePerms.map((rp) => rp.permissionId);
+
   if (permissionIds.length === 0) return 0;
 
   // Find roles with overlapping permissions
   let similarRolesQuery = db
     .select({
       roleId: rolePermissions.roleId,
-      overlapCount: sql<number>`count(*)`
+      overlapCount: sql<number>`count(*)`,
     })
     .from(rolePermissions)
-    .where(and(
-      inArray(rolePermissions.permissionId, permissionIds),
-      ne(rolePermissions.roleId, roleId)
-    ))
+    .where(
+      and(
+        inArray(rolePermissions.permissionId, permissionIds),
+        ne(rolePermissions.roleId, roleId),
+      ),
+    )
     .groupBy(rolePermissions.roleId);
 
   if (tenantId) {
@@ -308,39 +385,48 @@ async function calculateRoleRedundancyScore(roleId: string, tenantId?: string): 
   }
 
   const similarRoles = await similarRolesQuery;
-  
-  const maxOverlap = Math.max(...similarRoles.map(sr => sr.overlapCount), 0);
+
+  const maxOverlap = Math.max(...similarRoles.map((sr) => sr.overlapCount), 0);
   return Math.min((maxOverlap / permissionIds.length) * 100, 100);
 }
 
-function calculateRoleUtilizationScore(userCount: number, permissionCount: number): number {
+function calculateRoleUtilizationScore(
+  userCount: number,
+  permissionCount: number,
+): number {
   if (permissionCount === 0) return 0;
-  
+
   // Ideal ratio: 1-10 users per role, 5-20 permissions per role
   const userRatio = Math.min(userCount / 5, 1) * 50;
   const permissionRatio = Math.min(permissionCount / 10, 1) * 50;
-  
+
   return userRatio + permissionRatio;
 }
 
 async function generateRoleRecommendations(
-  roleId: string, 
-  riskScore: number, 
-  redundancyScore: number, 
-  utilizationScore: number
+  roleId: string,
+  riskScore: number,
+  redundancyScore: number,
+  utilizationScore: number,
 ): Promise<string[]> {
   const recommendations: string[] = [];
 
   if (riskScore > 70) {
-    recommendations.push('Consider splitting this high-risk role into multiple roles with more specific permissions');
+    recommendations.push(
+      "Consider splitting this high-risk role into multiple roles with more specific permissions",
+    );
   }
-  
+
   if (redundancyScore > 60) {
-    recommendations.push('This role has significant permission overlap with other roles - consider consolidation');
+    recommendations.push(
+      "This role has significant permission overlap with other roles - consider consolidation",
+    );
   }
-  
+
   if (utilizationScore < 30) {
-    recommendations.push('This role appears underutilized - consider removing or combining with other roles');
+    recommendations.push(
+      "This role appears underutilized - consider removing or combining with other roles",
+    );
   }
 
   // Check for unused role
@@ -348,72 +434,88 @@ async function generateRoleRecommendations(
     .select({ count: sql<number>`count(*)` })
     .from(userRoles)
     .where(eq(userRoles.roleId, roleId))
-    .then(result => result[0]?.count || 0);
+    .then((result) => result[0]?.count || 0);
 
   if (userCount === 0) {
-    recommendations.push('This role is not assigned to any users - consider removing it');
+    recommendations.push(
+      "This role is not assigned to any users - consider removing it",
+    );
   }
 
   return recommendations;
 }
 
-function calculatePermissionRiskLevel(permissionName: string, userCount: number): 'low' | 'medium' | 'high' | 'critical' {
-  const criticalKeywords = ['delete', 'admin', 'superuser', 'root'];
-  const highKeywords = ['manage', 'create', 'modify', 'execute'];
-  const mediumKeywords = ['update', 'edit', 'write'];
+function calculatePermissionRiskLevel(
+  permissionName: string,
+  userCount: number,
+): "low" | "medium" | "high" | "critical" {
+  const criticalKeywords = ["delete", "admin", "superuser", "root"];
+  const highKeywords = ["manage", "create", "modify", "execute"];
+  const mediumKeywords = ["update", "edit", "write"];
 
   const lowerName = permissionName.toLowerCase();
-  
-  if (criticalKeywords.some(keyword => lowerName.includes(keyword))) {
-    return userCount > 10 ? 'critical' : 'high';
+
+  if (criticalKeywords.some((keyword) => lowerName.includes(keyword))) {
+    return userCount > 10 ? "critical" : "high";
   }
-  
-  if (highKeywords.some(keyword => lowerName.includes(keyword))) {
-    return userCount > 20 ? 'high' : 'medium';
+
+  if (highKeywords.some((keyword) => lowerName.includes(keyword))) {
+    return userCount > 20 ? "high" : "medium";
   }
-  
-  if (mediumKeywords.some(keyword => lowerName.includes(keyword))) {
-    return userCount > 50 ? 'medium' : 'low';
+
+  if (mediumKeywords.some((keyword) => lowerName.includes(keyword))) {
+    return userCount > 50 ? "medium" : "low";
   }
-  
-  return 'low';
+
+  return "low";
 }
 
-function calculatePermissionUsageFrequency(roleCount: number, userCount: number): number {
+function calculatePermissionUsageFrequency(
+  roleCount: number,
+  userCount: number,
+): number {
   // Frequency based on how many roles and users have this permission
-  return Math.min((roleCount * 10) + (userCount * 2), 100);
+  return Math.min(roleCount * 10 + userCount * 2, 100);
 }
 
 function generatePermissionRecommendations(
-  permissionName: string, 
-  riskLevel: 'low' | 'medium' | 'high' | 'critical', 
-  usageFrequency: number
+  permissionName: string,
+  riskLevel: "low" | "medium" | "high" | "critical",
+  usageFrequency: number,
 ): string[] {
   const recommendations: string[] = [];
 
-  if (riskLevel === 'critical' && usageFrequency > 70) {
-    recommendations.push('Critical permission with high usage - implement additional monitoring and approval workflows');
+  if (riskLevel === "critical" && usageFrequency > 70) {
+    recommendations.push(
+      "Critical permission with high usage - implement additional monitoring and approval workflows",
+    );
   }
-  
-  if (riskLevel === 'high' && usageFrequency > 80) {
-    recommendations.push('High-risk permission with very high usage - consider breaking down into more specific permissions');
+
+  if (riskLevel === "high" && usageFrequency > 80) {
+    recommendations.push(
+      "High-risk permission with very high usage - consider breaking down into more specific permissions",
+    );
   }
-  
+
   if (usageFrequency < 10) {
-    recommendations.push('Low usage permission - consider removing if not essential');
+    recommendations.push(
+      "Low usage permission - consider removing if not essential",
+    );
   }
 
   return recommendations;
 }
 
-async function identifyRiskFactors(tenantId?: string): Promise<SecurityReport['riskFactors']> {
-  const riskFactors: SecurityReport['riskFactors'] = [];
+async function identifyRiskFactors(
+  tenantId?: string,
+): Promise<SecurityReport["riskFactors"]> {
+  const riskFactors: SecurityReport["riskFactors"] = [];
 
   // Check for overprivileged users
   let overprivilegedQuery = db
     .select({
       userId: userRoles.userId,
-      roleCount: sql<number>`count(*)`
+      roleCount: sql<number>`count(*)`,
     })
     .from(userRoles)
     .groupBy(userRoles.userId)
@@ -426,13 +528,14 @@ async function identifyRiskFactors(tenantId?: string): Promise<SecurityReport['r
   }
 
   const overprivileged = await overprivilegedQuery;
-  
+
   if (overprivileged.length > 0) {
     riskFactors.push({
-      factor: 'Overprivileged Users',
-      severity: 'high',
+      factor: "Overprivileged Users",
+      severity: "high",
       description: `${overprivileged.length} users have more than 5 roles assigned`,
-      recommendation: 'Review user role assignments and consolidate where possible'
+      recommendation:
+        "Review user role assignments and consolidate where possible",
     });
   }
 
@@ -440,7 +543,9 @@ async function identifyRiskFactors(tenantId?: string): Promise<SecurityReport['r
   let adminPermsQuery = db
     .select({ count: sql<number>`count(*)` })
     .from(permissions)
-    .where(sql`lower(${permissions.name}) like '%admin%' OR lower(${permissions.name}) like '%delete%'`);
+    .where(
+      sql`lower(${permissions.name}) like '%admin%' OR lower(${permissions.name}) like '%delete%'`,
+    );
 
   if (tenantId) {
     adminPermsQuery = adminPermsQuery.where(eq(permissions.tenantId, tenantId));
@@ -451,25 +556,27 @@ async function identifyRiskFactors(tenantId?: string): Promise<SecurityReport['r
 
   if (adminPermsCount > 10) {
     riskFactors.push({
-      factor: 'Excessive Administrative Permissions',
-      severity: 'medium',
+      factor: "Excessive Administrative Permissions",
+      severity: "medium",
       description: `${adminPermsCount} administrative permissions detected`,
-      recommendation: 'Review and consolidate administrative permissions'
+      recommendation: "Review and consolidate administrative permissions",
     });
   }
 
   return riskFactors;
 }
 
-async function detectPermissionConflicts(tenantId?: string): Promise<SecurityReport['permissionConflicts']> {
-  const conflicts: SecurityReport['permissionConflicts'] = [];
+async function detectPermissionConflicts(
+  tenantId?: string,
+): Promise<SecurityReport["permissionConflicts"]> {
+  const conflicts: SecurityReport["permissionConflicts"] = [];
 
   // Find roles with conflicting permissions (e.g., both read and delete)
   let conflictQuery = db
     .select({
       roleId: roles.id,
       roleName: roles.name,
-      permissions: sql<string>`string_agg(${permissions.name}, ',')`
+      permissions: sql<string>`string_agg(${permissions.name}, ',')`,
     })
     .from(roles)
     .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
@@ -483,16 +590,19 @@ async function detectPermissionConflicts(tenantId?: string): Promise<SecurityRep
   const rolePerms = await conflictQuery;
 
   for (const role of rolePerms) {
-    const permList = role.permissions.split(',');
-    const hasRead = permList.some(p => p.toLowerCase().includes('read') || p.toLowerCase().includes('view'));
-    const hasDelete = permList.some(p => p.toLowerCase().includes('delete'));
-    
+    const permList = role.permissions.split(",");
+    const hasRead = permList.some(
+      (p) =>
+        p.toLowerCase().includes("read") || p.toLowerCase().includes("view"),
+    );
+    const hasDelete = permList.some((p) => p.toLowerCase().includes("delete"));
+
     if (hasRead && hasDelete && permList.length > 10) {
       conflicts.push({
-        type: 'excessive',
+        type: "excessive",
         description: `Role ${role.roleName} has both read and delete permissions with ${permList.length} total permissions`,
         affectedRoles: [role.roleName],
-        affectedUsers: [] // Would need additional query to get users
+        affectedUsers: [], // Would need additional query to get users
       });
     }
   }
@@ -500,14 +610,16 @@ async function detectPermissionConflicts(tenantId?: string): Promise<SecurityRep
   return conflicts;
 }
 
-async function checkCompliance(tenantId?: string): Promise<SecurityReport['complianceIssues']> {
-  const issues: SecurityReport['complianceIssues'] = [];
+async function checkCompliance(
+  tenantId?: string,
+): Promise<SecurityReport["complianceIssues"]> {
+  const issues: SecurityReport["complianceIssues"] = [];
 
   // Check for principle of least privilege violations
   let highPrivilegeQuery = db
     .select({
       userId: userRoles.userId,
-      permissionCount: sql<number>`count(distinct ${rolePermissions.permissionId})`
+      permissionCount: sql<number>`count(distinct ${rolePermissions.permissionId})`,
     })
     .from(userRoles)
     .innerJoin(rolePermissions, eq(userRoles.roleId, rolePermissions.roleId))
@@ -524,10 +636,10 @@ async function checkCompliance(tenantId?: string): Promise<SecurityReport['compl
 
   if (highPrivilegeUsers.length > 0) {
     issues.push({
-      standard: 'Principle of Least Privilege',
+      standard: "Principle of Least Privilege",
       issue: `${highPrivilegeUsers.length} users have more than 20 permissions`,
-      severity: 'medium',
-      remediation: 'Review user permissions and remove unnecessary access'
+      severity: "medium",
+      remediation: "Review user permissions and remove unnecessary access",
     });
   }
 
@@ -535,33 +647,35 @@ async function checkCompliance(tenantId?: string): Promise<SecurityReport['compl
 }
 
 function calculateOverallSecurityScore(
-  roleAnalysis: RoleAnalysis[], 
-  permissionAnalysis: PermissionAnalysis[], 
-  riskFactors: SecurityReport['riskFactors']
+  roleAnalysis: RoleAnalysis[],
+  permissionAnalysis: PermissionAnalysis[],
+  riskFactors: SecurityReport["riskFactors"],
 ): number {
   let score = 100;
 
   // Deduct points for high-risk roles
-  const highRiskRoles = roleAnalysis.filter(r => r.riskScore > 70);
+  const highRiskRoles = roleAnalysis.filter((r) => r.riskScore > 70);
   score -= highRiskRoles.length * 5;
 
   // Deduct points for critical permissions
-  const criticalPerms = permissionAnalysis.filter(p => p.riskLevel === 'critical');
+  const criticalPerms = permissionAnalysis.filter(
+    (p) => p.riskLevel === "critical",
+  );
   score -= criticalPerms.length * 10;
 
   // Deduct points for risk factors
   for (const factor of riskFactors) {
     switch (factor.severity) {
-      case 'critical':
+      case "critical":
         score -= 20;
         break;
-      case 'high':
+      case "high":
         score -= 15;
         break;
-      case 'medium':
+      case "medium":
         score -= 10;
         break;
-      case 'low':
+      case "low":
         score -= 5;
         break;
     }
@@ -570,8 +684,10 @@ function calculateOverallSecurityScore(
   return Math.max(score, 0);
 }
 
-async function identifyTenantVulnerabilities(tenantId: string): Promise<TenantSecurityAnalysis['vulnerabilities']> {
-  const vulnerabilities: TenantSecurityAnalysis['vulnerabilities'] = [];
+async function identifyTenantVulnerabilities(
+  tenantId: string,
+): Promise<TenantSecurityAnalysis["vulnerabilities"]> {
+  const vulnerabilities: TenantSecurityAnalysis["vulnerabilities"] = [];
 
   // Check for inactive users with active roles
   const inactiveUsersWithRoles = await db
@@ -579,19 +695,16 @@ async function identifyTenantVulnerabilities(tenantId: string): Promise<TenantSe
     .from(userRoles)
     .innerJoin(users, eq(userRoles.userId, users.id))
     .innerJoin(userTenants, eq(users.id, userTenants.userId))
-    .where(and(
-      eq(userTenants.tenantId, tenantId),
-      eq(users.active, false)
-    ));
+    .where(and(eq(userTenants.tenantId, tenantId), eq(users.active, false)));
 
   const inactiveCount = inactiveUsersWithRoles[0]?.count || 0;
-  
+
   if (inactiveCount > 0) {
     vulnerabilities.push({
-      type: 'Inactive Users with Active Roles',
-      severity: 'medium',
-      description: 'Inactive users still have role assignments',
-      count: inactiveCount
+      type: "Inactive Users with Active Roles",
+      severity: "medium",
+      description: "Inactive users still have role assignments",
+      count: inactiveCount,
     });
   }
 
@@ -600,52 +713,65 @@ async function identifyTenantVulnerabilities(tenantId: string): Promise<TenantSe
     .select({ count: sql<number>`count(*)` })
     .from(roles)
     .leftJoin(userRoles, eq(roles.id, userRoles.roleId))
-    .where(and(
-      eq(roles.tenantId, tenantId),
-      isNull(userRoles.roleId)
-    ));
+    .where(and(eq(roles.tenantId, tenantId), isNull(userRoles.roleId)));
 
   const emptyRolesCount = emptyRoles[0]?.count || 0;
-  
+
   if (emptyRolesCount > 0) {
     vulnerabilities.push({
-      type: 'Unused Roles',
-      severity: 'low',
-      description: 'Roles exist without any assigned users',
-      count: emptyRolesCount
+      type: "Unused Roles",
+      severity: "low",
+      description: "Roles exist without any assigned users",
+      count: emptyRolesCount,
     });
   }
 
   return vulnerabilities;
 }
 
-function calculateTenantSecurityScore(vulnerabilities: TenantSecurityAnalysis['vulnerabilities']): number {
+function calculateTenantSecurityScore(
+  vulnerabilities: TenantSecurityAnalysis["vulnerabilities"],
+): number {
   let score = 100;
 
   for (const vuln of vulnerabilities) {
-    const impact = vuln.count * (vuln.severity === 'critical' ? 5 : vuln.severity === 'high' ? 3 : vuln.severity === 'medium' ? 2 : 1);
+    const impact =
+      vuln.count *
+      (vuln.severity === "critical"
+        ? 5
+        : vuln.severity === "high"
+          ? 3
+          : vuln.severity === "medium"
+            ? 2
+            : 1);
     score -= impact;
   }
 
   return Math.max(score, 0);
 }
 
-function generateTenantSecurityRecommendations(vulnerabilities: TenantSecurityAnalysis['vulnerabilities']): string[] {
+function generateTenantSecurityRecommendations(
+  vulnerabilities: TenantSecurityAnalysis["vulnerabilities"],
+): string[] {
   const recommendations: string[] = [];
 
   for (const vuln of vulnerabilities) {
     switch (vuln.type) {
-      case 'Inactive Users with Active Roles':
-        recommendations.push('Remove role assignments from inactive users');
+      case "Inactive Users with Active Roles":
+        recommendations.push("Remove role assignments from inactive users");
         break;
-      case 'Unused Roles':
-        recommendations.push('Review and remove unused roles to reduce attack surface');
+      case "Unused Roles":
+        recommendations.push(
+          "Review and remove unused roles to reduce attack surface",
+        );
         break;
     }
   }
 
   if (recommendations.length === 0) {
-    recommendations.push('Security posture is good - continue regular monitoring');
+    recommendations.push(
+      "Security posture is good - continue regular monitoring",
+    );
   }
 
   return recommendations;
@@ -655,7 +781,9 @@ function generateTenantSecurityRecommendations(vulnerabilities: TenantSecurityAn
  * String similarity calculation using Levenshtein distance
  */
 export function calculateSimilarity(str1: string, str2: string): number {
-  const matrix = Array(str2.length + 1).fill(null).map(() => Array(str1.length + 1).fill(null));
+  const matrix = Array(str2.length + 1)
+    .fill(null)
+    .map(() => Array(str1.length + 1).fill(null));
 
   for (let i = 0; i <= str1.length; i++) {
     matrix[0][i] = i;
@@ -671,7 +799,7 @@ export function calculateSimilarity(str1: string, str2: string): number {
       matrix[j][i] = Math.min(
         matrix[j][i - 1] + 1,
         matrix[j - 1][i] + 1,
-        matrix[j - 1][i - 1] + indicator
+        matrix[j - 1][i - 1] + indicator,
       );
     }
   }
@@ -683,17 +811,19 @@ export function calculateSimilarity(str1: string, str2: string): number {
 /**
  * Find similar roles based on name and permissions
  */
-export async function findSimilarRoles(tenantId?: string): Promise<Array<{
-  role1: string;
-  role2: string;
-  similarity: number;
-  type: 'name' | 'permissions' | 'both';
-}>> {
+export async function findSimilarRoles(tenantId?: string): Promise<
+  Array<{
+    role1: string;
+    role2: string;
+    similarity: number;
+    type: "name" | "permissions" | "both";
+  }>
+> {
   try {
     let rolesQuery = db
       .select({
         id: roles.id,
-        name: roles.name
+        name: roles.name,
       })
       .from(roles);
 
@@ -706,20 +836,23 @@ export async function findSimilarRoles(tenantId?: string): Promise<Array<{
       role1: string;
       role2: string;
       similarity: number;
-      type: 'name' | 'permissions' | 'both';
+      type: "name" | "permissions" | "both";
     }> = [];
 
     // Compare role names
     for (let i = 0; i < rolesList.length; i++) {
       for (let j = i + 1; j < rolesList.length; j++) {
-        const nameSimilarity = calculateSimilarity(rolesList[i].name, rolesList[j].name);
-        
+        const nameSimilarity = calculateSimilarity(
+          rolesList[i].name,
+          rolesList[j].name,
+        );
+
         if (nameSimilarity > 0.7) {
           similarities.push({
             role1: rolesList[i].name,
             role2: rolesList[j].name,
             similarity: nameSimilarity,
-            type: 'name'
+            type: "name",
           });
         }
       }
@@ -727,11 +860,11 @@ export async function findSimilarRoles(tenantId?: string): Promise<Array<{
 
     return similarities;
   } catch (error) {
-    logger.error('Error finding similar roles:', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error finding similar roles:", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return [];
   }
-} 
+}

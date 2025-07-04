@@ -1,5 +1,5 @@
-import * as permissionService from '../services/permission.service';
-import { logger } from './observability';
+import * as permissionService from "../services/permission.service";
+import { logger } from "./observability";
 
 /**
  * Permission check result with details
@@ -25,111 +25,117 @@ export async function checkResourceAccess(
   resource: string,
   action: string,
   context: Record<string, any> = {},
-  tenantId?: string
+  tenantId?: string,
 ): Promise<PermissionCheckResult> {
   try {
     // Build permission strings to check
     const permissionsToCheck = [
-      `${resource}:${action}`,        // e.g., "files:read"
-      `${resource}:admin`,            // Resource admin can do anything
-      `admin:${resource}`,            // Alternative admin syntax
-      'admin:all'                     // Superadmin can do anything
+      `${resource}:${action}`, // e.g., "files:read"
+      `${resource}:admin`, // Resource admin can do anything
+      `admin:${resource}`, // Alternative admin syntax
+      "admin:all", // Superadmin can do anything
     ];
-    
+
     // Check if user has any of these permissions directly
     const hasDirectPermission = await permissionService.userHasAnyPermission(
-      userId, 
-      permissionsToCheck, 
-      tenantId
+      userId,
+      permissionsToCheck,
+      tenantId,
     );
-    
+
     if (hasDirectPermission) {
       // Get the specific permissions the user has
-      const allUserPermissions = await permissionService.getAllPermissionsForUser(userId, tenantId);
+      const allUserPermissions =
+        await permissionService.getAllPermissionsForUser(userId, tenantId);
       const matchingPermissions = allUserPermissions
-        .filter(p => permissionsToCheck.some(perm => 
-          permissionService.permissionMatchesPattern(perm, p.name)
-        ))
-        .map(p => p.name);
-      
+        .filter((p) =>
+          permissionsToCheck.some((perm) =>
+            permissionService.permissionMatchesPattern(perm, p.name),
+          ),
+        )
+        .map((p) => p.name);
+
       return {
         granted: true,
-        reason: 'direct_permission',
-        permissions: matchingPermissions
+        reason: "direct_permission",
+        permissions: matchingPermissions,
       };
     }
-    
+
     // Check for conditional permissions
-    const hasConditionalPermission = await permissionService.userHasConditionalPermission(
-      userId,
-      `${resource}:${action}`,
-      context,
-      tenantId
-    );
-    
+    const hasConditionalPermission =
+      await permissionService.userHasConditionalPermission(
+        userId,
+        `${resource}:${action}`,
+        context,
+        tenantId,
+      );
+
     if (hasConditionalPermission) {
       return {
         granted: true,
-        reason: 'conditional_permission'
+        reason: "conditional_permission",
       };
     }
-    
+
     // Check for role-based access
     const userRoles = await permissionService.getUserRoles(userId);
-    
+
     // Check for specific roles that might grant access
-    const adminRoles = ['admin', 'superadmin', `${resource}_admin`];
-    const hasAdminRole = userRoles.some((role: string) => adminRoles.includes(role.toLowerCase()));
-    
+    const adminRoles = ["admin", "superadmin", `${resource}_admin`];
+    const hasAdminRole = userRoles.some((role: string) =>
+      adminRoles.includes(role.toLowerCase()),
+    );
+
     if (hasAdminRole) {
-      const matchingRoles = userRoles.filter((role: string) => 
-        adminRoles.includes(role.toLowerCase())
+      const matchingRoles = userRoles.filter((role: string) =>
+        adminRoles.includes(role.toLowerCase()),
       );
-      
+
       return {
         granted: true,
-        reason: 'admin_role',
-        roles: matchingRoles
+        reason: "admin_role",
+        roles: matchingRoles,
       };
     }
-    
+
     // Check for ownership-based access
-    if (context['ownerId'] && context['ownerId'] === userId) {
+    if (context["ownerId"] && context["ownerId"] === userId) {
       // Check if owner permission exists
       const ownershipPermission = `${resource}:${action}:own`;
       const hasOwnerPermission = await permissionService.userHasPermission(
         userId,
         ownershipPermission,
-        tenantId
+        tenantId,
       );
-      
+
       if (hasOwnerPermission) {
         return {
           granted: true,
-          reason: 'ownership',
-          permissions: [ownershipPermission]
+          reason: "ownership",
+          permissions: [ownershipPermission],
         };
       }
     }
-    
+
     // Access denied
     return {
       granted: false,
-      reason: 'no_permission'
+      reason: "no_permission",
     };
   } catch (error) {
-    logger.error('Error checking resource access', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking resource access", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
       userId,
       resource,
       action,
-      tenantId
+      tenantId,
     });
-    
+
     return {
       granted: false,
-      reason: 'error'
+      reason: "error",
     };
   }
 }
@@ -148,43 +154,31 @@ export async function checkCrossUserAccess(
   ownerId: string,
   resource: string,
   action: string,
-  tenantId?: string
+  tenantId?: string,
 ): Promise<PermissionCheckResult> {
   // If the user is the owner, use simple ownership check
   if (userId === ownerId) {
-    return checkResourceAccess(
-      userId,
-      resource,
-      action,
-      { ownerId },
-      tenantId
-    );
+    return checkResourceAccess(userId, resource, action, { ownerId }, tenantId);
   }
-  
+
   // Check for cross-user permissions
   const crossUserPermission = `${resource}:${action}:others`;
   const hasCrossUserPermission = await permissionService.userHasPermission(
     userId,
     crossUserPermission,
-    tenantId
+    tenantId,
   );
-  
+
   if (hasCrossUserPermission) {
     return {
       granted: true,
-      reason: 'cross_user_permission',
-      permissions: [crossUserPermission]
+      reason: "cross_user_permission",
+      permissions: [crossUserPermission],
     };
   }
-  
+
   // Check for admin permissions as fallback
-  return checkResourceAccess(
-    userId,
-    resource,
-    action,
-    { ownerId },
-    tenantId
-  );
+  return checkResourceAccess(userId, resource, action, { ownerId }, tenantId);
 }
 
 /**
@@ -201,52 +195,46 @@ export async function checkCrossTenantAccess(
   userTenantId: string,
   resourceTenantId: string,
   resource: string,
-  action: string
+  action: string,
 ): Promise<PermissionCheckResult> {
   // If same tenant, use regular permission check
   if (userTenantId === resourceTenantId) {
-    return checkResourceAccess(
-      userId,
-      resource,
-      action,
-      {},
-      userTenantId
-    );
+    return checkResourceAccess(userId, resource, action, {}, userTenantId);
   }
-  
+
   // Check for cross-tenant permissions
   const crossTenantPermission = `${resource}:${action}:cross-tenant`;
   const hasCrossTenantPermission = await permissionService.userHasPermission(
     userId,
     crossTenantPermission,
-    userTenantId
+    userTenantId,
   );
-  
+
   if (hasCrossTenantPermission) {
     return {
       granted: true,
-      reason: 'cross_tenant_permission',
-      permissions: [crossTenantPermission]
+      reason: "cross_tenant_permission",
+      permissions: [crossTenantPermission],
     };
   }
-  
+
   // Check for global admin as fallback
   const isGlobalAdmin = await permissionService.userHasPermission(
     userId,
-    'admin:all',
-    userTenantId
+    "admin:all",
+    userTenantId,
   );
-  
+
   if (isGlobalAdmin) {
     return {
       granted: true,
-      reason: 'global_admin',
-      permissions: ['admin:all']
+      reason: "global_admin",
+      permissions: ["admin:all"],
     };
   }
-  
+
   return {
     granted: false,
-    reason: 'cross_tenant_denied'
+    reason: "cross_tenant_denied",
   };
-} 
+}

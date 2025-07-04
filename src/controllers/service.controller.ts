@@ -1,8 +1,7 @@
-import type { Context } from 'hono';
-import { HTTPException } from 'hono/http-exception';
-import { ServiceService } from '../services/service.service';
-import { logger } from '../utils/observability/logger';
-import { validateRequest } from '../utils/validator';
+import type { Context } from "hono";
+import { ServiceService } from "../services/service.service";
+import { logger } from "../utils/observability/logger";
+import { validateRequestAndThrow } from "../utils/validator";
 import {
   serviceSchema,
   updateServiceSchema,
@@ -12,7 +11,14 @@ import {
   servicesResponseSchema,
   categoriesResponseSchema,
   errorResponseSchema,
-} from '../schemas/service.schema';
+} from "../schemas/service.schema";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+  createdResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
 
 const serviceService = new ServiceService();
 
@@ -21,15 +27,22 @@ const serviceService = new ServiceService();
  */
 export async function getServices(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
-    const category = c.req.query('category');
-    const status = c.req.query('status');
-    const orderBy = c.req.query('orderBy') as 'name' | 'order' | 'createdAt' | undefined;
-    const orderDirection = c.req.query('orderDirection') as 'asc' | 'desc' | undefined;
+    const category = c.req.query("category");
+    const status = c.req.query("status");
+    const orderBy = c.req.query("orderBy") as
+      | "name"
+      | "order"
+      | "createdAt"
+      | undefined;
+    const orderDirection = c.req.query("orderDirection") as
+      | "asc"
+      | "desc"
+      | undefined;
 
     const services = await serviceService.getServices(tenantId, {
       category,
@@ -38,164 +51,9 @@ export async function getServices(c: Context) {
       orderDirection,
     });
 
-    return c.json({
-      success: true,
-      data: services,
-    });
+    return successResponse(c, services);
   } catch (error) {
-    logger.error('Error getting services', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get services' });
-  }
-}
-
-/**
- * Get service by ID
- */
-export async function getServiceById(c: Context) {
-  try {
-    const id = c.req.param('id');
-    
-    const service = await serviceService.getServiceById(id);
-    
-    if (!service) {
-      throw new HTTPException(404, { message: 'Service not found' });
-    }
-
-    return c.json({
-      success: true,
-      data: service,
-    });
-  } catch (error) {
-    logger.error('Error getting service by ID', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to get service' });
-  }
-}
-
-/**
- * Create a new service
- */
-export async function createService(c: Context) {
-  try {
-    const tenantId = c.get('tenant')?.id;
-    if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
-    }
-
-    const { success, data, error } = await validateRequest(c, serviceSchema);
-    if (!success || !data) {
-      const errorMessage = error instanceof Error ? error.message : 
-                          error && 'message' in error ? error.message : 
-                          'Validation failed';
-      throw new HTTPException(400, { message: errorMessage });
-    }
-
-    const service = await serviceService.createService(tenantId, data);
-    
-    if (!service) {
-      throw new HTTPException(500, { message: 'Failed to create service' });
-    }
-
-    return c.json({
-      success: true,
-      data: service,
-    }, 201);
-  } catch (error) {
-    logger.error('Error creating service', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to create service' });
-  }
-}
-
-/**
- * Update a service
- */
-export async function updateService(c: Context) {
-  try {
-    const id = c.req.param('id');
-    
-    const { success, data, error } = await validateRequest(c, updateServiceSchema);
-    if (!success || !data) {
-      const errorMessage = error instanceof Error ? error.message : 
-                          error && 'message' in error ? error.message : 
-                          'Validation failed';
-      throw new HTTPException(400, { message: errorMessage });
-    }
-
-    const service = await serviceService.updateService(id, data);
-    
-    if (!service) {
-      throw new HTTPException(404, { message: 'Service not found' });
-    }
-
-    return c.json({
-      success: true,
-      data: service,
-    });
-  } catch (error) {
-    logger.error('Error updating service', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to update service' });
-  }
-}
-
-/**
- * Delete a service
- */
-export async function deleteService(c: Context) {
-  try {
-    const id = c.req.param('id');
-    
-    const success = await serviceService.deleteService(id);
-    
-    if (!success) {
-      throw new HTTPException(404, { message: 'Service not found' });
-    }
-
-    return c.json({
-      success: true,
-      message: 'Service deleted successfully',
-    });
-  } catch (error) {
-    logger.error('Error deleting service', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to delete service' });
+    return handleControllerError(c, error, "services");
   }
 }
 
@@ -204,28 +62,126 @@ export async function deleteService(c: Context) {
  */
 export async function getServiceCategories(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
     const categories = await serviceService.getServiceCategories(tenantId);
 
-    return c.json({
-      success: true,
-      data: categories,
-    });
+    return successResponse(c, categories);
   } catch (error) {
-    logger.error('Error getting service categories', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
+    return handleControllerError(c, error, "service categories");
+  }
+}
 
-    if (error instanceof HTTPException) {
-      throw error;
+/**
+ * Get service by ID
+ */
+export async function getServiceById(c: Context) {
+  try {
+    const id = c.req.param("id");
+    const tenantId = c.get("tenant")?.id;
+
+    if (!tenantId) {
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
-    throw new HTTPException(500, { message: 'Failed to get service categories' });
+    const service = await serviceService.getServiceById(id);
+
+    if (!service) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    // Verify tenant ownership
+    if (service.tenantId !== tenantId) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    return successResponse(c, service);
+  } catch (error) {
+    return handleControllerError(c, error, "service");
+  }
+}
+
+/**
+ * Create a new service
+ */
+export async function createService(c: Context) {
+  try {
+    const data = await validateRequestAndThrow(c, createServiceSchema);
+    const tenantId = c.get("tenant")?.id;
+
+    if (!tenantId) {
+      return errorResponse(c, "Tenant ID is required", 400);
+    }
+
+    const service = await serviceService.createService(tenantId, data);
+
+    return createdResponse(c, service);
+  } catch (error) {
+    return handleControllerError(c, error, "service creation");
+  }
+}
+
+/**
+ * Update a service
+ */
+export async function updateService(c: Context) {
+  try {
+    const id = c.req.param("id");
+    const data = await validateRequestAndThrow(c, updateServiceSchema);
+    const tenantId = c.get("tenant")?.id;
+
+    if (!tenantId) {
+      return errorResponse(c, "Tenant ID is required", 400);
+    }
+
+    // Verify service exists and belongs to tenant
+    const existingService = await serviceService.getServiceById(id);
+    if (!existingService || existingService.tenantId !== tenantId) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    const service = await serviceService.updateService(id, data);
+
+    if (!service) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    return successResponse(c, service);
+  } catch (error) {
+    return handleControllerError(c, error, "service update");
+  }
+}
+
+/**
+ * Delete a service
+ */
+export async function deleteService(c: Context) {
+  try {
+    const id = c.req.param("id");
+    const tenantId = c.get("tenant")?.id;
+
+    if (!tenantId) {
+      return errorResponse(c, "Tenant ID is required", 400);
+    }
+
+    // Verify service exists and belongs to tenant
+    const existingService = await serviceService.getServiceById(id);
+    if (!existingService || existingService.tenantId !== tenantId) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    const success = await serviceService.deleteService(id);
+
+    if (!success) {
+      return notFoundResponse(c, "Service not found");
+    }
+
+    return successResponse(c, { message: "Service deleted successfully" });
+  } catch (error) {
+    return handleControllerError(c, error, "service deletion");
   }
 }
 
@@ -234,27 +190,17 @@ export async function getServiceCategories(c: Context) {
  */
 export async function seedDefaultServices(c: Context) {
   try {
-    const tenantId = c.get('tenant')?.id;
+    const tenantId = c.get("tenant")?.id;
     if (!tenantId) {
-      throw new HTTPException(400, { message: 'Tenant ID is required' });
+      return errorResponse(c, "Tenant ID is required", 400);
     }
 
     await serviceService.seedDefaultServices(tenantId);
 
-    return c.json({
-      success: true,
-      message: 'Default services seeded successfully',
+    return successResponse(c, {
+      message: "Default services seeded successfully",
     });
   } catch (error) {
-    logger.error('Error seeding default services', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-
-    throw new HTTPException(500, { message: 'Failed to seed default services' });
+    return handleControllerError(c, error, "default services seeding");
   }
-} 
+}

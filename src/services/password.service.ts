@@ -1,12 +1,15 @@
-import { hash, compare } from 'bcrypt';
-import { db } from '../db';
-import { users, passwordResetTokens } from '../db/schema';
-import { eq, and, gt } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
-import { env } from '../config/env';
-import { logger } from '../utils/observability';
-import { sendEmail } from '../utils/email';
-import { isPasswordBreached, calculatePasswordEntropy } from '../utils/passwordSecurity';
+import { hash, compare } from "bcrypt";
+import { db } from "../db";
+import { users, passwordResetTokens } from "../db/schema";
+import { eq, and, gt } from "drizzle-orm";
+import { nanoid } from "nanoid";
+import { env } from "../config/env";
+import { logger } from "../utils/observability";
+import { sendEmail } from "../utils/email";
+import {
+  isPasswordBreached,
+  calculatePasswordEntropy,
+} from "../utils/passwordSecurity";
 
 // Default password policy
 const PASSWORD_POLICY = {
@@ -27,60 +30,66 @@ const PASSWORD_POLICY = {
  * Validate a password against the policy
  */
 export async function validatePassword(
-  password: string, 
-  customPolicy?: Partial<typeof PASSWORD_POLICY>
+  password: string,
+  customPolicy?: Partial<typeof PASSWORD_POLICY>,
 ): Promise<{ valid: boolean; errors: string[] }> {
   const policy = { ...PASSWORD_POLICY, ...customPolicy };
   const errors: string[] = [];
-  
+
   // Check minimum length
   if (password.length < policy.minLength) {
-    errors.push(`Password must be at least ${policy.minLength} characters long`);
+    errors.push(
+      `Password must be at least ${policy.minLength} characters long`,
+    );
   }
-  
+
   // Check for uppercase letters
   if (policy.requireUppercase && !/[A-Z]/.test(password)) {
-    errors.push('Password must contain at least one uppercase letter');
+    errors.push("Password must contain at least one uppercase letter");
   }
-  
+
   // Check for lowercase letters
   if (policy.requireLowercase && !/[a-z]/.test(password)) {
-    errors.push('Password must contain at least one lowercase letter');
+    errors.push("Password must contain at least one lowercase letter");
   }
-  
+
   // Check for numbers
   if (policy.requireNumbers && !/[0-9]/.test(password)) {
-    errors.push('Password must contain at least one number');
+    errors.push("Password must contain at least one number");
   }
-  
+
   // Check for special characters
   if (policy.requireSpecialChars && !/[^A-Za-z0-9]/.test(password)) {
-    errors.push('Password must contain at least one special character');
+    errors.push("Password must contain at least one special character");
   }
-  
+
   // Check password entropy
   if (policy.minEntropy > 0) {
     const entropy = calculatePasswordEntropy(password);
     if (entropy < policy.minEntropy) {
-      errors.push(`Password is not complex enough. Try using a longer password with a mix of character types.`);
+      errors.push(
+        `Password is not complex enough. Try using a longer password with a mix of character types.`,
+      );
     }
   }
-  
+
   // Check if password has been breached
   if (policy.checkBreachedPasswords) {
     try {
       const isBreached = await isPasswordBreached(password);
       if (isBreached) {
-        errors.push('This password has been found in a data breach. Please choose a different password.');
+        errors.push(
+          "This password has been found in a data breach. Please choose a different password.",
+        );
       }
     } catch (error) {
-      logger.error('Error checking password breach status', {
-        error: error instanceof Error ? error.message : 'Unknown error',
+      logger.error("Error checking password breach status", {
+        error: error instanceof Error ? error.message : "Unknown error",
       });
       // Don't fail validation if the breach check fails
     }
   }
-  
+
   return {
     valid: errors.length === 0,
     errors,
@@ -97,7 +106,10 @@ export async function hashPassword(password: string): Promise<string> {
 /**
  * Verify a password
  */
-export async function verifyPassword(password: string, hashedPassword: string): Promise<boolean> {
+export async function verifyPassword(
+  password: string,
+  hashedPassword: string,
+): Promise<boolean> {
   return compare(password, hashedPassword);
 }
 
@@ -106,10 +118,10 @@ export async function verifyPassword(password: string, hashedPassword: string): 
  */
 export async function isPasswordChangeRequired(
   userId: string,
-  customPolicy?: Partial<typeof PASSWORD_POLICY>
+  customPolicy?: Partial<typeof PASSWORD_POLICY>,
 ): Promise<boolean> {
   const policy = { ...PASSWORD_POLICY, ...customPolicy };
-  
+
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
     columns: {
@@ -117,26 +129,26 @@ export async function isPasswordChangeRequired(
       passwordResetRequired: true,
     },
   });
-  
+
   if (!user) {
     return false;
   }
-  
+
   // Check if password reset is explicitly required
   if (user.passwordResetRequired) {
     return true;
   }
-  
+
   // Check password age if maxAge is set
   if (policy.maxAge > 0 && user.passwordChangedAt) {
     const maxAgeDate = new Date();
     maxAgeDate.setDate(maxAgeDate.getDate() - policy.maxAge);
-    
+
     if (user.passwordChangedAt < maxAgeDate) {
       return true;
     }
   }
-  
+
   return false;
 }
 
@@ -144,35 +156,35 @@ export async function isPasswordChangeRequired(
  * Record a failed login attempt
  */
 export async function recordFailedLoginAttempt(
-  email: string, 
+  email: string,
   ipAddress?: string,
-  customPolicy?: Partial<typeof PASSWORD_POLICY>
+  customPolicy?: Partial<typeof PASSWORD_POLICY>,
 ): Promise<{ locked: boolean; attemptsLeft: number }> {
   const policy = { ...PASSWORD_POLICY, ...customPolicy };
-  
+
   try {
     // Find user by email
     const user = await db.query.users.findFirst({
       where: eq(users.email, email),
     });
-    
+
     if (!user) {
       // Return fake response to prevent user enumeration
       return { locked: false, attemptsLeft: policy.lockoutThreshold - 1 };
     }
-    
+
     // Check if account is already locked
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       return { locked: true, attemptsLeft: 0 };
     }
-    
+
     // Increment failed attempts
     const failedAttempts = (user.failedLoginAttempts || 0) + 1;
     const updateData: any = {
       failedLoginAttempts: failedAttempts,
       lastFailedLoginAt: new Date(),
     };
-    
+
     // Lock account if threshold reached
     let locked = false;
     if (failedAttempts >= policy.lockoutThreshold) {
@@ -181,22 +193,20 @@ export async function recordFailedLoginAttempt(
       updateData.lockedUntil = lockoutTime;
       locked = true;
     }
-    
+
     // Update user record
-    await db.update(users)
-      .set(updateData)
-      .where(eq(users.id, user.id));
-    
+    await db.update(users).set(updateData).where(eq(users.id, user.id));
+
     return {
       locked,
       attemptsLeft: Math.max(0, policy.lockoutThreshold - failedAttempts),
     };
   } catch (error) {
-    logger.error('Error recording failed login attempt', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error recording failed login attempt", {
+      error: error instanceof Error ? error.message : "Unknown error",
       email,
     });
-    
+
     // Return default response
     return { locked: false, attemptsLeft: policy.lockoutThreshold - 1 };
   }
@@ -207,15 +217,16 @@ export async function recordFailedLoginAttempt(
  */
 export async function resetFailedLoginAttempts(userId: string): Promise<void> {
   try {
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         failedLoginAttempts: 0,
         lockedUntil: null,
       })
       .where(eq(users.id, userId));
   } catch (error) {
-    logger.error('Error resetting failed login attempts', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error resetting failed login attempts", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
   }
@@ -232,18 +243,18 @@ export async function isAccountLocked(userId: string): Promise<boolean> {
         lockedUntil: true,
       },
     });
-    
+
     if (!user || !user.lockedUntil) {
       return false;
     }
-    
+
     return user.lockedUntil > new Date();
   } catch (error) {
-    logger.error('Error checking account lock status', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking account lock status", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     // Default to locked for safety
     return true;
   }
@@ -252,40 +263,41 @@ export async function isAccountLocked(userId: string): Promise<boolean> {
 /**
  * Create a password reset token
  */
-export async function createPasswordResetToken(email: string): Promise<string | null> {
+export async function createPasswordResetToken(
+  email: string,
+): Promise<string | null> {
   try {
     // Find user by email
     const user = await db.query.users.findFirst({
       where: eq(users.email, email),
     });
-    
+
     if (!user) {
       // Return null but don't throw to prevent user enumeration
       return null;
     }
-    
+
     // Generate a secure token
     const token = nanoid(32);
-    
+
     // Calculate expiration time (default 1 hour)
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 1);
-    
+
     // Store token in database
-    await db.insert(passwordResetTokens)
-      .values({
-        userId: user.id,
-        token,
-        expiresAt,
-      });
-    
+    await db.insert(passwordResetTokens).values({
+      userId: user.id,
+      token,
+      expiresAt,
+    });
+
     return token;
   } catch (error) {
-    logger.error('Error creating password reset token', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error creating password reset token", {
+      error: error instanceof Error ? error.message : "Unknown error",
       email,
     });
-    
+
     return null;
   }
 }
@@ -293,27 +305,29 @@ export async function createPasswordResetToken(email: string): Promise<string | 
 /**
  * Verify a password reset token
  */
-export async function verifyPasswordResetToken(token: string): Promise<number | null> {
+export async function verifyPasswordResetToken(
+  token: string,
+): Promise<number | null> {
   try {
     // Find token in database
     const resetToken = await db.query.passwordResetTokens.findFirst({
       where: and(
         eq(passwordResetTokens.token, token),
-        gt(passwordResetTokens.expiresAt, new Date())
+        gt(passwordResetTokens.expiresAt, new Date()),
       ),
     });
-    
+
     if (!resetToken) {
       return null;
     }
-    
+
     return resetToken.userId;
   } catch (error) {
-    logger.error('Error verifying password reset token', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      token: token.substring(0, 8) + '...',
+    logger.error("Error verifying password reset token", {
+      error: error instanceof Error ? error.message : "Unknown error",
+      token: token.substring(0, 8) + "...",
     });
-    
+
     return null;
   }
 }
@@ -321,28 +335,32 @@ export async function verifyPasswordResetToken(token: string): Promise<number | 
 /**
  * Reset password with token
  */
-export async function resetPasswordWithToken(token: string, newPassword: string): Promise<boolean> {
+export async function resetPasswordWithToken(
+  token: string,
+  newPassword: string,
+): Promise<boolean> {
   try {
     // Verify token and get user ID
     const userId = await verifyPasswordResetToken(token);
-    
+
     if (!userId) {
       return false;
     }
-    
+
     // Validate password
     const { valid, errors } = await validatePassword(newPassword);
-    
+
     if (!valid) {
-      logger.warn('Password reset failed: invalid password', { errors });
+      logger.warn("Password reset failed: invalid password", { errors });
       return false;
     }
-    
+
     // Hash new password
     const hashedPassword = await hashPassword(newPassword);
-    
+
     // Update user's password
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         password: hashedPassword,
         passwordChangedAt: new Date(),
@@ -351,18 +369,19 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
         lockedUntil: null,
       })
       .where(eq(users.id, userId));
-    
+
     // Invalidate token
-    await db.delete(passwordResetTokens)
+    await db
+      .delete(passwordResetTokens)
       .where(eq(passwordResetTokens.token, token));
-    
+
     return true;
   } catch (error) {
-    logger.error('Error resetting password with token', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      token: token.substring(0, 8) + '...',
+    logger.error("Error resetting password with token", {
+      error: error instanceof Error ? error.message : "Unknown error",
+      token: token.substring(0, 8) + "...",
     });
-    
+
     return false;
   }
 }
@@ -370,23 +389,26 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
 /**
  * Send password reset email
  */
-export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<boolean> {
+export async function sendPasswordResetEmail(
+  email: string,
+  resetUrl: string,
+): Promise<boolean> {
   try {
     // Create reset token
     const token = await createPasswordResetToken(email);
-    
+
     if (!token) {
       // Silently fail to prevent user enumeration
       return true;
     }
-    
+
     // Construct reset URL with token
     const fullResetUrl = `${resetUrl}?token=${token}`;
-    
+
     // Send email
     const result = await sendEmail({
       to: email,
-      subject: 'Password Reset Request',
+      subject: "Password Reset Request",
       text: `You requested a password reset. Please click the following link to reset your password: ${fullResetUrl}\n\nThis link will expire in 1 hour. If you did not request a password reset, please ignore this email.`,
       html: `
         <h2>Password Reset Request</h2>
@@ -396,14 +418,14 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
         <p>If you did not request a password reset, please ignore this email.</p>
       `,
     });
-    
+
     return result;
   } catch (error) {
-    logger.error('Error sending password reset email', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error sending password reset email", {
+      error: error instanceof Error ? error.message : "Unknown error",
       email,
     });
-    
+
     return false;
   }
 }
@@ -412,9 +434,9 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
  * Change password
  */
 export async function changePassword(
-  userId: string, 
-  currentPassword: string, 
-  newPassword: string
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
 ): Promise<{ success: boolean; message?: string }> {
   try {
     // Get user
@@ -424,48 +446,52 @@ export async function changePassword(
         password: true,
       },
     });
-    
+
     if (!user || !user.password) {
-      return { success: false, message: 'User not found' };
+      return { success: false, message: "User not found" };
     }
-    
+
     // Verify current password
     const isValid = await verifyPassword(currentPassword, user.password);
-    
+
     if (!isValid) {
-      return { success: false, message: 'Current password is incorrect' };
+      return { success: false, message: "Current password is incorrect" };
     }
-    
+
     // Validate new password
     const validation = await validatePassword(newPassword);
-    
+
     if (!validation.valid) {
-      return { 
-        success: false, 
-        message: `Password does not meet requirements: ${validation.errors.join(', ')}` 
+      return {
+        success: false,
+        message: `Password does not meet requirements: ${validation.errors.join(", ")}`,
       };
     }
-    
+
     // Hash new password
     const hashedPassword = await hashPassword(newPassword);
-    
+
     // Update user's password
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         password: hashedPassword,
         passwordChangedAt: new Date(),
         passwordResetRequired: false,
       })
       .where(eq(users.id, userId));
-    
+
     return { success: true };
   } catch (error) {
-    logger.error('Error changing password', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error changing password", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
-    return { success: false, message: 'An error occurred while changing password' };
+
+    return {
+      success: false,
+      message: "An error occurred while changing password",
+    };
   }
 }
 
@@ -474,19 +500,20 @@ export async function changePassword(
  */
 export async function requirePasswordReset(userId: string): Promise<boolean> {
   try {
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         passwordResetRequired: true,
       })
       .where(eq(users.id, userId));
-    
+
     return true;
   } catch (error) {
-    logger.error('Error requiring password reset', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error requiring password reset", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     return false;
   }
-} 
+}

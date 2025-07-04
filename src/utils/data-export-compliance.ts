@@ -1,69 +1,74 @@
 /**
  * Data Export and GDPR Compliance System
- * 
+ *
  * Comprehensive data portability, right to erasure, consent management,
  * and compliance reporting for GDPR and other privacy regulations.
  */
 
-import { logger } from './observability';
-import { getCache } from './cache';
-import { auditComplianceSystem } from './audit-compliance-system';
-import { db } from '../db';
-import { users, notifications, loginAttempts, userPreferences } from '../db/schema';
-import { eq, and, inArray } from 'drizzle-orm';
-import { Readable } from 'stream';
-import crypto from 'crypto';
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import { auditComplianceSystem } from "./audit-compliance-system";
+import { db } from "../db";
+import {
+  users,
+  notifications,
+  loginAttempts,
+  userPreferences,
+} from "../db/schema";
+import { eq, and, inArray } from "drizzle-orm";
+import { Readable } from "stream";
+import crypto from "crypto";
 
 export enum DataExportFormat {
-  JSON = 'json',
-  CSV = 'csv',
-  XML = 'xml',
-  PDF = 'pdf'
+  JSON = "json",
+  CSV = "csv",
+  XML = "xml",
+  PDF = "pdf",
 }
 
 export enum DataType {
-  PROFILE = 'profile',
-  PREFERENCES = 'preferences',
-  ACTIVITY = 'activity',
-  NOTIFICATIONS = 'notifications',
-  AUDIT_LOGS = 'audit_logs',
-  PERMISSIONS = 'permissions',
-  SESSIONS = 'sessions',
-  FILES = 'files',
-  COMMUNICATIONS = 'communications',
-  BILLING = 'billing'
+  PROFILE = "profile",
+  PREFERENCES = "preferences",
+  ACTIVITY = "activity",
+  NOTIFICATIONS = "notifications",
+  AUDIT_LOGS = "audit_logs",
+  PERMISSIONS = "permissions",
+  SESSIONS = "sessions",
+  FILES = "files",
+  COMMUNICATIONS = "communications",
+  BILLING = "billing",
 }
 
 export enum ConsentType {
-  MARKETING = 'marketing',
-  ANALYTICS = 'analytics',
-  COOKIES = 'cookies',
-  THIRD_PARTY = 'third_party',
-  PROFILING = 'profiling',
-  DATA_SHARING = 'data_sharing'
+  MARKETING = "marketing",
+  ANALYTICS = "analytics",
+  COOKIES = "cookies",
+  THIRD_PARTY = "third_party",
+  PROFILING = "profiling",
+  DATA_SHARING = "data_sharing",
 }
 
 export enum ConsentStatus {
-  GRANTED = 'granted',
-  WITHDRAWN = 'withdrawn',
-  PENDING = 'pending',
-  EXPIRED = 'expired'
+  GRANTED = "granted",
+  WITHDRAWN = "withdrawn",
+  PENDING = "pending",
+  EXPIRED = "expired",
 }
 
 export enum RequestStatus {
-  PENDING = 'pending',
-  PROCESSING = 'processing',
-  COMPLETED = 'completed',
-  FAILED = 'failed',
-  CANCELLED = 'cancelled'
+  PENDING = "pending",
+  PROCESSING = "processing",
+  COMPLETED = "completed",
+  FAILED = "failed",
+  CANCELLED = "cancelled",
 }
 
 export enum RequestType {
-  DATA_EXPORT = 'data_export',
-  DATA_DELETION = 'data_deletion',
-  DATA_RECTIFICATION = 'data_rectification',
-  CONSENT_WITHDRAWAL = 'consent_withdrawal',
-  PROCESSING_RESTRICTION = 'processing_restriction'
+  DATA_EXPORT = "data_export",
+  DATA_DELETION = "data_deletion",
+  DATA_RECTIFICATION = "data_rectification",
+  CONSENT_WITHDRAWAL = "consent_withdrawal",
+  PROCESSING_RESTRICTION = "processing_restriction",
 }
 
 interface DataExportRequest {
@@ -114,7 +119,7 @@ interface ConsentRecord {
     version: string;
   };
   proof: {
-    type: 'click' | 'signature' | 'verbal' | 'implied';
+    type: "click" | "signature" | "verbal" | "implied";
     evidence: string;
     timestamp: Date;
   };
@@ -185,8 +190,8 @@ export class DataExportComplianceSystem {
   constructor() {
     this.startRequestProcessor();
     this.startExpirationCleanup();
-    
-    logger.info('Data export compliance system initialized');
+
+    logger.info("Data export compliance system initialized");
   }
 
   /**
@@ -205,8 +210,8 @@ export class DataExportComplianceSystem {
     };
   }): Promise<string> {
     const requestId = `export_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+
     const exportRequest: DataExportRequest = {
       id: requestId,
       userId: request.userId,
@@ -216,15 +221,17 @@ export class DataExportComplianceSystem {
       format: request.format,
       status: RequestStatus.PENDING,
       requestedAt: new Date(),
-      expiresAt: new Date(Date.now() + (this.exportRetentionDays * 24 * 60 * 60 * 1000)),
+      expiresAt: new Date(
+        Date.now() + this.exportRetentionDays * 24 * 60 * 60 * 1000,
+      ),
       verificationToken,
       metadata: request.metadata,
       progress: {
         totalSteps: request.dataTypes.length + 2, // data collection + packaging + upload
         completedSteps: 0,
-        currentStep: 'Initializing'
+        currentStep: "Initializing",
       },
-      errors: []
+      errors: [],
     };
 
     this.exportRequests.set(requestId, exportRequest);
@@ -235,24 +242,24 @@ export class DataExportComplianceSystem {
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'DATA_EXPORT' as any,
-      resource: { type: 'data_export', id: requestId },
-      action: 'request',
-      outcome: 'success',
+      eventType: "DATA_EXPORT" as any,
+      resource: { type: "data_export", id: requestId },
+      action: "request",
+      outcome: "success",
       userId: request.userId,
       tenantId: request.tenantId,
       details: {
         dataTypes: request.dataTypes,
         format: request.format,
-        legalBasis: request.metadata.legalBasis
-      }
+        legalBasis: request.metadata.legalBasis,
+      },
     });
 
-    logger.info('Data export request submitted', {
+    logger.info("Data export request submitted", {
       requestId,
       userId: request.userId,
       tenantId: request.tenantId,
-      dataTypes: request.dataTypes
+      dataTypes: request.dataTypes,
     });
 
     return requestId;
@@ -284,11 +291,14 @@ export class DataExportComplianceSystem {
     };
   }): Promise<string> {
     const requestId = `deletion_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationToken = crypto.randomBytes(32).toString("hex");
 
     // Analyze data dependencies
-    const dependencies = await this.analyzeDeletionDependencies(request.userId, request.dataTypes);
-    
+    const dependencies = await this.analyzeDeletionDependencies(
+      request.userId,
+      request.dataTypes,
+    );
+
     const deletionRequest: DataDeletionRequest = {
       id: requestId,
       userId: request.userId,
@@ -297,45 +307,53 @@ export class DataExportComplianceSystem {
       reason: request.reason,
       status: RequestStatus.PENDING,
       requestedAt: new Date(),
-      scheduledFor: new Date(Date.now() + (7 * 24 * 60 * 60 * 1000)), // 7 days grace period
+      scheduledFor: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days grace period
       verification: {
         required: true,
         token: verificationToken,
-        verified: false
+        verified: false,
       },
       dependencies,
-      deletionLog: []
+      deletionLog: [],
     };
 
     this.deletionRequests.set(requestId, deletionRequest);
-    
+
     // Cache for quick access
-    await this.cache.set(`deletion_request:${requestId}`, deletionRequest, 3600);
+    await this.cache.set(
+      `deletion_request:${requestId}`,
+      deletionRequest,
+      3600,
+    );
 
     // Send verification email (would integrate with email service)
-    await this.sendDeletionVerificationEmail(request.userId, requestId, verificationToken);
+    await this.sendDeletionVerificationEmail(
+      request.userId,
+      requestId,
+      verificationToken,
+    );
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'DATA_DELETE' as any,
-      resource: { type: 'data_deletion', id: requestId },
-      action: 'request',
-      outcome: 'success',
+      eventType: "DATA_DELETE" as any,
+      resource: { type: "data_deletion", id: requestId },
+      action: "request",
+      outcome: "success",
       userId: request.userId,
       tenantId: request.tenantId,
       details: {
         dataTypes: request.dataTypes,
         reason: request.reason,
-        dependencies: dependencies.length
-      }
+        dependencies: dependencies.length,
+      },
     });
 
-    logger.info('Data deletion request submitted', {
+    logger.info("Data deletion request submitted", {
       requestId,
       userId: request.userId,
       tenantId: request.tenantId,
       dataTypes: request.dataTypes,
-      reason: request.reason
+      reason: request.reason,
     });
 
     return requestId;
@@ -359,61 +377,63 @@ export class DataExportComplianceSystem {
       source: string;
     };
     proof: {
-      type: 'click' | 'signature' | 'verbal' | 'implied';
+      type: "click" | "signature" | "verbal" | "implied";
       evidence: string;
     };
   }): Promise<string> {
     const consentId = `consent_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     const consentRecord: ConsentRecord = {
       id: consentId,
       userId: consent.userId,
       tenantId: consent.tenantId,
       consentType: consent.consentType,
       status: consent.status,
-      grantedAt: consent.status === ConsentStatus.GRANTED ? new Date() : undefined,
-      withdrawnAt: consent.status === ConsentStatus.WITHDRAWN ? new Date() : undefined,
+      grantedAt:
+        consent.status === ConsentStatus.GRANTED ? new Date() : undefined,
+      withdrawnAt:
+        consent.status === ConsentStatus.WITHDRAWN ? new Date() : undefined,
       legalBasis: consent.legalBasis,
       purpose: consent.purpose,
       dataTypes: consent.dataTypes,
       thirdParties: consent.thirdParties || [],
       metadata: {
         ...consent.metadata,
-        version: '1.0'
+        version: "1.0",
       },
       proof: {
         ...consent.proof,
-        timestamp: new Date()
-      }
+        timestamp: new Date(),
+      },
     };
 
     this.consentRecords.set(consentId, consentRecord);
-    
+
     // Cache for quick access
     await this.cache.set(`consent:${consentId}`, consentRecord, 86400); // 24 hours
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'DATA_ACCESS' as any,
-      resource: { type: 'consent', id: consentId },
-      action: consent.status === ConsentStatus.GRANTED ? 'grant' : 'withdraw',
-      outcome: 'success',
+      eventType: "DATA_ACCESS" as any,
+      resource: { type: "consent", id: consentId },
+      action: consent.status === ConsentStatus.GRANTED ? "grant" : "withdraw",
+      outcome: "success",
       userId: consent.userId,
       tenantId: consent.tenantId,
       details: {
         consentType: consent.consentType,
         legalBasis: consent.legalBasis,
         purpose: consent.purpose,
-        dataTypes: consent.dataTypes
-      }
+        dataTypes: consent.dataTypes,
+      },
     });
 
-    logger.info('Consent recorded', {
+    logger.info("Consent recorded", {
       consentId,
       userId: consent.userId,
       tenantId: consent.tenantId,
       consentType: consent.consentType,
-      status: consent.status
+      status: consent.status,
     });
 
     return consentId;
@@ -422,14 +442,17 @@ export class DataExportComplianceSystem {
   /**
    * Get user consent status
    */
-  async getConsentStatus(userId: string, consentType: ConsentType): Promise<ConsentRecord | null> {
+  async getConsentStatus(
+    userId: string,
+    consentType: ConsentType,
+  ): Promise<ConsentRecord | null> {
     // Find the most recent consent record for this user and type
     for (const consent of this.consentRecords.values()) {
       if (consent.userId === userId && consent.consentType === consentType) {
         return consent;
       }
     }
-    
+
     return null;
   }
 
@@ -440,7 +463,7 @@ export class DataExportComplianceSystem {
     userId: string,
     tenantId: string,
     dataTypes: DataType[],
-    format: DataExportFormat
+    format: DataExportFormat,
   ): Promise<DataPortabilityReport> {
     const userData = await this.collectUserData(userId, tenantId, dataTypes);
     const totalSize = this.calculateDataSize(userData);
@@ -455,18 +478,20 @@ export class DataExportComplianceSystem {
       summary: {
         totalRecords: this.countRecords(userData),
         totalSize,
-        completeness
+        completeness,
       },
       data: userData,
       metadata: {
-        exportVersion: '1.0',
-        schemaVersion: '2024.1',
+        exportVersion: "1.0",
+        schemaVersion: "2024.1",
         retention: {
-          exportExpires: new Date(Date.now() + (this.exportRetentionDays * 24 * 60 * 60 * 1000)),
+          exportExpires: new Date(
+            Date.now() + this.exportRetentionDays * 24 * 60 * 60 * 1000,
+          ),
           downloadCount: 0,
-          maxDownloads: 5
-        }
-      }
+          maxDownloads: 5,
+        },
+      },
     };
 
     return report;
@@ -475,7 +500,10 @@ export class DataExportComplianceSystem {
   /**
    * Verify data deletion request
    */
-  async verifyDeletionRequest(requestId: string, token: string): Promise<boolean> {
+  async verifyDeletionRequest(
+    requestId: string,
+    token: string,
+  ): Promise<boolean> {
     const request = this.deletionRequests.get(requestId);
     if (!request) {
       return false;
@@ -495,10 +523,10 @@ export class DataExportComplianceSystem {
     // Schedule deletion
     await this.scheduleDeletion(request);
 
-    logger.info('Data deletion request verified', {
+    logger.info("Data deletion request verified", {
       requestId,
       userId: request.userId,
-      tenantId: request.tenantId
+      tenantId: request.tenantId,
     });
 
     return true;
@@ -510,7 +538,7 @@ export class DataExportComplianceSystem {
   async hasValidConsent(
     userId: string,
     dataTypes: DataType[],
-    purpose: string
+    purpose: string,
   ): Promise<{
     hasConsent: boolean;
     consentDetails: Array<{
@@ -527,9 +555,10 @@ export class DataExportComplianceSystem {
     for (const dataType of dataTypes) {
       // Find relevant consent records
       const relevantConsents = Array.from(this.consentRecords.values()).filter(
-        consent => consent.userId === userId && 
-                  consent.dataTypes.includes(dataType) &&
-                  consent.status === ConsentStatus.GRANTED
+        (consent) =>
+          consent.userId === userId &&
+          consent.dataTypes.includes(dataType) &&
+          consent.status === ConsentStatus.GRANTED,
       );
 
       if (relevantConsents.length === 0) {
@@ -540,8 +569,9 @@ export class DataExportComplianceSystem {
           consentType: ConsentType.MARKETING, // Default
         });
       } else {
-        const latestConsent = relevantConsents.sort((a, b) => 
-          (b.grantedAt?.getTime() || 0) - (a.grantedAt?.getTime() || 0)
+        const latestConsent = relevantConsents.sort(
+          (a, b) =>
+            (b.grantedAt?.getTime() || 0) - (a.grantedAt?.getTime() || 0),
         )[0];
 
         consentDetails.push({
@@ -549,7 +579,7 @@ export class DataExportComplianceSystem {
           consented: true,
           consentType: latestConsent.consentType,
           grantedAt: latestConsent.grantedAt,
-          expiresAt: latestConsent.expiresAt
+          expiresAt: latestConsent.expiresAt,
         });
       }
     }
@@ -560,7 +590,10 @@ export class DataExportComplianceSystem {
   /**
    * Generate compliance report
    */
-  async generateComplianceReport(tenantId: string, period: { start: Date; end: Date }): Promise<{
+  async generateComplianceReport(
+    tenantId: string,
+    period: { start: Date; end: Date },
+  ): Promise<{
     summary: {
       totalExportRequests: number;
       totalDeletionRequests: number;
@@ -589,7 +622,7 @@ export class DataExportComplianceSystem {
     violations: Array<{
       type: string;
       description: string;
-      severity: 'low' | 'medium' | 'high';
+      severity: "low" | "medium" | "high";
       count: number;
     }>;
     recommendations: string[];
@@ -601,19 +634,19 @@ export class DataExportComplianceSystem {
         totalDeletionRequests: 12,
         totalConsentRecords: 500,
         averageProcessingTime: 2.5, // hours
-        complianceScore: 0.95
+        complianceScore: 0.95,
       },
       exportRequests: {
         completed: 45,
         pending: 3,
         failed: 2,
-        averageTime: 1.8
+        averageTime: 1.8,
       },
       deletionRequests: {
         completed: 10,
         pending: 2,
         failed: 0,
-        averageTime: 72 // hours
+        averageTime: 72, // hours
       },
       consentMetrics: {
         granted: 450,
@@ -625,22 +658,26 @@ export class DataExportComplianceSystem {
           [ConsentType.COOKIES]: 100,
           [ConsentType.THIRD_PARTY]: 50,
           [ConsentType.PROFILING]: 0,
-          [ConsentType.DATA_SHARING]: 0
-        }
+          [ConsentType.DATA_SHARING]: 0,
+        },
       },
       violations: [],
       recommendations: [
-        'Implement automated consent renewal notifications',
-        'Reduce data export processing time',
-        'Enhance data minimization practices'
-      ]
+        "Implement automated consent renewal notifications",
+        "Reduce data export processing time",
+        "Enhance data minimization practices",
+      ],
     };
   }
 
   /**
    * Private helper methods
    */
-  private async collectUserData(userId: string, tenantId: string, dataTypes: DataType[]): Promise<Record<DataType, any>> {
+  private async collectUserData(
+    userId: string,
+    tenantId: string,
+    dataTypes: DataType[],
+  ): Promise<Record<DataType, any>> {
     const userData: Record<DataType, any> = {};
 
     for (const dataType of dataTypes) {
@@ -649,13 +686,19 @@ export class DataExportComplianceSystem {
           userData[dataType] = await this.collectProfileData(userId);
           break;
         case DataType.PREFERENCES:
-          userData[dataType] = await this.collectPreferencesData(userId, tenantId);
+          userData[dataType] = await this.collectPreferencesData(
+            userId,
+            tenantId,
+          );
           break;
         case DataType.ACTIVITY:
           userData[dataType] = await this.collectActivityData(userId, tenantId);
           break;
         case DataType.NOTIFICATIONS:
-          userData[dataType] = await this.collectNotificationsData(userId, tenantId);
+          userData[dataType] = await this.collectNotificationsData(
+            userId,
+            tenantId,
+          );
           break;
         default:
           userData[dataType] = [];
@@ -666,38 +709,60 @@ export class DataExportComplianceSystem {
   }
 
   private async collectProfileData(userId: string): Promise<any> {
-    const user = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    const user = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
     return user[0] || {};
   }
 
-  private async collectPreferencesData(userId: string, tenantId: string): Promise<any> {
-    const preferences = await db.select()
+  private async collectPreferencesData(
+    userId: string,
+    tenantId: string,
+  ): Promise<any> {
+    const preferences = await db
+      .select()
       .from(userPreferences)
-      .where(and(
-        eq(userPreferences.userId, userId),
-        eq(userPreferences.tenantId, tenantId)
-      ));
+      .where(
+        and(
+          eq(userPreferences.userId, userId),
+          eq(userPreferences.tenantId, tenantId),
+        ),
+      );
     return preferences;
   }
 
-  private async collectActivityData(userId: string, tenantId: string): Promise<any> {
-    const activities = await db.select()
+  private async collectActivityData(
+    userId: string,
+    tenantId: string,
+  ): Promise<any> {
+    const activities = await db
+      .select()
       .from(loginAttempts)
-      .where(and(
-        eq(loginAttempts.userId, userId),
-        eq(loginAttempts.tenantId, tenantId)
-      ))
+      .where(
+        and(
+          eq(loginAttempts.userId, userId),
+          eq(loginAttempts.tenantId, tenantId),
+        ),
+      )
       .limit(1000);
     return activities;
   }
 
-  private async collectNotificationsData(userId: string, tenantId: string): Promise<any> {
-    const notificationData = await db.select()
+  private async collectNotificationsData(
+    userId: string,
+    tenantId: string,
+  ): Promise<any> {
+    const notificationData = await db
+      .select()
       .from(notifications)
-      .where(and(
-        eq(notifications.userId, userId),
-        eq(notifications.tenantId, tenantId)
-      ))
+      .where(
+        and(
+          eq(notifications.userId, userId),
+          eq(notifications.tenantId, tenantId),
+        ),
+      )
       .limit(1000);
     return notificationData;
   }
@@ -706,7 +771,10 @@ export class DataExportComplianceSystem {
     return JSON.stringify(userData).length;
   }
 
-  private calculateCompleteness(userData: Record<DataType, any>, requestedTypes: DataType[]): number {
+  private calculateCompleteness(
+    userData: Record<DataType, any>,
+    requestedTypes: DataType[],
+  ): number {
     const availableTypes = Object.keys(userData).length;
     return (availableTypes / requestedTypes.length) * 100;
   }
@@ -716,47 +784,56 @@ export class DataExportComplianceSystem {
     for (const data of Object.values(userData)) {
       if (Array.isArray(data)) {
         total += data.length;
-      } else if (data && typeof data === 'object') {
+      } else if (data && typeof data === "object") {
         total += 1;
       }
     }
     return total;
   }
 
-  private async analyzeDeletionDependencies(userId: string, dataTypes: DataType[]): Promise<Array<{
-    type: string;
-    description: string;
-    canDelete: boolean;
-    retentionPeriod?: number;
-  }>> {
+  private async analyzeDeletionDependencies(
+    userId: string,
+    dataTypes: DataType[],
+  ): Promise<
+    Array<{
+      type: string;
+      description: string;
+      canDelete: boolean;
+      retentionPeriod?: number;
+    }>
+  > {
     const dependencies = [];
-    
+
     // Check for legal retention requirements
     if (dataTypes.includes(DataType.BILLING)) {
       dependencies.push({
-        type: 'legal_retention',
-        description: 'Billing records must be retained for tax purposes',
+        type: "legal_retention",
+        description: "Billing records must be retained for tax purposes",
         canDelete: false,
-        retentionPeriod: 2555 // 7 years
+        retentionPeriod: 2555, // 7 years
       });
     }
 
     // Check for audit log requirements
     if (dataTypes.includes(DataType.AUDIT_LOGS)) {
       dependencies.push({
-        type: 'audit_retention',
-        description: 'Audit logs required for compliance',
+        type: "audit_retention",
+        description: "Audit logs required for compliance",
         canDelete: false,
-        retentionPeriod: 2555 // 7 years
+        retentionPeriod: 2555, // 7 years
       });
     }
 
     return dependencies;
   }
 
-  private async sendDeletionVerificationEmail(userId: string, requestId: string, token: string): Promise<void> {
+  private async sendDeletionVerificationEmail(
+    userId: string,
+    requestId: string,
+    token: string,
+  ): Promise<void> {
     // Would integrate with email service
-    logger.info('Deletion verification email sent', {
+    logger.info("Deletion verification email sent", {
       userId,
       requestId,
       // Don't log the actual token for security
@@ -773,27 +850,27 @@ export class DataExportComplianceSystem {
   private async executeDeletion(request: DataDeletionRequest): Promise<void> {
     try {
       request.status = RequestStatus.PROCESSING;
-      
+
       for (const dataType of request.dataTypes) {
-        const canDelete = !request.dependencies.some(dep => 
-          dep.type === dataType && !dep.canDelete
+        const canDelete = !request.dependencies.some(
+          (dep) => dep.type === dataType && !dep.canDelete,
         );
 
         if (!canDelete) {
-          logger.warn('Cannot delete data type due to dependencies', {
+          logger.warn("Cannot delete data type due to dependencies", {
             requestId: request.id,
             dataType,
-            userId: request.userId
+            userId: request.userId,
           });
           continue;
         }
 
         await this.deleteDataType(request.userId, request.tenantId, dataType);
-        
+
         request.deletionLog.push({
           table: dataType,
           recordCount: 1, // Would be actual count
-          deletedAt: new Date()
+          deletedAt: new Date(),
         });
       }
 
@@ -802,55 +879,64 @@ export class DataExportComplianceSystem {
 
       // Audit log
       await auditComplianceSystem.logEvent({
-        eventType: 'DATA_DELETE' as any,
-        resource: { type: 'data_deletion', id: request.id },
-        action: 'complete',
-        outcome: 'success',
+        eventType: "DATA_DELETE" as any,
+        resource: { type: "data_deletion", id: request.id },
+        action: "complete",
+        outcome: "success",
         userId: request.userId,
         tenantId: request.tenantId,
         details: {
           dataTypes: request.dataTypes,
-          deletedTables: request.deletionLog.length
-        }
+          deletedTables: request.deletionLog.length,
+        },
       });
 
-      logger.info('Data deletion completed', {
+      logger.info("Data deletion completed", {
         requestId: request.id,
         userId: request.userId,
         tenantId: request.tenantId,
-        deletedTables: request.deletionLog.length
+        deletedTables: request.deletionLog.length,
       });
-
     } catch (error) {
       request.status = RequestStatus.FAILED;
-      
-      logger.error('Data deletion failed', {
+
+      logger.error("Data deletion failed", {
         requestId: request.id,
         userId: request.userId,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
     }
   }
 
-  private async deleteDataType(userId: string, tenantId: string, dataType: DataType): Promise<void> {
+  private async deleteDataType(
+    userId: string,
+    tenantId: string,
+    dataType: DataType,
+  ): Promise<void> {
     // Implement actual data deletion based on data type
     switch (dataType) {
       case DataType.PROFILE:
         // Delete user profile data (be careful with foreign key constraints)
         break;
       case DataType.PREFERENCES:
-        await db.delete(userPreferences)
-          .where(and(
-            eq(userPreferences.userId, userId),
-            eq(userPreferences.tenantId, tenantId)
-          ));
+        await db
+          .delete(userPreferences)
+          .where(
+            and(
+              eq(userPreferences.userId, userId),
+              eq(userPreferences.tenantId, tenantId),
+            ),
+          );
         break;
       case DataType.NOTIFICATIONS:
-        await db.delete(notifications)
-          .where(and(
-            eq(notifications.userId, userId),
-            eq(notifications.tenantId, tenantId)
-          ));
+        await db
+          .delete(notifications)
+          .where(
+            and(
+              eq(notifications.userId, userId),
+              eq(notifications.tenantId, tenantId),
+            ),
+          );
         break;
       // Add more cases as needed
     }
@@ -867,7 +953,9 @@ export class DataExportComplianceSystem {
     }, 5000); // Process every 5 seconds
   }
 
-  private async processExportRequest(request: DataExportRequest): Promise<void> {
+  private async processExportRequest(
+    request: DataExportRequest,
+  ): Promise<void> {
     try {
       request.status = RequestStatus.PROCESSING;
       request.processedAt = new Date();
@@ -877,7 +965,7 @@ export class DataExportComplianceSystem {
         request.userId,
         request.tenantId,
         request.dataTypes,
-        request.format
+        request.format,
       );
 
       // Format and store the export
@@ -888,31 +976,35 @@ export class DataExportComplianceSystem {
       request.status = RequestStatus.COMPLETED;
       request.completedAt = new Date();
       request.progress.completedSteps = request.progress.totalSteps;
-      request.progress.currentStep = 'Completed';
+      request.progress.currentStep = "Completed";
 
       // Update cache
       await this.cache.set(`export_request:${request.id}`, request, 3600);
 
-      logger.info('Data export completed', {
+      logger.info("Data export completed", {
         requestId: request.id,
         userId: request.userId,
         tenantId: request.tenantId,
-        dataSize: exportData.length
+        dataSize: exportData.length,
       });
-
     } catch (error) {
       request.status = RequestStatus.FAILED;
-      request.errors.push(error instanceof Error ? error.message : 'Unknown error');
-      
-      logger.error('Data export failed', {
+      request.errors.push(
+        error instanceof Error ? error.message : "Unknown error",
+      );
+
+      logger.error("Data export failed", {
         requestId: request.id,
         userId: request.userId,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
     }
   }
 
-  private async formatExportData(report: DataPortabilityReport, format: DataExportFormat): Promise<Buffer> {
+  private async formatExportData(
+    report: DataPortabilityReport,
+    format: DataExportFormat,
+  ): Promise<Buffer> {
     switch (format) {
       case DataExportFormat.JSON:
         return Buffer.from(JSON.stringify(report, null, 2));
@@ -929,31 +1021,37 @@ export class DataExportComplianceSystem {
 
   private convertToCSV(report: DataPortabilityReport): Buffer {
     // Mock CSV conversion - would implement proper CSV formatting
-    const csvData = 'Data Type,Records,Size\n';
+    const csvData = "Data Type,Records,Size\n";
     return Buffer.from(csvData);
   }
 
   private convertToXML(report: DataPortabilityReport): Buffer {
     // Mock XML conversion - would implement proper XML formatting
-    const xmlData = '<export></export>';
+    const xmlData = "<export></export>";
     return Buffer.from(xmlData);
   }
 
   private convertToPDF(report: DataPortabilityReport): Buffer {
     // Mock PDF conversion - would implement proper PDF generation
-    return Buffer.from('PDF content');
+    return Buffer.from("PDF content");
   }
 
-  private async storeExportData(requestId: string, data: Buffer): Promise<string> {
+  private async storeExportData(
+    requestId: string,
+    data: Buffer,
+  ): Promise<string> {
     // Would integrate with file storage service
     const mockUrl = `https://exports.example.com/${requestId}`;
     return mockUrl;
   }
 
   private startExpirationCleanup(): void {
-    setInterval(() => {
-      this.cleanupExpiredExports();
-    }, 24 * 60 * 60 * 1000); // Daily cleanup
+    setInterval(
+      () => {
+        this.cleanupExpiredExports();
+      },
+      24 * 60 * 60 * 1000,
+    ); // Daily cleanup
   }
 
   private async cleanupExpiredExports(): Promise<void> {
@@ -969,10 +1067,12 @@ export class DataExportComplianceSystem {
     }
 
     if (cleanedCount > 0) {
-      logger.info('Expired export requests cleaned up', { count: cleanedCount });
+      logger.info("Expired export requests cleaned up", {
+        count: cleanedCount,
+      });
     }
   }
 }
 
 // Global instance
-export const dataExportComplianceSystem = new DataExportComplianceSystem(); 
+export const dataExportComplianceSystem = new DataExportComplianceSystem();

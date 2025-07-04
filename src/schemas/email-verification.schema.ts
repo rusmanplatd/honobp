@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Schema definitions
 export const verifyEmailSchema = z.object({
@@ -16,4 +16,4 @@ export const responseSchema = z.object({
 
 export const verificationStatusSchema = z.object({
   verified: z.boolean(),
-}); 
+});

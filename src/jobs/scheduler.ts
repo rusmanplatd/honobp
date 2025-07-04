@@ -1,6 +1,6 @@
-import { logger } from '../utils/observability';
-import { cleanupExpiredTokens } from './cleanup-tokens';
-import { cleanupWebSocketDevices } from './cleanup-websocket-devices';
+import { logger } from "../utils/observability";
+import { cleanupExpiredTokens } from "./cleanup-tokens";
+import { cleanupWebSocketDevices } from "./cleanup-websocket-devices";
 
 // Job interfaces
 interface ScheduledJob {
@@ -19,7 +19,7 @@ interface ScheduledJob {
 
 interface RetryConfig {
   maxAttempts: number;
-  backoffStrategy: 'fixed' | 'exponential' | 'linear';
+  backoffStrategy: "fixed" | "exponential" | "linear";
   baseDelay: number;
   maxDelay: number;
   retryCondition?: (error: Error) => boolean;
@@ -29,7 +29,7 @@ interface JobExecution {
   jobName: string;
   startTime: Date;
   endTime?: Date;
-  status: 'running' | 'completed' | 'failed' | 'timeout';
+  status: "running" | "completed" | "failed" | "timeout";
   attempt: number;
   error?: Error;
   duration?: number;
@@ -50,7 +50,7 @@ enum JobPriority {
   LOW = 1,
   NORMAL = 2,
   HIGH = 3,
-  CRITICAL = 4
+  CRITICAL = 4,
 }
 
 class JobScheduler {
@@ -60,15 +60,19 @@ class JobScheduler {
   private isRunning = false;
   private maxConcurrentJobs = 5;
   private runningJobs = new Set<string>();
-  private jobQueue: Array<{ jobName: string; priority: number; scheduledAt: Date }> = [];
+  private jobQueue: Array<{
+    jobName: string;
+    priority: number;
+    scheduledAt: Date;
+  }> = [];
   private metricsTimer: NodeJS.Timeout | null = null;
 
   /**
    * Register a job with configuration options
    */
   registerJob(
-    name: string, 
-    interval: number, 
+    name: string,
+    interval: number,
     fn: () => Promise<void>,
     options: {
       priority?: JobPriority;
@@ -77,14 +81,14 @@ class JobScheduler {
       maxRunTime?: number;
       enabled?: boolean;
       metadata?: Record<string, any>;
-    } = {}
+    } = {},
   ): void {
     const defaultRetryConfig: RetryConfig = {
       maxAttempts: 3,
-      backoffStrategy: 'exponential',
+      backoffStrategy: "exponential",
       baseDelay: 1000,
       maxDelay: 30000,
-      retryCondition: (error) => !error.message.includes('FATAL')
+      retryCondition: (error) => !error.message.includes("FATAL"),
     };
 
     const job: ScheduledJob = {
@@ -96,18 +100,18 @@ class JobScheduler {
       dependencies: options.dependencies || [],
       maxRunTime: options.maxRunTime || 5 * 60 * 1000, // 5 minutes default
       enabled: options.enabled !== false,
-      metadata: options.metadata || {}
+      metadata: options.metadata || {},
     };
 
     this.jobs.set(name, job);
     this.initializeJobMetrics(name);
-    
+
     logger.info(`Job registered: ${name}`, {
       interval: interval,
       priority: JobPriority[job.priority],
       maxRetries: job.retryConfig.maxAttempts,
       dependencies: job.dependencies,
-      enabled: job.enabled
+      enabled: job.enabled,
     });
   }
 
@@ -116,15 +120,16 @@ class JobScheduler {
    */
   start(): void {
     if (this.isRunning) {
-      logger.warn('Job scheduler is already running');
+      logger.warn("Job scheduler is already running");
       return;
     }
 
     this.isRunning = true;
-    logger.info('Starting job scheduler', {
+    logger.info("Starting job scheduler", {
       totalJobs: this.jobs.size,
-      enabledJobs: Array.from(this.jobs.values()).filter(job => job.enabled).length,
-      maxConcurrentJobs: this.maxConcurrentJobs
+      enabledJobs: Array.from(this.jobs.values()).filter((job) => job.enabled)
+        .length,
+      maxConcurrentJobs: this.maxConcurrentJobs,
     });
 
     // Start each enabled job
@@ -146,11 +151,11 @@ class JobScheduler {
    */
   stop(): void {
     if (!this.isRunning) {
-      logger.warn('Job scheduler is not running');
+      logger.warn("Job scheduler is not running");
       return;
     }
 
-    logger.info('Stopping job scheduler');
+    logger.info("Stopping job scheduler");
 
     // Clear all timeouts
     for (const [name, job] of this.jobs.entries()) {
@@ -170,9 +175,12 @@ class JobScheduler {
   /**
    * Run a job immediately with execution tracking
    */
-  async runJobNow(name: string, force = false): Promise<{ success: boolean; execution: JobExecution }> {
+  async runJobNow(
+    name: string,
+    force = false,
+  ): Promise<{ success: boolean; execution: JobExecution }> {
     const job = this.jobs.get(name);
-    
+
     if (!job) {
       logger.warn(`Job not found: ${name}`);
       return {
@@ -181,10 +189,10 @@ class JobScheduler {
           jobName: name,
           startTime: new Date(),
           endTime: new Date(),
-          status: 'failed',
+          status: "failed",
           attempt: 1,
-          error: new Error(`Job not found: ${name}`)
-        }
+          error: new Error(`Job not found: ${name}`),
+        },
       };
     }
 
@@ -196,17 +204,17 @@ class JobScheduler {
           jobName: name,
           startTime: new Date(),
           endTime: new Date(),
-          status: 'failed',
+          status: "failed",
           attempt: 1,
-          error: new Error(`Job is disabled: ${name}`)
-        }
+          error: new Error(`Job is disabled: ${name}`),
+        },
       };
     }
 
     // Check dependencies
     if (!force && !this.checkJobDependencies(job)) {
       logger.warn(`Job dependencies not met: ${name}`, {
-        dependencies: job.dependencies
+        dependencies: job.dependencies,
       });
       return {
         success: false,
@@ -214,10 +222,10 @@ class JobScheduler {
           jobName: name,
           startTime: new Date(),
           endTime: new Date(),
-          status: 'failed',
+          status: "failed",
           attempt: 1,
-          error: new Error(`Dependencies not met for job: ${name}`)
-        }
+          error: new Error(`Dependencies not met for job: ${name}`),
+        },
       };
     }
 
@@ -227,25 +235,27 @@ class JobScheduler {
   /**
    * Execute job with retry logic and monitoring
    */
-  private async executeJobWithRetry(job: ScheduledJob): Promise<{ success: boolean; execution: JobExecution }> {
+  private async executeJobWithRetry(
+    job: ScheduledJob,
+  ): Promise<{ success: boolean; execution: JobExecution }> {
     let lastError: Error | null = null;
-    
+
     for (let attempt = 1; attempt <= job.retryConfig.maxAttempts; attempt++) {
       const execution: JobExecution = {
         jobName: job.name,
         startTime: new Date(),
-        status: 'running',
-        attempt
+        status: "running",
+        attempt,
       };
 
       try {
         // Add to running jobs
         this.runningJobs.add(job.name);
-        
+
         logger.info(`Starting job execution: ${job.name}`, {
           attempt,
           maxAttempts: job.retryConfig.maxAttempts,
-          priority: JobPriority[job.priority]
+          priority: JobPriority[job.priority],
         });
 
         // Set up timeout
@@ -256,43 +266,43 @@ class JobScheduler {
         });
 
         // Execute job with timeout
-        const result = await Promise.race([
-          job.fn(),
-          timeoutPromise
-        ]);
+        const result = await Promise.race([job.fn(), timeoutPromise]);
 
         // Job completed successfully
         execution.endTime = new Date();
-        execution.status = 'completed';
-        execution.duration = execution.endTime.getTime() - execution.startTime.getTime();
+        execution.status = "completed";
+        execution.duration =
+          execution.endTime.getTime() - execution.startTime.getTime();
         execution.result = result;
 
         job.lastRun = execution.endTime;
-        
+
         // Update metrics
         this.updateJobMetrics(job.name, execution);
-        
+
         // Store execution history
         this.storeExecutionHistory(execution);
 
         logger.info(`Job completed successfully: ${job.name}`, {
-          duration: execution.duration + 'ms',
-          attempt
+          duration: execution.duration + "ms",
+          attempt,
         });
 
         return { success: true, execution };
-
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
-        
+
         execution.endTime = new Date();
-        execution.status = lastError.message.includes('timeout') ? 'timeout' : 'failed';
-        execution.duration = execution.endTime.getTime() - execution.startTime.getTime();
+        execution.status = lastError.message.includes("timeout")
+          ? "timeout"
+          : "failed";
+        execution.duration =
+          execution.endTime.getTime() - execution.startTime.getTime();
         execution.error = lastError;
 
         // Update metrics
         this.updateJobMetrics(job.name, execution);
-        
+
         // Store execution history
         this.storeExecutionHistory(execution);
 
@@ -300,18 +310,19 @@ class JobScheduler {
           attempt,
           maxAttempts: job.retryConfig.maxAttempts,
           error: lastError.message,
-          duration: execution.duration + 'ms'
+          duration: execution.duration + "ms",
         });
 
         // Check if we should retry
-        if (attempt < job.retryConfig.maxAttempts && 
-            job.retryConfig.retryCondition && 
-            job.retryConfig.retryCondition(lastError)) {
-          
+        if (
+          attempt < job.retryConfig.maxAttempts &&
+          job.retryConfig.retryCondition &&
+          job.retryConfig.retryCondition(lastError)
+        ) {
           const delay = this.calculateRetryDelay(job.retryConfig, attempt);
           logger.info(`Retrying job in ${delay}ms: ${job.name}`);
-          
-          await new Promise(resolve => setTimeout(resolve, delay));
+
+          await new Promise((resolve) => setTimeout(resolve, delay));
         } else {
           break;
         }
@@ -326,32 +337,35 @@ class JobScheduler {
         jobName: job.name,
         startTime: new Date(),
         endTime: new Date(),
-        status: 'failed',
+        status: "failed",
         attempt: job.retryConfig.maxAttempts,
-        error: lastError || new Error('Unknown error')
-      }
+        error: lastError || new Error("Unknown error"),
+      },
     };
   }
 
   /**
    * Calculate retry delay based on strategy
    */
-  private calculateRetryDelay(retryConfig: RetryConfig, attempt: number): number {
+  private calculateRetryDelay(
+    retryConfig: RetryConfig,
+    attempt: number,
+  ): number {
     let delay: number;
-    
+
     switch (retryConfig.backoffStrategy) {
-      case 'fixed':
+      case "fixed":
         delay = retryConfig.baseDelay;
         break;
-      case 'linear':
+      case "linear":
         delay = retryConfig.baseDelay * attempt;
         break;
-      case 'exponential':
+      case "exponential":
       default:
         delay = retryConfig.baseDelay * Math.pow(2, attempt - 1);
         break;
     }
-    
+
     return Math.min(delay, retryConfig.maxDelay);
   }
 
@@ -364,14 +378,14 @@ class JobScheduler {
       if (!depJob || !depJob.lastRun) {
         return false;
       }
-      
+
       // Check if dependency ran recently enough
       const timeSinceLastRun = Date.now() - depJob.lastRun.getTime();
       if (timeSinceLastRun > depJob.interval * 2) {
         return false;
       }
     }
-    
+
     return true;
   }
 
@@ -387,12 +401,12 @@ class JobScheduler {
       this.jobQueue.push({
         jobName: job.name,
         priority: job.priority,
-        scheduledAt: new Date()
+        scheduledAt: new Date(),
       });
-      
+
       // Sort queue by priority (highest first)
       this.jobQueue.sort((a, b) => b.priority - a.priority);
-      
+
       // Schedule the next run
       this.scheduleJob(job);
     }, job.interval);
@@ -403,18 +417,21 @@ class JobScheduler {
    */
   private startJobQueueProcessor(): void {
     setInterval(async () => {
-      if (this.jobQueue.length === 0 || this.runningJobs.size >= this.maxConcurrentJobs) {
+      if (
+        this.jobQueue.length === 0 ||
+        this.runningJobs.size >= this.maxConcurrentJobs
+      ) {
         return;
       }
-      
+
       const queueItem = this.jobQueue.shift();
       if (!queueItem) return;
-      
+
       const job = this.jobs.get(queueItem.jobName);
       if (!job) return;
-      
+
       // Execute job asynchronously
-      this.executeJobWithRetry(job).catch(error => {
+      this.executeJobWithRetry(job).catch((error) => {
         logger.error(`Job queue execution error: ${job.name}`, { error });
       });
     }, 1000); // Check queue every second
@@ -430,7 +447,7 @@ class JobScheduler {
       failedExecutions: 0,
       averageExecutionTime: 0,
       successRate: 0,
-      retryRate: 0
+      retryRate: 0,
     });
   }
 
@@ -443,20 +460,27 @@ class JobScheduler {
 
     metrics.totalExecutions++;
     metrics.lastExecutionTime = execution.endTime;
-    
-    if (execution.status === 'completed') {
+
+    if (execution.status === "completed") {
       metrics.successfulExecutions++;
     } else {
       metrics.failedExecutions++;
     }
-    
+
     if (execution.duration) {
-      const totalTime = metrics.averageExecutionTime * (metrics.totalExecutions - 1) + execution.duration;
+      const totalTime =
+        metrics.averageExecutionTime * (metrics.totalExecutions - 1) +
+        execution.duration;
       metrics.averageExecutionTime = totalTime / metrics.totalExecutions;
     }
-    
-    metrics.successRate = metrics.successfulExecutions / metrics.totalExecutions;
-    metrics.retryRate = (metrics.totalExecutions - metrics.successfulExecutions - metrics.failedExecutions) / metrics.totalExecutions;
+
+    metrics.successRate =
+      metrics.successfulExecutions / metrics.totalExecutions;
+    metrics.retryRate =
+      (metrics.totalExecutions -
+        metrics.successfulExecutions -
+        metrics.failedExecutions) /
+      metrics.totalExecutions;
   }
 
   /**
@@ -468,9 +492,9 @@ class JobScheduler {
       history = [];
       this.executionHistory.set(execution.jobName, history);
     }
-    
+
     history.push(execution);
-    
+
     // Keep only last 100 executions
     if (history.length > 100) {
       history.shift();
@@ -481,9 +505,12 @@ class JobScheduler {
    * Start metrics collection
    */
   private startMetricsCollection(): void {
-    this.metricsTimer = setInterval(() => {
-      this.collectAndLogMetrics();
-    }, 5 * 60 * 1000); // Every 5 minutes
+    this.metricsTimer = setInterval(
+      () => {
+        this.collectAndLogMetrics();
+      },
+      5 * 60 * 1000,
+    ); // Every 5 minutes
   }
 
   /**
@@ -492,21 +519,22 @@ class JobScheduler {
   private collectAndLogMetrics(): void {
     const overallMetrics = {
       totalJobs: this.jobs.size,
-      enabledJobs: Array.from(this.jobs.values()).filter(job => job.enabled).length,
+      enabledJobs: Array.from(this.jobs.values()).filter((job) => job.enabled)
+        .length,
       runningJobs: this.runningJobs.size,
-      queuedJobs: this.jobQueue.length
+      queuedJobs: this.jobQueue.length,
     };
-    
-    logger.info('Job scheduler metrics', overallMetrics);
-    
+
+    logger.info("Job scheduler metrics", overallMetrics);
+
     // Log individual job metrics
     for (const [jobName, metrics] of this.jobMetrics.entries()) {
       if (metrics.totalExecutions > 0) {
         logger.debug(`Job metrics: ${jobName}`, {
           totalExecutions: metrics.totalExecutions,
-          successRate: Math.round(metrics.successRate * 100) + '%',
-          averageExecutionTime: Math.round(metrics.averageExecutionTime) + 'ms',
-          lastExecution: metrics.lastExecutionTime?.toISOString()
+          successRate: Math.round(metrics.successRate * 100) + "%",
+          averageExecutionTime: Math.round(metrics.averageExecutionTime) + "ms",
+          lastExecution: metrics.lastExecutionTime?.toISOString(),
         });
       }
     }
@@ -525,14 +553,16 @@ class JobScheduler {
     isRunning?: boolean;
   } {
     const job = this.jobs.get(name);
-    
+
     if (!job) {
       return { exists: false };
     }
 
     const metrics = this.jobMetrics.get(name);
     const history = this.executionHistory.get(name);
-    const nextRun = job.lastRun ? new Date(job.lastRun.getTime() + job.interval) : undefined;
+    const nextRun = job.lastRun
+      ? new Date(job.lastRun.getTime() + job.interval)
+      : undefined;
 
     return {
       exists: true,
@@ -541,7 +571,7 @@ class JobScheduler {
       nextRun,
       metrics,
       executionHistory: history?.slice(-10), // Last 10 executions
-      isRunning: this.runningJobs.has(name)
+      isRunning: this.runningJobs.has(name),
     };
   }
 
@@ -559,17 +589,19 @@ class JobScheduler {
     isRunning: boolean;
     dependencies: string[];
   }> {
-    return Array.from(this.jobs.values()).map(job => {
+    return Array.from(this.jobs.values()).map((job) => {
       const metrics = this.jobMetrics.get(job.name) || {
         totalExecutions: 0,
         successfulExecutions: 0,
         failedExecutions: 0,
         averageExecutionTime: 0,
         successRate: 0,
-        retryRate: 0
+        retryRate: 0,
       };
-      
-      const nextRun = job.lastRun ? new Date(job.lastRun.getTime() + job.interval) : undefined;
+
+      const nextRun = job.lastRun
+        ? new Date(job.lastRun.getTime() + job.interval)
+        : undefined;
 
       return {
         name: job.name,
@@ -580,7 +612,7 @@ class JobScheduler {
         priority: JobPriority[job.priority],
         metrics,
         isRunning: this.runningJobs.has(job.name),
-        dependencies: job.dependencies
+        dependencies: job.dependencies,
       };
     });
   }
@@ -593,44 +625,48 @@ class JobScheduler {
     if (!job) {
       return false;
     }
-    
+
     job.enabled = enabled;
-    
+
     if (enabled && this.isRunning) {
       this.scheduleJob(job);
     } else if (!enabled && job.timeout) {
       clearTimeout(job.timeout);
       job.timeout = undefined;
     }
-    
-    logger.info(`Job ${enabled ? 'enabled' : 'disabled'}: ${name}`);
+
+    logger.info(`Job ${enabled ? "enabled" : "disabled"}: ${name}`);
     return true;
   }
 
   /**
    * Update job configuration
    */
-  updateJobConfig(name: string, config: Partial<{
-    interval: number;
-    priority: JobPriority;
-    retryConfig: Partial<RetryConfig>;
-    maxRunTime: number;
-    dependencies: string[];
-  }>): boolean {
+  updateJobConfig(
+    name: string,
+    config: Partial<{
+      interval: number;
+      priority: JobPriority;
+      retryConfig: Partial<RetryConfig>;
+      maxRunTime: number;
+      dependencies: string[];
+    }>,
+  ): boolean {
     const job = this.jobs.get(name);
     if (!job) {
       return false;
     }
-    
+
     // Update configuration
     if (config.interval !== undefined) job.interval = config.interval;
     if (config.priority !== undefined) job.priority = config.priority;
     if (config.maxRunTime !== undefined) job.maxRunTime = config.maxRunTime;
-    if (config.dependencies !== undefined) job.dependencies = config.dependencies;
+    if (config.dependencies !== undefined)
+      job.dependencies = config.dependencies;
     if (config.retryConfig) {
       job.retryConfig = { ...job.retryConfig, ...config.retryConfig };
     }
-    
+
     // Reschedule if running
     if (this.isRunning && job.enabled) {
       if (job.timeout) {
@@ -638,7 +674,7 @@ class JobScheduler {
       }
       this.scheduleJob(job);
     }
-    
+
     logger.info(`Job configuration updated: ${name}`, config);
     return true;
   }
@@ -651,44 +687,44 @@ export const jobScheduler = new JobScheduler();
 export function initializeJobs(): void {
   // Token cleanup job
   jobScheduler.registerJob(
-    'cleanup-tokens', 
+    "cleanup-tokens",
     60 * 60 * 1000, // 1 hour
     cleanupExpiredTokens,
     {
       priority: JobPriority.HIGH,
       retryConfig: {
         maxAttempts: 3,
-        backoffStrategy: 'exponential',
-        baseDelay: 5000
+        backoffStrategy: "exponential",
+        baseDelay: 5000,
       },
       maxRunTime: 10 * 60 * 1000, // 10 minutes
       metadata: {
-        description: 'Clean up expired authentication tokens',
-        category: 'security'
-      }
-    }
+        description: "Clean up expired authentication tokens",
+        category: "security",
+      },
+    },
   );
-  
+
   // WebSocket cleanup job
   jobScheduler.registerJob(
-    'cleanup-websocket-devices', 
+    "cleanup-websocket-devices",
     24 * 60 * 60 * 1000, // 24 hours
     cleanupWebSocketDevices,
     {
       priority: JobPriority.NORMAL,
       retryConfig: {
         maxAttempts: 2,
-        backoffStrategy: 'linear',
-        baseDelay: 10000
+        backoffStrategy: "linear",
+        baseDelay: 10000,
       },
       maxRunTime: 15 * 60 * 1000, // 15 minutes
-      dependencies: ['cleanup-tokens'], // Run after token cleanup
+      dependencies: ["cleanup-tokens"], // Run after token cleanup
       metadata: {
-        description: 'Clean up inactive WebSocket device registrations',
-        category: 'maintenance'
-      }
-    }
+        description: "Clean up inactive WebSocket device registrations",
+        category: "maintenance",
+      },
+    },
   );
 
-  logger.info('Jobs initialized');
-} 
+  logger.info("Jobs initialized");
+}

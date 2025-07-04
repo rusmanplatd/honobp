@@ -1,16 +1,25 @@
-import { UserService } from '../services/user.service';
-import { PermissionService } from '../services/permission.service';
-import { HTTPException } from 'hono/http-exception';
-import type { Context } from 'hono';
-import { logger } from '../utils/observability';
+import { UserService } from "../services/user.service";
+import { PermissionService } from "../services/permission.service";
+import type { Context } from "hono";
+import { logger } from "../utils/observability";
 import {
   updateProfileSchema,
   userProfileSchema,
   userProfileResponseSchema,
   errorResponseSchema,
   profileSchema,
-  profileResponseSchema
-} from '../schemas/profile.schema';
+  profileResponseSchema,
+  changeAvatarSchema,
+} from "../schemas/profile.schema";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+  badRequestResponse,
+  unauthorizedResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
+import { validateRequestAndThrow } from "../utils/validator";
 
 const userService = new UserService();
 const permissionService = new PermissionService();
@@ -18,76 +27,71 @@ const permissionService = new PermissionService();
 // Controller functions
 export async function getUserProfile(c: Context) {
   try {
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
     // Get user details
     const userDetails = await userService.getUserById(user.id);
-    
+
     if (!userDetails) {
-      throw new HTTPException(404, { message: 'User not found' });
+      return notFoundResponse(c, "User not found");
     }
-    
+
     // Get user roles
     const roles = await userService.getUserRoles(user.id);
-    
+
     // Get user permissions
-    const permissionObjects = await permissionService.getAllPermissionsForUser(user.id, tenantId);
-    const permissions = permissionObjects.map(p => p.name);
-    
-    return c.json({
-      success: true,
-      data: {
-        user: userDetails,
-        roles,
-        permissions,
-      },
+    const permissionObjects = await permissionService.getAllPermissionsForUser(
+      user.id,
+      tenantId,
+    );
+    const permissions = permissionObjects.map((p) => p.name);
+
+    return successResponse(c, {
+      user: userDetails,
+      roles,
+      permissions,
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, { message: 'Failed to retrieve user profile' });
+    return handleControllerError(c, error, "user profile");
   }
 }
 
 export async function updateUserProfile(c: Context) {
   try {
-    const user = c.get('user');
-    const tenantId = c.get('tenantId');
-    const { name, email, currentPassword, newPassword } = await c.req.json();
-    
+    const user = c.get("user");
+    const tenantId = c.get("tenantId");
+
+    // Validate request data
+    const data = await validateRequestAndThrow(c, updateProfileSchema);
+
     // Update user profile
     const updatedUser = await userService.updateUser(user.id, {
-      name,
-      email,
-      currentPassword,
-      newPassword,
+      ...data,
       tenantId,
     });
-    
+
+    if (!updatedUser) {
+      return notFoundResponse(c, "User not found");
+    }
+
     // Get updated roles
     const roles = await userService.getUserRoles(user.id);
-    
+
     // Get updated permissions
-    const permissionObjects = await permissionService.getAllPermissionsForUser(user.id, tenantId);
-    const permissions = permissionObjects.map(p => p.name);
-    
-    return c.json({
-      success: true,
-      data: {
-        user: updatedUser,
-        roles,
-        permissions,
-      },
+    const permissionObjects = await permissionService.getAllPermissionsForUser(
+      user.id,
+      tenantId,
+    );
+    const permissions = permissionObjects.map((p) => p.name);
+
+    return successResponse(c, {
+      user: updatedUser,
+      roles,
+      permissions,
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, { message: 'Failed to update user profile' });
+    return handleControllerError(c, error, "user profile update");
   }
 }
 
@@ -96,36 +100,24 @@ export async function updateUserProfile(c: Context) {
  */
 export async function getProfile(c: Context) {
   try {
-    const user = c.get('user');
-    
+    const user = c.get("user");
+
     if (!user) {
-      throw new HTTPException(401, { message: 'Unauthorized' });
+      return unauthorizedResponse(c);
     }
-    
+
     const profile = await userService.getUserById(user.id);
-    
+
     if (!profile) {
-      throw new HTTPException(404, { message: 'Profile not found' });
+      return notFoundResponse(c, "Profile not found");
     }
-    
+
     // Remove sensitive information
     const { password, ...userProfile } = profile;
-    
-    return c.json({
-      success: true,
-      data: userProfile
-    });
+
+    return successResponse(c, userProfile);
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    logger.error('Error fetching user profile', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to fetch profile' });
+    return handleControllerError(c, error, "user profile");
   }
 }
 
@@ -134,62 +126,37 @@ export async function getProfile(c: Context) {
  */
 export async function updateProfile(c: Context) {
   try {
-    const user = c.get('user');
-    
+    const user = c.get("user");
+
     if (!user) {
-      throw new HTTPException(401, { message: 'Unauthorized' });
+      return unauthorizedResponse(c);
     }
-    
-    const data = await c.req.json();
-    
-    // Validate input data
-    const validationResult = profileSchema.safeParse(data);
-    
-    if (!validationResult.success) {
-      return c.json({
-        success: false,
-        message: 'Invalid input data',
-        errors: validationResult.error.errors.map(e => e.message)
-      }, 400);
-    }
-    
+
+    // Validate request data
+    const data = await validateRequestAndThrow(c, profileSchema);
+
     // Check if email is being changed and if it's already in use
     if (data.email && data.email !== user.email) {
       const existingUser = await userService.getUserByEmail(data.email);
-      
+
       if (existingUser && existingUser.id !== user.id) {
-        return c.json({
-          success: false,
-          message: 'Email is already in use'
-        }, 409);
+        return errorResponse(c, "Email is already in use", 409);
       }
     }
-    
+
     // Update profile
     const updatedProfile = await userService.updateUserProfile(user.id, data);
-    
+
     if (!updatedProfile) {
-      throw new HTTPException(404, { message: 'Profile not found' });
+      return notFoundResponse(c, "Profile not found");
     }
-    
+
     // Remove sensitive information
     const { password, ...userProfile } = updatedProfile;
-    
-    return c.json({
-      success: true,
-      data: userProfile
-    });
+
+    return successResponse(c, userProfile);
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    logger.error('Error updating user profile', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to update profile' });
+    return handleControllerError(c, error, "profile update");
   }
 }
 
@@ -198,45 +165,28 @@ export async function updateProfile(c: Context) {
  */
 export async function changeProfilePicture(c: Context) {
   try {
-    const user = c.get('user');
-    
+    const user = c.get("user");
+
     if (!user) {
-      throw new HTTPException(401, { message: 'Unauthorized' });
+      return unauthorizedResponse(c);
     }
-    
-    const { avatarUrl } = await c.req.json();
-    
-    if (!avatarUrl) {
-      return c.json({
-        success: false,
-        message: 'Avatar URL is required'
-      }, 400);
-    }
-    
+
+    const { avatarUrl } = await validateRequestAndThrow(c, changeAvatarSchema);
+
     // Update profile picture
-    const updatedProfile = await userService.updateUserProfile(user.id, { avatarUrl });
-    
+    const updatedProfile = await userService.updateUserProfile(user.id, {
+      avatarUrl,
+    });
+
     if (!updatedProfile) {
-      throw new HTTPException(404, { message: 'Profile not found' });
+      return notFoundResponse(c, "Profile not found");
     }
-    
-    return c.json({
-      success: true,
-      message: 'Profile picture updated successfully',
-      data: {
-        avatarUrl: updatedProfile.avatarUrl
-      }
+
+    return successResponse(c, {
+      message: "Profile picture updated successfully",
+      avatarUrl: updatedProfile.avatarUrl,
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    logger.error('Error changing profile picture', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    throw new HTTPException(500, { message: 'Failed to change profile picture' });
+    return handleControllerError(c, error, "profile picture update");
   }
 }

@@ -2,9 +2,9 @@
  * Request Monitoring and Analytics Utility
  */
 
-import type { Context } from 'hono';
-import { logger } from './observability';
-import { getCache } from './cache';
+import type { Context } from "hono";
+import { logger } from "./observability";
+import { getCache } from "./cache";
 
 interface RequestMetrics {
   method: string;
@@ -47,7 +47,7 @@ interface UserBehaviorPattern {
 }
 
 export class RequestMonitor {
-  private cache = getCache('request_monitor');
+  private cache = getCache("request_monitor");
   private requestBuffer: RequestMetrics[] = [];
   private userBehaviorCache = new Map<string, UserBehaviorPattern>();
   private anomalyDetector = new AnomalyDetector();
@@ -56,31 +56,38 @@ export class RequestMonitor {
     this.startMetricsCollection();
   }
 
-  async trackRequest(c: Context, startTime: number, endTime: number): Promise<void> {
+  async trackRequest(
+    c: Context,
+    startTime: number,
+    endTime: number,
+  ): Promise<void> {
     const duration = endTime - startTime;
     const path = new URL(c.req.url).pathname;
-    
+
     const metrics: RequestMetrics = {
       method: c.req.method,
       path,
       statusCode: c.res.status,
       duration,
       timestamp: startTime,
-      userId: c.get('userId'),
-      tenantId: c.get('tenantId'),
-      userAgent: c.req.header('user-agent'),
-      ip: c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || 'unknown',
+      userId: c.get("userId"),
+      tenantId: c.get("tenantId"),
+      userAgent: c.req.header("user-agent"),
+      ip:
+        c.req.header("x-forwarded-for") ||
+        c.req.header("x-real-ip") ||
+        "unknown",
       size: {
         request: this.calculateRequestSize(c.req),
-        response: this.calculateResponseSize(c.res)
+        response: this.calculateResponseSize(c.res),
       },
-      sqlQueries: c.get('sqlQueryCount') || 0,
-      cacheHits: c.get('cacheHits') || 0,
-      cacheMisses: c.get('cacheMisses') || 0
+      sqlQueries: c.get("sqlQueryCount") || 0,
+      cacheHits: c.get("cacheHits") || 0,
+      cacheMisses: c.get("cacheMisses") || 0,
     };
 
     if (metrics.statusCode >= 400) {
-      metrics.error = c.get('errorMessage') || 'Unknown error';
+      metrics.error = c.get("errorMessage") || "Unknown error";
     }
 
     this.requestBuffer.push(metrics);
@@ -97,32 +104,37 @@ export class RequestMonitor {
     this.logRequest(metrics);
   }
 
-  async getUserBehaviorInsights(userId: string): Promise<UserBehaviorPattern | null> {
+  async getUserBehaviorInsights(
+    userId: string,
+  ): Promise<UserBehaviorPattern | null> {
     const cached = this.userBehaviorCache.get(userId);
-    if (cached && (Date.now() - cached.lastUpdated) < 300000) {
+    if (cached && Date.now() - cached.lastUpdated < 300000) {
       return cached;
     }
 
     try {
-      const pattern = await this.cache.get<UserBehaviorPattern>(`user_behavior:${userId}`);
+      const pattern = await this.cache.get<UserBehaviorPattern>(
+        `user_behavior:${userId}`,
+      );
       if (pattern) {
         this.userBehaviorCache.set(userId, pattern);
         return pattern;
       }
     } catch (error) {
-      logger.warn('Failed to load user behavior pattern', { userId, error });
+      logger.warn("Failed to load user behavior pattern", { userId, error });
     }
 
     return null;
   }
 
   private calculateRequestSize(req: any): number {
-    const contentLength = req.headers?.get?.('content-length') || req.header?.('content-length');
+    const contentLength =
+      req.headers?.get?.("content-length") || req.header?.("content-length");
     return contentLength ? parseInt(contentLength) : 0;
   }
 
   private calculateResponseSize(res: Response): number {
-    const contentLength = res.headers.get('content-length');
+    const contentLength = res.headers.get("content-length");
     return contentLength ? parseInt(contentLength) : 0;
   }
 
@@ -134,10 +146,15 @@ export class RequestMonitor {
 
     try {
       const timestamp = Date.now();
-      await this.cache.set(`metrics_batch:${timestamp}`, batch, 3600, ['metrics']);
-      logger.debug('Processed metrics batch', { count: batch.length });
+      await this.cache.set(`metrics_batch:${timestamp}`, batch, 3600, [
+        "metrics",
+      ]);
+      logger.debug("Processed metrics batch", { count: batch.length });
     } catch (error) {
-      logger.error('Failed to process metrics buffer', { error, batchSize: batch.length });
+      logger.error("Failed to process metrics buffer", {
+        error,
+        batchSize: batch.length,
+      });
     }
   }
 
@@ -146,9 +163,12 @@ export class RequestMonitor {
 
     try {
       let pattern = this.userBehaviorCache.get(metrics.userId);
-      
+
       if (!pattern) {
-        pattern = await this.cache.get<UserBehaviorPattern>(`user_behavior:${metrics.userId}`) || undefined;
+        pattern =
+          (await this.cache.get<UserBehaviorPattern>(
+            `user_behavior:${metrics.userId}`,
+          )) || undefined;
       }
 
       if (!pattern) {
@@ -157,9 +177,14 @@ export class RequestMonitor {
 
       this.updatePatternWithMetrics(pattern, metrics);
       this.userBehaviorCache.set(metrics.userId, pattern);
-      await this.cache.set(`user_behavior:${metrics.userId}`, pattern, 86400, ['user_behavior']);
+      await this.cache.set(`user_behavior:${metrics.userId}`, pattern, 86400, [
+        "user_behavior",
+      ]);
     } catch (error) {
-      logger.warn('Failed to update user behavior pattern', { userId: metrics.userId, error });
+      logger.warn("Failed to update user behavior pattern", {
+        userId: metrics.userId,
+        error,
+      });
     }
   }
 
@@ -172,19 +197,22 @@ export class RequestMonitor {
         peakHours: [],
         deviceTypes: [],
         errorRate: 0,
-        avgResponseTime: 0
+        avgResponseTime: 0,
       },
       anomalies: {
         unusualPaths: [],
         suspiciousActivity: false,
         rateLimitHits: 0,
-        failedAuthentications: 0
+        failedAuthentications: 0,
       },
-      lastUpdated: Date.now()
+      lastUpdated: Date.now(),
     };
   }
 
-  private updatePatternWithMetrics(pattern: UserBehaviorPattern, metrics: RequestMetrics): void {
+  private updatePatternWithMetrics(
+    pattern: UserBehaviorPattern,
+    metrics: RequestMetrics,
+  ): void {
     if (!pattern.patterns.commonPaths.includes(metrics.path)) {
       pattern.patterns.commonPaths.push(metrics.path);
       if (pattern.patterns.commonPaths.length > 20) {
@@ -208,38 +236,44 @@ export class RequestMonitor {
       pattern.patterns.errorRate = (pattern.patterns.errorRate + 1) / 2;
     }
 
-    pattern.patterns.avgResponseTime = (pattern.patterns.avgResponseTime + metrics.duration) / 2;
+    pattern.patterns.avgResponseTime =
+      (pattern.patterns.avgResponseTime + metrics.duration) / 2;
     pattern.lastUpdated = Date.now();
   }
 
   private extractDeviceType(userAgent: string): string {
-    if (/Mobile|Android|iPhone|iPad/.test(userAgent)) return 'mobile';
-    if (/Tablet/.test(userAgent)) return 'tablet';
-    return 'desktop';
+    if (/Mobile|Android|iPhone|iPad/.test(userAgent)) return "mobile";
+    if (/Tablet/.test(userAgent)) return "tablet";
+    return "desktop";
   }
 
   private async checkForAnomalies(metrics: RequestMetrics): Promise<void> {
     const anomalies = await this.anomalyDetector.detect(metrics);
-    
+
     if (anomalies.length > 0) {
-      logger.warn('Request anomalies detected', { 
+      logger.warn("Request anomalies detected", {
         metrics: {
           path: metrics.path,
           userId: metrics.userId,
           statusCode: metrics.statusCode,
-          duration: metrics.duration
+          duration: metrics.duration,
         },
-        anomalies 
+        anomalies,
       });
     }
   }
 
   private logRequest(metrics: RequestMetrics): void {
-    const logLevel = metrics.statusCode >= 500 ? 'error' : 
-                    metrics.statusCode >= 400 ? 'warn' : 
-                    metrics.duration > 2000 ? 'warn' : 'info';
+    const logLevel =
+      metrics.statusCode >= 500
+        ? "error"
+        : metrics.statusCode >= 400
+          ? "warn"
+          : metrics.duration > 2000
+            ? "warn"
+            : "info";
 
-    logger[logLevel]('Request processed', {
+    logger[logLevel]("Request processed", {
       method: metrics.method,
       path: metrics.path,
       statusCode: metrics.statusCode,
@@ -250,7 +284,7 @@ export class RequestMonitor {
       userAgent: metrics.userAgent?.substring(0, 100),
       sqlQueries: metrics.sqlQueries,
       cacheHits: metrics.cacheHits,
-      cacheMisses: metrics.cacheMisses
+      cacheMisses: metrics.cacheMisses,
     });
   }
 
@@ -266,7 +300,7 @@ class AnomalyDetector {
     responseTime: 5000,
     errorRate: 0.1,
     requestFrequency: 100,
-    unusualPaths: 10
+    unusualPaths: 10,
   };
 
   async detect(metrics: RequestMetrics): Promise<string[]> {
@@ -285,13 +319,13 @@ class AnomalyDetector {
 
   private isUnusualPath(path: string): boolean {
     const suspiciousPatterns = [
-      /\/admin\/.*/, 
-      /\/debug\/.*/, 
-      /\/\..*/, 
+      /\/admin\/.*/,
+      /\/debug\/.*/,
+      /\/\..*/,
       /\/config\/.*/,
     ];
 
-    return suspiciousPatterns.some(pattern => pattern.test(path));
+    return suspiciousPatterns.some((pattern) => pattern.test(path));
   }
 }
 

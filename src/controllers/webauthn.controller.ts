@@ -1,203 +1,157 @@
-import * as webauthnService from '../services/webauthn.service';
-import { HTTPException } from 'hono/http-exception';
-import type { Context } from 'hono';
+import * as webauthnService from "../services/webauthn.service";
+import type { Context } from "hono";
 import {
   registerCredentialSchema,
   verifyRegistrationSchema,
   authenticateSchema,
   credentialIdSchema,
   updateCredentialNameSchema,
-  registrationOptionsResponseSchema,
-  verifyRegistrationResponseSchema,
-  authenticationOptionsResponseSchema,
-  verifyAuthenticationResponseSchema,
-  credentialsResponseSchema,
-  successResponseSchema
-} from '../schemas/webauthn.schema';
+} from "../schemas/webauthn.schema";
+import {
+  successResponse,
+  handleControllerError,
+  errorResponse,
+  notFoundResponse,
+} from "../utils/responseUtils";
+import { validateRequestAndThrow } from "../utils/validator";
 
 // Controller functions
 export async function getRegistrationOptions(c: Context) {
   try {
-    const user = c.get('user');
-    const { credentialName } = await c.req.json();
-    
-    const options = await webauthnService.generateRegistrationOptions(
-      user.id, 
-      user.email, 
-      user.email // Use email as display name since AuthUser doesn't have a name property
+    const user = c.get("user");
+    const { credentialName } = await validateRequestAndThrow(
+      c,
+      registerCredentialSchema,
     );
-    
-    return c.json({
-      success: true,
-      options,
-    });
+
+    const options = await webauthnService.generateRegistrationOptions(
+      user.id,
+      user.email,
+      user.email, // Use email as display name since AuthUser doesn't have a name property
+    );
+
+    return successResponse(c, { options });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, {
-      message: 'Failed to generate registration options',
-    });
+    return handleControllerError(c, error, "registration options");
   }
 }
 
 export async function verifyRegistration(c: Context) {
   try {
-    const user = c.get('user');
-    const { registrationResponse, credentialName } = await c.req.json();
-    
+    const user = c.get("user");
+    const { registrationResponse, credentialName } =
+      await validateRequestAndThrow(c, verifyRegistrationSchema);
+
     const verification = await webauthnService.verifyRegistration(
       user.id,
       credentialName,
-      registrationResponse
+      registrationResponse,
     );
-    
-    return c.json({
-      success: true,
-      message: 'Registration successful',
+
+    return successResponse(c, {
+      message: "Registration successful",
       credential: verification,
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    return c.json({
-      success: false,
-      message: error instanceof Error ? error.message : 'Registration failed',
-    }, 400);
+    return handleControllerError(c, error, "registration verification");
   }
 }
 
 export async function getAuthenticationOptions(c: Context) {
   try {
-    const user = c.get('user');
-    
-    const options = await webauthnService.generateAuthenticationOptions(user.id);
-    
-    return c.json({
-      success: true,
-      options,
-    });
+    const user = c.get("user");
+
+    const options = await webauthnService.generateAuthenticationOptions(
+      user.id,
+    );
+
+    return successResponse(c, { options });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, {
-      message: 'Failed to generate authentication options',
-    });
+    return handleControllerError(c, error, "authentication options");
   }
 }
 
 export async function verifyAuthentication(c: Context) {
   try {
-    const { authenticationResponse } = await c.req.json();
-    
-    const result = await webauthnService.verifyAuthentication(authenticationResponse);
-    
+    const { authenticationResponse } = await validateRequestAndThrow(
+      c,
+      authenticateSchema,
+    );
+
+    const result = await webauthnService.verifyAuthentication(
+      authenticationResponse,
+    );
+
     if (!result || !result.userId) {
-      return c.json({
-        success: false,
-        message: 'Authentication failed',
-      }, 401);
+      return errorResponse(c, "Authentication failed", 401);
     }
-    
-    return c.json({
-      success: true,
-      message: 'Authentication successful',
+
+    return successResponse(c, {
+      message: "Authentication successful",
       userId: result.userId,
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    return c.json({
-      success: false,
-      message: error instanceof Error ? error.message : 'Authentication failed',
-    }, 401);
+    return handleControllerError(c, error, "authentication verification");
   }
 }
 
 export async function getUserCredentials(c: Context) {
   try {
-    const user = c.get('user');
-    
+    const user = c.get("user");
+
     const credentials = await webauthnService.getUserCredentials(user.id);
-    
-    return c.json({
-      success: true,
-      credentials,
-    });
+
+    return successResponse(c, { credentials });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, {
-      message: 'Failed to retrieve credentials',
-    });
+    return handleControllerError(c, error, "user credentials");
   }
 }
 
 export async function deleteCredential(c: Context) {
   try {
-    const user = c.get('user');
-    const credentialId = c.req.param('credentialId');
-    
-    const deleted = await webauthnService.deleteCredential(credentialId, user.id);
-    
-    if (!deleted) {
-      return c.json({
-        success: false,
-        message: 'Credential not found or you do not have permission to delete it',
-      }, 404);
+    const user = c.get("user");
+    const { credentialId } = await validateRequestAndThrow(
+      c,
+      credentialIdSchema,
+    );
+
+    const success = await webauthnService.deleteCredential(
+      credentialId,
+      user.id,
+    );
+
+    if (!success) {
+      return notFoundResponse(c, "Credential not found");
     }
-    
-    return c.json({
-      success: true,
-      message: 'Credential deleted successfully',
-    });
+
+    return successResponse(c, { message: "Credential deleted successfully" });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, {
-      message: 'Failed to delete credential',
-    });
+    return handleControllerError(c, error, "delete credential");
   }
 }
 
 export async function updateCredentialName(c: Context) {
   try {
-    const user = c.get('user');
-    const { name } = await c.req.json();
-    const credentialId = c.req.param('credentialId');
-    
-    const updated = await webauthnService.renameCredential(credentialId, user.id, name);
-    
-    if (!updated) {
-      return c.json({
-        success: false,
-        message: 'Credential not found or you do not have permission to update it',
-      }, 404);
+    const user = c.get("user");
+    const { credentialId, name } = await validateRequestAndThrow(
+      c,
+      updateCredentialNameSchema,
+    );
+
+    const success = await webauthnService.renameCredential(
+      credentialId,
+      user.id,
+      name,
+    );
+
+    if (!success) {
+      return notFoundResponse(c, "Credential not found");
     }
-    
-    return c.json({
-      success: true,
-      message: 'Credential name updated successfully',
-      credential: updated,
+
+    return successResponse(c, {
+      message: "Credential name updated successfully",
     });
   } catch (error) {
-    if (error instanceof HTTPException) {
-      throw error;
-    }
-    
-    throw new HTTPException(500, {
-      message: 'Failed to update credential name',
-    });
+    return handleControllerError(c, error, "update credential name");
   }
 }

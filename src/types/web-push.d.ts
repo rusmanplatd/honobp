@@ -1,4 +1,4 @@
-declare module 'web-push' {
+declare module "web-push" {
   export interface PushSubscription {
     endpoint: string;
     keys: {
@@ -20,13 +20,13 @@ declare module 'web-push' {
   }
 
   export function generateVAPIDKeys(): VapidKeys;
-  
+
   export function setVapidDetails(
     subject: string,
     publicKey: string,
-    privateKey: string
+    privateKey: string,
   ): void;
-  
+
   export function sendNotification(
     subscription: PushSubscription,
     payload: string | Buffer,
@@ -39,6 +39,10 @@ declare module 'web-push' {
       };
       headers?: Record<string, string>;
       contentEncoding?: string;
-    }
-  ): Promise<{ statusCode: number; headers: Record<string, string>; body: string }>;
-} 
+    },
+  ): Promise<{
+    statusCode: number;
+    headers: Record<string, string>;
+    body: string;
+  }>;
+}

@@ -1,7 +1,7 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import * as cacheController from '../controllers/cache.controller';
-import { permissionMiddleware } from '../middlewares/permission';
-import { z } from 'zod';
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import * as cacheController from "../controllers/cache.controller";
+import { permissionMiddleware } from "../middlewares/permission";
+import { z } from "zod";
 import {
   // Import schemas from schema file
   cacheItemResponseSchema,
@@ -14,8 +14,9 @@ import {
   tagParamsSchema,
   keyParamsSchema,
   cacheWarmingStatsResponseSchema,
-  cacheWarmingTriggerResponseSchema
-} from '../schemas/cache.schema';
+  cacheWarmingTriggerResponseSchema,
+  cacheDashboardResponseSchema,
+} from "../schemas/cache.schema";
 
 // Create router
 const router = new OpenAPIHono();
@@ -24,468 +25,502 @@ const router = new OpenAPIHono();
 // All schemas moved to controller
 
 // Apply permission middleware to all routes except dashboard
-router.use('/dashboard', permissionMiddleware('cache:view'));
-router.get('/dashboard', cacheController.renderCacheDashboard);
+router.use("/dashboard", permissionMiddleware("cache:view"));
+
+// Cache dashboard route with OpenAPI documentation
+router.openapi(
+  createRoute({
+    method: "get",
+    path: "/dashboard",
+    tags: ["Cache"],
+    summary: "Get cache dashboard",
+    description:
+      "Returns cache dashboard data including statistics, recent activity, and performance metrics",
+    responses: {
+      200: {
+        description: "Cache dashboard data retrieved successfully",
+        content: {
+          "application/json": {
+            schema: cacheDashboardResponseSchema,
+          },
+        },
+      },
+      500: {
+        description: "Server error",
+        content: {
+          "application/json": {
+            schema: z.object({
+              success: z.boolean(),
+              message: z.string(),
+            }),
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+  }),
+  cacheController.renderCacheDashboard,
+);
 
 // Apply admin permission middleware to management routes
-router.use('*', permissionMiddleware('cache:admin'));
+router.use("*", permissionMiddleware("cache:admin"));
 
 // Define routes with OpenAPI documentation
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/keys',
-    tags: ['Cache'],
-    summary: 'List cache keys',
-    description: 'Returns all cache keys matching a pattern',
+    method: "get",
+    path: "/keys",
+    tags: ["Cache"],
+    summary: "List cache keys",
+    description: "Returns all cache keys matching a pattern",
     request: {
-      query: listKeysQuerySchema
+      query: listKeysQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache keys retrieved successfully',
+        description: "Cache keys retrieved successfully",
         content: {
-          'application/json': {
-            schema: cacheKeysResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheKeysResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheKeysResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheKeysResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.listCacheKeys
+  cacheController.listCacheKeys,
 );
 
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/stats',
-    tags: ['Cache'],
-    summary: 'Get cache statistics',
-    description: 'Returns statistics about the cache',
+    method: "get",
+    path: "/stats",
+    tags: ["Cache"],
+    summary: "Get cache statistics",
+    description: "Returns statistics about the cache",
     request: {
       query: z.object({
-        namespace: z.string().optional()
-      })
+        namespace: z.string().optional(),
+      }),
     },
     responses: {
       200: {
-        description: 'Cache statistics retrieved successfully',
+        description: "Cache statistics retrieved successfully",
         content: {
-          'application/json': {
-            schema: cacheStatsResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheStatsResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheStatsResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheStatsResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.getCacheStats
+  cacheController.getCacheStats,
 );
 
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/tag/:tag',
-    tags: ['Cache'],
-    summary: 'Invalidate cache by tag',
-    description: 'Invalidates all cache items with the specified tag',
+    method: "get",
+    path: "/tag/:tag",
+    tags: ["Cache"],
+    summary: "Invalidate cache by tag",
+    description: "Invalidates all cache items with the specified tag",
     request: {
       params: tagParamsSchema,
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache invalidated successfully',
+        description: "Cache invalidated successfully",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.invalidateCacheByTag
+  cacheController.invalidateCacheByTag,
 );
 
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/:key',
-    tags: ['Cache'],
-    summary: 'Get cache item',
-    description: 'Retrieves a cache item by key',
+    method: "get",
+    path: "/:key",
+    tags: ["Cache"],
+    summary: "Get cache item",
+    description: "Retrieves a cache item by key",
     request: {
       params: keyParamsSchema,
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache item retrieved successfully',
+        description: "Cache item retrieved successfully",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
       },
       404: {
-        description: 'Cache item not found',
+        description: "Cache item not found",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.getCacheItem
+  cacheController.getCacheItem,
 );
 
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/',
-    tags: ['Cache'],
-    summary: 'Set cache item',
-    description: 'Sets a cache item with the specified key and value',
+    method: "post",
+    path: "/",
+    tags: ["Cache"],
+    summary: "Set cache item",
+    description: "Sets a cache item with the specified key and value",
     request: {
       body: {
         content: {
-          'application/json': {
-            schema: cacheSetRequestSchema
-          }
-        }
+          "application/json": {
+            schema: cacheSetRequestSchema,
+          },
+        },
       },
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache item set successfully',
+        description: "Cache item set successfully",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.setCacheItem
+  cacheController.setCacheItem,
 );
 
 router.openapi(
   createRoute({
-    method: 'delete',
-    path: '/tag/:tag',
-    tags: ['Cache'],
-    summary: 'Delete cache items by tag',
-    description: 'Deletes all cache items with the specified tag',
+    method: "delete",
+    path: "/tag/:tag",
+    tags: ["Cache"],
+    summary: "Delete cache items by tag",
+    description: "Deletes all cache items with the specified tag",
     request: {
       params: tagParamsSchema,
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache items deleted successfully',
+        description: "Cache items deleted successfully",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.invalidateCacheByTag
+  cacheController.invalidateCacheByTag,
 );
 
 router.openapi(
   createRoute({
-    method: 'delete',
-    path: '/:key',
-    tags: ['Cache'],
-    summary: 'Delete cache item',
-    description: 'Deletes a cache item by key',
+    method: "delete",
+    path: "/:key",
+    tags: ["Cache"],
+    summary: "Delete cache item",
+    description: "Deletes a cache item by key",
     request: {
       params: keyParamsSchema,
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache item deleted successfully',
+        description: "Cache item deleted successfully",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.deleteCacheItem
+  cacheController.deleteCacheItem,
 );
 
 router.openapi(
   createRoute({
-    method: 'delete',
-    path: '/',
-    tags: ['Cache'],
-    summary: 'Flush cache',
-    description: 'Deletes all cache items',
+    method: "delete",
+    path: "/",
+    tags: ["Cache"],
+    summary: "Flush cache",
+    description: "Deletes all cache items",
     request: {
-      query: namespaceQuerySchema
+      query: namespaceQuerySchema,
     },
     responses: {
       200: {
-        description: 'Cache flushed successfully',
+        description: "Cache flushed successfully",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheItemResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheItemResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.flushCache
+  cacheController.flushCache,
 );
 
 router.openapi(
   createRoute({
-    method: 'delete',
-    path: '/tag/:tag',
-    tags: ['Cache'],
-    summary: 'Invalidate cache by tag',
-    description: 'Invalidates all cache items with the specified tag',
+    method: "delete",
+    path: "/tag/:tag",
+    tags: ["Cache"],
+    summary: "Invalidate cache by tag",
+    description: "Invalidates all cache items with the specified tag",
     request: {
       params: z.object({
-        tag: z.string().min(1).max(255)
+        tag: z.string().min(1).max(255),
       }),
       query: z.object({
-        namespace: z.string().optional()
-      })
+        namespace: z.string().optional(),
+      }),
     },
     responses: {
       200: {
-        description: 'Cache invalidated successfully',
+        description: "Cache invalidated successfully",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheTagResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheTagResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.invalidateCacheByTag
+  cacheController.invalidateCacheByTag,
 );
 
 // Cache warming routes
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/warming/start',
-    tags: ['Cache Warming'],
-    summary: 'Start cache warming',
-    description: 'Starts the intelligent cache warming process',
+    method: "post",
+    path: "/warming/start",
+    tags: ["Cache Warming"],
+    summary: "Start cache warming",
+    description: "Starts the intelligent cache warming process",
     responses: {
       200: {
-        description: 'Cache warming started successfully',
+        description: "Cache warming started successfully",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.startCacheWarming
+  cacheController.startCacheWarming,
 );
 
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/warming/stop',
-    tags: ['Cache Warming'],
-    summary: 'Stop cache warming',
-    description: 'Stops the cache warming process',
+    method: "post",
+    path: "/warming/stop",
+    tags: ["Cache Warming"],
+    summary: "Stop cache warming",
+    description: "Stops the cache warming process",
     responses: {
       200: {
-        description: 'Cache warming stopped successfully',
+        description: "Cache warming stopped successfully",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.stopCacheWarming
+  cacheController.stopCacheWarming,
 );
 
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/warming/stats',
-    tags: ['Cache Warming'],
-    summary: 'Get cache warming statistics',
-    description: 'Returns statistics about the cache warming process',
+    method: "get",
+    path: "/warming/stats",
+    tags: ["Cache Warming"],
+    summary: "Get cache warming statistics",
+    description: "Returns statistics about the cache warming process",
     responses: {
       200: {
-        description: 'Cache warming statistics retrieved successfully',
+        description: "Cache warming statistics retrieved successfully",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheWarmingStatsResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheWarmingStatsResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.getCacheWarmingStats
+  cacheController.getCacheWarmingStats,
 );
 
 router.openapi(
   createRoute({
-    method: 'post',
-    path: '/warming/trigger/:pattern',
-    tags: ['Cache Warming'],
-    summary: 'Trigger cache warming for pattern',
-    description: 'Manually triggers cache warming for a specific pattern',
+    method: "post",
+    path: "/warming/trigger/:pattern",
+    tags: ["Cache Warming"],
+    summary: "Trigger cache warming for pattern",
+    description: "Manually triggers cache warming for a specific pattern",
     request: {
       params: z.object({
-        pattern: z.string().min(1).max(255)
-      })
+        pattern: z.string().min(1).max(255),
+      }),
     },
     responses: {
       200: {
-        description: 'Cache warming triggered successfully',
+        description: "Cache warming triggered successfully",
         content: {
-          'application/json': {
-            schema: cacheWarmingTriggerResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheWarmingTriggerResponseSchema,
+          },
+        },
       },
       400: {
-        description: 'Invalid pattern',
+        description: "Invalid pattern",
         content: {
-          'application/json': {
-            schema: cacheWarmingTriggerResponseSchema
-          }
-        }
+          "application/json": {
+            schema: cacheWarmingTriggerResponseSchema,
+          },
+        },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
-            schema: cacheWarmingTriggerResponseSchema
-          }
-        }
-      }
+          "application/json": {
+            schema: cacheWarmingTriggerResponseSchema,
+          },
+        },
+      },
     },
-    security: [{ bearerAuth: [] }]
+    security: [{ bearerAuth: [] }],
   }),
-  cacheController.triggerCacheWarming
+  cacheController.triggerCacheWarming,
 );
 
-export default router; 
+export default router;

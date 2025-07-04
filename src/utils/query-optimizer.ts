@@ -1,16 +1,16 @@
 /**
  * Query Optimizer Utility
- * 
+ *
  * Provides intelligent query optimization, result caching, and performance monitoring
  * for database operations with multi-tenant support.
  */
 
-import { db } from '../db';
-import { sql } from 'drizzle-orm';
-import { logger } from './observability';
-import { getCache } from './cache';
-import { getTenantId } from './tenantUtils';
-import type { Context } from 'hono';
+import { db } from "../db";
+import { sql } from "drizzle-orm";
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import { getTenantId } from "./tenantUtils";
+import type { Context } from "hono";
 
 interface QueryStats {
   query: string;
@@ -30,7 +30,7 @@ interface OptimizationResult<T> {
 }
 
 export class QueryOptimizer {
-  private cache = getCache('query');
+  private cache = getCache("query");
   private queryStats: Map<string, QueryStats[]> = new Map();
   private slowQueryThreshold = 1000; // 1 second
   private cacheDefaultTtl = 300; // 5 minutes
@@ -51,10 +51,13 @@ export class QueryOptimizer {
       context?: Context;
       queryName?: string;
       skipCache?: boolean;
-    } = {}
+    } = {},
   ): Promise<OptimizationResult<T>> {
     const startTime = performance.now();
-    const tenantId = options.tenantId || (options.context && getTenantId(options.context)) || undefined;
+    const tenantId =
+      options.tenantId ||
+      (options.context && getTenantId(options.context)) ||
+      undefined;
     const cacheKey = this.buildCacheKey(options.cacheKey, tenantId);
     const queryHash = this.generateQueryHash(cacheKey, options.queryName);
 
@@ -64,12 +67,12 @@ export class QueryOptimizer {
       if (cached) {
         const executionTime = performance.now() - startTime;
         this.recordStats(queryHash, executionTime, 0, tenantId, true);
-        
+
         return {
           data: cached,
           fromCache: true,
           executionTime,
-          queryHash
+          queryHash,
         };
       }
     }
@@ -84,18 +87,22 @@ export class QueryOptimizer {
       this.recordStats(queryHash, executionTime, rowCount, tenantId, false);
 
       // Cache result if applicable
-      if (cacheKey && !options.skipCache && executionTime < this.slowQueryThreshold) {
+      if (
+        cacheKey &&
+        !options.skipCache &&
+        executionTime < this.slowQueryThreshold
+      ) {
         const ttl = options.cacheTtl || this.cacheDefaultTtl;
         await this.cacheResult(cacheKey, result, ttl);
       }
 
       // Log slow queries
       if (executionTime > this.slowQueryThreshold) {
-        logger.warn('Slow query detected', {
-          queryName: options.queryName || 'unknown',
+        logger.warn("Slow query detected", {
+          queryName: options.queryName || "unknown",
           executionTime,
           tenantId,
-          rowCount
+          rowCount,
         });
       }
 
@@ -103,15 +110,15 @@ export class QueryOptimizer {
         data: result,
         fromCache: false,
         executionTime,
-        queryHash
+        queryHash,
       };
     } catch (error) {
       const executionTime = performance.now() - startTime;
-      logger.error('Query execution failed', {
-        queryName: options.queryName || 'unknown',
+      logger.error("Query execution failed", {
+        queryName: options.queryName || "unknown",
         executionTime,
         tenantId,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
       throw error;
     }
@@ -131,7 +138,7 @@ export class QueryOptimizer {
       tenantId?: string;
       context?: Context;
       maxConcurrency?: number;
-    } = {}
+    } = {},
   ): Promise<OptimizationResult<T>[]> {
     const { maxConcurrency = 10 } = options;
     const results: OptimizationResult<T>[] = [];
@@ -139,17 +146,17 @@ export class QueryOptimizer {
     // Process queries in batches to control concurrency
     for (let i = 0; i < queries.length; i += maxConcurrency) {
       const batch = queries.slice(i, i + maxConcurrency);
-      
+
       const batchResults = await Promise.all(
-        batch.map(query => 
+        batch.map((query) =>
           this.executeOptimized(query.queryFn, {
             cacheKey: query.cacheKey,
             cacheTtl: query.cacheTtl,
             queryName: query.queryName,
             tenantId: options.tenantId,
-            context: options.context
-          })
-        )
+            context: options.context,
+          }),
+        ),
       );
 
       results.push(...batchResults);
@@ -163,29 +170,39 @@ export class QueryOptimizer {
    */
   getQueryInsights(tenantId?: string): {
     slowQueries: QueryStats[];
-    frequentQueries: Array<{ query: string; count: number; avgExecutionTime: number }>;
+    frequentQueries: Array<{
+      query: string;
+      count: number;
+      avgExecutionTime: number;
+    }>;
     cacheHitRate: number;
     totalQueries: number;
     recommendations: string[];
   } {
     const allStats = Array.from(this.queryStats.values()).flat();
-    const filteredStats = tenantId 
-      ? allStats.filter(stat => stat.tenantId === tenantId)
+    const filteredStats = tenantId
+      ? allStats.filter((stat) => stat.tenantId === tenantId)
       : allStats;
 
     // Slow queries
     const slowQueries = filteredStats
-      .filter(stat => stat.executionTime > this.slowQueryThreshold)
+      .filter((stat) => stat.executionTime > this.slowQueryThreshold)
       .sort((a, b) => b.executionTime - a.executionTime)
       .slice(0, 10);
 
     // Frequent queries
-    const queryFrequency = new Map<string, { count: number; totalTime: number }>();
-    filteredStats.forEach(stat => {
-      const existing = queryFrequency.get(stat.query) || { count: 0, totalTime: 0 };
+    const queryFrequency = new Map<
+      string,
+      { count: number; totalTime: number }
+    >();
+    filteredStats.forEach((stat) => {
+      const existing = queryFrequency.get(stat.query) || {
+        count: 0,
+        totalTime: 0,
+      };
       queryFrequency.set(stat.query, {
         count: existing.count + 1,
-        totalTime: existing.totalTime + stat.executionTime
+        totalTime: existing.totalTime + stat.executionTime,
       });
     });
 
@@ -193,24 +210,29 @@ export class QueryOptimizer {
       .map(([query, stats]) => ({
         query,
         count: stats.count,
-        avgExecutionTime: stats.totalTime / stats.count
+        avgExecutionTime: stats.totalTime / stats.count,
       }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
 
     // Cache hit rate
-    const cacheHits = filteredStats.filter(stat => stat.cacheHit).length;
-    const cacheHitRate = filteredStats.length > 0 ? cacheHits / filteredStats.length : 0;
+    const cacheHits = filteredStats.filter((stat) => stat.cacheHit).length;
+    const cacheHitRate =
+      filteredStats.length > 0 ? cacheHits / filteredStats.length : 0;
 
     // Generate recommendations
-    const recommendations = this.generateRecommendations(slowQueries, frequentQueries, cacheHitRate);
+    const recommendations = this.generateRecommendations(
+      slowQueries,
+      frequentQueries,
+      cacheHitRate,
+    );
 
     return {
       slowQueries,
       frequentQueries,
       cacheHitRate,
       totalQueries: filteredStats.length,
-      recommendations
+      recommendations,
     };
   }
 
@@ -224,25 +246,30 @@ export class QueryOptimizer {
       cacheTtl?: number;
       queryName?: string;
     }>,
-    tenantId?: string
+    tenantId?: string,
   ): Promise<void> {
-    logger.info('Starting cache warmup', { queryCount: queries.length, tenantId });
+    logger.info("Starting cache warmup", {
+      queryCount: queries.length,
+      tenantId,
+    });
 
     const results = await Promise.allSettled(
-      queries.map(query => 
+      queries.map((query) =>
         this.executeOptimized(query.queryFn, {
           cacheKey: query.cacheKey,
           cacheTtl: query.cacheTtl,
           queryName: query.queryName,
-          tenantId
-        })
-      )
+          tenantId,
+        }),
+      ),
     );
 
-    const successful = results.filter(result => result.status === 'fulfilled').length;
+    const successful = results.filter(
+      (result) => result.status === "fulfilled",
+    ).length;
     const failed = results.length - successful;
 
-    logger.info('Cache warmup completed', { successful, failed, tenantId });
+    logger.info("Cache warmup completed", { successful, failed, tenantId });
   }
 
   /**
@@ -252,26 +279,29 @@ export class QueryOptimizer {
     if (tenantId) {
       // Invalidate all cache entries for a specific tenant
       const keys = await this.cache.keys(`*:tenant:${tenantId}:*`);
-      await Promise.all(keys.map(key => this.cache.del(key)));
+      await Promise.all(keys.map((key) => this.cache.del(key)));
       return keys.length;
     }
 
     if (pattern) {
       const keys = await this.cache.keys(pattern);
-      await Promise.all(keys.map(key => this.cache.del(key)));
+      await Promise.all(keys.map((key) => this.cache.del(key)));
       return keys.length;
     }
 
     return 0;
   }
 
-  private buildCacheKey(baseKey?: string, tenantId?: string): string | undefined {
+  private buildCacheKey(
+    baseKey?: string,
+    tenantId?: string,
+  ): string | undefined {
     if (!baseKey) return undefined;
     return tenantId ? `${baseKey}:tenant:${tenantId}` : baseKey;
   }
 
   private generateQueryHash(cacheKey?: string, queryName?: string): string {
-    const base = cacheKey || queryName || 'unknown';
+    const base = cacheKey || queryName || "unknown";
     return `query:${base}:${Date.now()}`;
   }
 
@@ -279,16 +309,20 @@ export class QueryOptimizer {
     try {
       return await this.cache.get<T>(cacheKey);
     } catch (error) {
-      logger.error('Cache retrieval error', { error, cacheKey });
+      logger.error("Cache retrieval error", { error, cacheKey });
       return null;
     }
   }
 
-  private async cacheResult<T>(cacheKey: string, result: T, ttl: number): Promise<void> {
+  private async cacheResult<T>(
+    cacheKey: string,
+    result: T,
+    ttl: number,
+  ): Promise<void> {
     try {
       await this.cache.set(cacheKey, result, ttl);
     } catch (error) {
-      logger.error('Cache storage error', { error, cacheKey });
+      logger.error("Cache storage error", { error, cacheKey });
     }
   }
 
@@ -297,17 +331,17 @@ export class QueryOptimizer {
     executionTime: number,
     rowCount: number,
     tenantId?: string,
-    cacheHit: boolean = false
+    cacheHit: boolean = false,
   ): void {
     const stats = this.queryStats.get(queryHash) || [];
-    
+
     stats.push({
       query: queryHash,
       executionTime,
       rowCount,
       timestamp: Date.now(),
       tenantId,
-      cacheHit
+      cacheHit,
     });
 
     // Keep only last 100 stats per query
@@ -320,26 +354,38 @@ export class QueryOptimizer {
 
   private generateRecommendations(
     slowQueries: QueryStats[],
-    frequentQueries: Array<{ query: string; count: number; avgExecutionTime: number }>,
-    cacheHitRate: number
+    frequentQueries: Array<{
+      query: string;
+      count: number;
+      avgExecutionTime: number;
+    }>,
+    cacheHitRate: number,
   ): string[] {
     const recommendations: string[] = [];
 
     if (slowQueries.length > 0) {
-      recommendations.push(`Found ${slowQueries.length} slow queries. Consider optimization or indexing.`);
+      recommendations.push(
+        `Found ${slowQueries.length} slow queries. Consider optimization or indexing.`,
+      );
     }
 
     if (cacheHitRate < 0.4) {
-      recommendations.push('Low cache hit rate. Consider implementing more caching strategies.');
+      recommendations.push(
+        "Low cache hit rate. Consider implementing more caching strategies.",
+      );
     }
 
-    const frequentSlowQueries = frequentQueries.filter(q => q.count > 50 && q.avgExecutionTime > 500);
+    const frequentSlowQueries = frequentQueries.filter(
+      (q) => q.count > 50 && q.avgExecutionTime > 500,
+    );
     if (frequentSlowQueries.length > 0) {
-      recommendations.push(`Found ${frequentSlowQueries.length} frequently executed slow queries. These should be prioritized for optimization.`);
+      recommendations.push(
+        `Found ${frequentSlowQueries.length} frequently executed slow queries. These should be prioritized for optimization.`,
+      );
     }
 
     if (recommendations.length === 0) {
-      recommendations.push('Query performance looks good!');
+      recommendations.push("Query performance looks good!");
     }
 
     return recommendations;
@@ -347,18 +393,23 @@ export class QueryOptimizer {
 
   private startStatsCleanup(): void {
     // Clean up old stats every hour
-    setInterval(() => {
-      const oneHourAgo = Date.now() - (60 * 60 * 1000);
-      
-      for (const [query, stats] of this.queryStats.entries()) {
-        const recentStats = stats.filter(stat => stat.timestamp > oneHourAgo);
-        if (recentStats.length === 0) {
-          this.queryStats.delete(query);
-        } else {
-          this.queryStats.set(query, recentStats);
+    setInterval(
+      () => {
+        const oneHourAgo = Date.now() - 60 * 60 * 1000;
+
+        for (const [query, stats] of this.queryStats.entries()) {
+          const recentStats = stats.filter(
+            (stat) => stat.timestamp > oneHourAgo,
+          );
+          if (recentStats.length === 0) {
+            this.queryStats.delete(query);
+          } else {
+            this.queryStats.set(query, recentStats);
+          }
         }
-      }
-    }, 60 * 60 * 1000);
+      },
+      60 * 60 * 1000,
+    );
   }
 }
 
@@ -374,11 +425,11 @@ export async function optimizeQuery<T>(
     tenantId?: string;
     context?: Context;
     queryName?: string;
-  }
+  },
 ): Promise<T> {
   const result = await queryOptimizer.executeOptimized(queryFn, {
     cacheKey,
-    ...options
+    ...options,
   });
   return result.data;
 }
@@ -394,8 +445,8 @@ export async function optimizeBatchQueries<T>(
     tenantId?: string;
     context?: Context;
     maxConcurrency?: number;
-  }
+  },
 ): Promise<T[]> {
   const results = await queryOptimizer.executeBatch(queries, options);
-  return results.map(result => result.data);
-} 
+  return results.map((result) => result.data);
+}

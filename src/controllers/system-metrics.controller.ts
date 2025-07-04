@@ -1,17 +1,17 @@
 /**
  * System Metrics Controller
- * 
+ *
  * Aggregates and serves performance metrics from all monitoring systems
  * including database, WebSocket, security, and job processing metrics.
  */
 
-import type { Context } from 'hono';
-import { logger } from '../utils/observability';
-import { connectionPoolManager } from '../utils/connection-pool-manager';
-import { webSocketScalingManager } from '../utils/websocket-scaling-manager';
-import { securityMonitor } from '../utils/security-monitor';
-import { tenantJobManager } from '../utils/tenant-job-manager';
-import { getCache } from '../utils/cache';
+import type { Context } from "hono";
+import { logger } from "../utils/observability";
+import { connectionPoolManager } from "../utils/connection-pool-manager";
+import { webSocketScalingManager } from "../utils/websocket-scaling-manager";
+import { securityMonitor } from "../utils/security-monitor";
+import { tenantJobManager } from "../utils/tenant-job-manager";
+import { getCache } from "../utils/cache";
 import {
   systemMetricsResponseSchema,
   systemHealthResponseSchema,
@@ -21,11 +21,16 @@ import {
   jobMetricsResponseSchema,
   systemResourceMetricsResponseSchema,
   performanceInsightsResponseSchema,
-  errorResponseSchema
-} from '../schemas/system-metrics.schema';
+  errorResponseSchema,
+} from "../schemas/system-metrics.schema";
+import {
+  successResponse,
+  errorResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
 
 interface SystemHealthStatus {
-  status: 'healthy' | 'warning' | 'critical';
+  status: "healthy" | "warning" | "critical";
   score: number;
   timestamp: Date;
   components: {
@@ -38,7 +43,7 @@ interface SystemHealthStatus {
 }
 
 interface ComponentHealth {
-  status: 'healthy' | 'warning' | 'critical';
+  status: "healthy" | "warning" | "critical";
   metrics: Record<string, any>;
   recommendations: string[];
 }
@@ -49,17 +54,13 @@ interface ComponentHealth {
 export async function getSystemMetrics(c: Context) {
   try {
     const metrics = await aggregateSystemMetrics();
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get system metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve system metrics' }, 500);
+    return handleControllerError(c, error, "system metrics");
   }
 }
 
@@ -71,19 +72,15 @@ export async function getDatabaseMetrics(c: Context) {
     const metrics = connectionPoolManager.getMetrics();
     const healthStatus = connectionPoolManager.getHealthStatus();
     const optimization = await connectionPoolManager.optimizePool();
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
       health: healthStatus,
       optimization,
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get database metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve database metrics' }, 500);
+    return handleControllerError(c, error, "database metrics");
   }
 }
 
@@ -94,18 +91,14 @@ export async function getWebSocketMetrics(c: Context) {
   try {
     const metrics = webSocketScalingManager.getMetrics();
     const scaling = webSocketScalingManager.getScalingRecommendations();
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
       scaling,
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get WebSocket metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve WebSocket metrics' }, 500);
+    return handleControllerError(c, error, "WebSocket metrics");
   }
 }
 
@@ -117,19 +110,15 @@ export async function getSecurityMetrics(c: Context) {
     const metrics = securityMonitor.getMetrics();
     const events = securityMonitor.getRecentEvents(50);
     const trends = securityMonitor.getThreatTrends();
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
       events,
       trends,
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get security metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve security metrics' }, 500);
+    return handleControllerError(c, error, "security metrics");
   }
 }
 
@@ -138,26 +127,22 @@ export async function getSecurityMetrics(c: Context) {
  */
 export async function getJobMetrics(c: Context) {
   try {
-    const tenantId = c.req.query('tenantId');
+    const tenantId = c.req.query("tenantId");
     let metrics;
-    
+
     if (tenantId) {
       metrics = tenantJobManager.getTenantJobStats(tenantId);
     } else {
       // Aggregate metrics across all tenants
       metrics = await aggregateJobMetrics();
     }
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get job metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve job metrics' }, 500);
+    return handleControllerError(c, error, "job metrics");
   }
 }
 
@@ -169,42 +154,39 @@ export async function getSystemResourceMetrics(c: Context) {
     const cache = getCache();
     const memUsage = process.memoryUsage();
     const cpuUsage = process.cpuUsage();
-    
+
     // Calculate cache hit rate
-    const cacheStats = await cache.getStats?.() || { hits: 0, misses: 1 };
-    const cacheHitRate = cacheStats.hits / (cacheStats.hits + cacheStats.misses);
-    
+    const cacheStats = (await cache.getStats?.()) || { hits: 0, misses: 1 };
+    const cacheHitRate =
+      cacheStats.hits / (cacheStats.hits + cacheStats.misses);
+
     const metrics = {
       memory: {
         used: memUsage.heapUsed,
         total: memUsage.heapTotal,
         external: memUsage.external,
         arrayBuffers: memUsage.arrayBuffers,
-        usagePercentage: (memUsage.heapUsed / memUsage.heapTotal) * 100
+        usagePercentage: (memUsage.heapUsed / memUsage.heapTotal) * 100,
       },
       cpu: {
         user: cpuUsage.user / 1000000, // Convert to seconds
-        system: cpuUsage.system / 1000000
+        system: cpuUsage.system / 1000000,
       },
       cache: {
         hitRate: cacheHitRate,
-        stats: cacheStats
+        stats: cacheStats,
       },
       uptime: process.uptime(),
       nodeVersion: process.version,
-      platform: process.platform
+      platform: process.platform,
     };
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
-      ...metrics
+      ...metrics,
     });
   } catch (error) {
-    logger.error('Failed to get system resource metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve system resource metrics' }, 500);
+    return handleControllerError(c, error, "system resource metrics");
   }
 }
 
@@ -214,17 +196,13 @@ export async function getSystemResourceMetrics(c: Context) {
 export async function getPerformanceInsights(c: Context) {
   try {
     const insights = await generatePerformanceInsights();
-    
-    return c.json({
+
+    return successResponse(c, {
       timestamp: new Date().toISOString(),
-      ...insights
+      ...insights,
     });
   } catch (error) {
-    logger.error('Failed to get performance insights', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ error: 'Failed to retrieve performance insights' }, 500);
+    return handleControllerError(c, error, "performance insights");
   }
 }
 
@@ -234,17 +212,10 @@ export async function getPerformanceInsights(c: Context) {
 export async function getSystemHealth(c: Context) {
   try {
     const health = await calculateSystemHealth();
-    
-    return c.json(health);
+
+    return successResponse(c, health);
   } catch (error) {
-    logger.error('Failed to get system health', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({ 
-      status: 'critical',
-      error: 'Health check failed'
-    }, 500);
+    return handleControllerError(c, error, "system health");
   }
 }
 
@@ -252,27 +223,23 @@ export async function getSystemHealth(c: Context) {
  * Aggregate all system metrics
  */
 async function aggregateSystemMetrics() {
-  const [
-    dbMetrics,
-    wsMetrics,
-    securityMetrics,
-    jobMetrics,
-    systemMetrics
-  ] = await Promise.allSettled([
-    Promise.resolve(connectionPoolManager.getHealthStatus()),
-    Promise.resolve(webSocketScalingManager.getMetrics()),
-    Promise.resolve(securityMonitor.getMetrics()),
-    aggregateJobMetrics(),
-    getSystemResourceInfo()
-  ]);
+  const [dbMetrics, wsMetrics, securityMetrics, jobMetrics, systemMetrics] =
+    await Promise.allSettled([
+      Promise.resolve(connectionPoolManager.getHealthStatus()),
+      Promise.resolve(webSocketScalingManager.getMetrics()),
+      Promise.resolve(securityMonitor.getMetrics()),
+      aggregateJobMetrics(),
+      getSystemResourceInfo(),
+    ]);
 
   return {
-    database: dbMetrics.status === 'fulfilled' ? dbMetrics.value : null,
-    websocket: wsMetrics.status === 'fulfilled' ? wsMetrics.value : null,
-    security: securityMetrics.status === 'fulfilled' ? securityMetrics.value : null,
-    jobs: jobMetrics.status === 'fulfilled' ? jobMetrics.value : null,
-    system: systemMetrics.status === 'fulfilled' ? systemMetrics.value : null,
-    timestamp: new Date().toISOString()
+    database: dbMetrics.status === "fulfilled" ? dbMetrics.value : null,
+    websocket: wsMetrics.status === "fulfilled" ? wsMetrics.value : null,
+    security:
+      securityMetrics.status === "fulfilled" ? securityMetrics.value : null,
+    jobs: jobMetrics.status === "fulfilled" ? jobMetrics.value : null,
+    system: systemMetrics.status === "fulfilled" ? systemMetrics.value : null,
+    timestamp: new Date().toISOString(),
   };
 }
 
@@ -289,10 +256,10 @@ async function aggregateJobMetrics() {
     failedJobs: 3,
     processingRate: 2.5,
     tenantBreakdown: [
-      { tenantId: 'tenant1', jobs: 8 },
-      { tenantId: 'tenant2', jobs: 4 },
-      { tenantId: 'tenant3', jobs: 5 }
-    ]
+      { tenantId: "tenant1", jobs: 8 },
+      { tenantId: "tenant2", jobs: 4 },
+      { tenantId: "tenant3", jobs: 5 },
+    ],
   };
 }
 
@@ -302,14 +269,14 @@ async function aggregateJobMetrics() {
 async function getSystemResourceInfo() {
   const memUsage = process.memoryUsage();
   const cpuUsage = process.cpuUsage();
-  
+
   return {
     memoryUsage: (memUsage.heapUsed / memUsage.heapTotal) * 100,
     cpuUsage: (cpuUsage.user + cpuUsage.system) / 1000000, // Convert to seconds
     uptime: process.uptime(),
     nodeVersion: process.version,
     platform: process.platform,
-    pid: process.pid
+    pid: process.pid,
   };
 }
 
@@ -325,8 +292,8 @@ async function generatePerformanceInsights() {
     trends: {
       improving: [],
       degrading: [],
-      stable: []
-    }
+      stable: [],
+    },
   };
 
   // Analyze database performance
@@ -334,12 +301,15 @@ async function generatePerformanceInsights() {
     const dbHealth = metrics.database;
     if (dbHealth.metrics.connectionUtilization > 0.8) {
       insights.topBottlenecks.push({
-        component: 'database',
-        issue: 'High connection utilization',
-        impact: 'high',
-        severity: dbHealth.metrics.connectionUtilization > 0.9 ? 'critical' : 'warning'
+        component: "database",
+        issue: "High connection utilization",
+        impact: "high",
+        severity:
+          dbHealth.metrics.connectionUtilization > 0.9 ? "critical" : "warning",
       });
-      insights.recommendations.push('Consider increasing database connection pool size');
+      insights.recommendations.push(
+        "Consider increasing database connection pool size",
+      );
     }
   }
 
@@ -348,34 +318,39 @@ async function generatePerformanceInsights() {
     const wsMetrics = metrics.websocket;
     if (wsMetrics.connectionPool?.queuedMessages > 100) {
       insights.topBottlenecks.push({
-        component: 'websocket',
-        issue: 'High message queue size',
-        impact: 'medium',
-        severity: 'warning'
+        component: "websocket",
+        issue: "High message queue size",
+        impact: "medium",
+        severity: "warning",
       });
-      insights.recommendations.push('Optimize WebSocket message processing');
+      insights.recommendations.push("Optimize WebSocket message processing");
     }
   }
 
   // Analyze security status
   if (metrics.security) {
     const securityMetrics = metrics.security;
-    if (securityMetrics.currentThreatLevel !== 'LOW') {
+    if (securityMetrics.currentThreatLevel !== "LOW") {
       insights.topBottlenecks.push({
-        component: 'security',
+        component: "security",
         issue: `Elevated threat level: ${securityMetrics.currentThreatLevel}`,
-        impact: 'high',
-        severity: securityMetrics.currentThreatLevel === 'CRITICAL' ? 'critical' : 'warning'
+        impact: "high",
+        severity:
+          securityMetrics.currentThreatLevel === "CRITICAL"
+            ? "critical"
+            : "warning",
       });
-      insights.recommendations.push('Review and address active security events');
+      insights.recommendations.push(
+        "Review and address active security events",
+      );
     }
   }
 
   // Calculate performance score
   let score = 100;
-  insights.topBottlenecks.forEach(bottleneck => {
-    if (bottleneck.severity === 'critical') score -= 20;
-    else if (bottleneck.severity === 'warning') score -= 10;
+  insights.topBottlenecks.forEach((bottleneck) => {
+    if (bottleneck.severity === "critical") score -= 20;
+    else if (bottleneck.severity === "warning") score -= 10;
   });
   insights.performanceScore = Math.max(0, score);
 
@@ -387,41 +362,47 @@ async function generatePerformanceInsights() {
  */
 async function calculateSystemHealth(): Promise<SystemHealthStatus> {
   const metrics = await aggregateSystemMetrics();
-  
+
   const componentHealthChecks = {
     database: assessDatabaseHealth(metrics.database),
     websocket: assessWebSocketHealth(metrics.websocket),
-    security: assessSecurityHealth(metrics.security), 
+    security: assessSecurityHealth(metrics.security),
     jobs: assessJobsHealth(metrics.jobs),
-    cache: assessCacheHealth(metrics.system)
+    cache: assessCacheHealth(metrics.system),
   };
 
   // Calculate overall health score
   let totalScore = 0;
   let componentCount = 0;
-  
-  Object.values(componentHealthChecks).forEach(component => {
+
+  Object.values(componentHealthChecks).forEach((component) => {
     if (component) {
       componentCount++;
       switch (component.status) {
-        case 'healthy': totalScore += 100; break;
-        case 'warning': totalScore += 70; break;
-        case 'critical': totalScore += 30; break;
+        case "healthy":
+          totalScore += 100;
+          break;
+        case "warning":
+          totalScore += 70;
+          break;
+        case "critical":
+          totalScore += 30;
+          break;
       }
     }
   });
 
   const averageScore = componentCount > 0 ? totalScore / componentCount : 0;
-  let overallStatus: 'healthy' | 'warning' | 'critical' = 'healthy';
-  
-  if (averageScore < 50) overallStatus = 'critical';
-  else if (averageScore < 80) overallStatus = 'warning';
+  let overallStatus: "healthy" | "warning" | "critical" = "healthy";
+
+  if (averageScore < 50) overallStatus = "critical";
+  else if (averageScore < 80) overallStatus = "warning";
 
   return {
     status: overallStatus,
     score: Math.round(averageScore),
     timestamp: new Date(),
-    components: componentHealthChecks
+    components: componentHealthChecks,
   };
 }
 
@@ -431,54 +412,56 @@ async function calculateSystemHealth(): Promise<SystemHealthStatus> {
 function assessDatabaseHealth(metrics: any): ComponentHealth {
   if (!metrics) {
     return {
-      status: 'critical',
+      status: "critical",
       metrics: {},
-      recommendations: ['Database metrics unavailable']
+      recommendations: ["Database metrics unavailable"],
     };
   }
 
   const utilization = metrics.metrics?.connectionUtilization || 0;
-  const poolHealth = metrics.metrics?.poolHealth || 'unknown';
-  
-  let status: 'healthy' | 'warning' | 'critical' = 'healthy';
+  const poolHealth = metrics.metrics?.poolHealth || "unknown";
+
+  let status: "healthy" | "warning" | "critical" = "healthy";
   const recommendations: string[] = [];
 
-  if (poolHealth === 'critical' || utilization > 0.9) {
-    status = 'critical';
-    recommendations.push('Immediate attention required for database connections');
-  } else if (poolHealth === 'warning' || utilization > 0.8) {
-    status = 'warning';
-    recommendations.push('Monitor database connection usage closely');
+  if (poolHealth === "critical" || utilization > 0.9) {
+    status = "critical";
+    recommendations.push(
+      "Immediate attention required for database connections",
+    );
+  } else if (poolHealth === "warning" || utilization > 0.8) {
+    status = "warning";
+    recommendations.push("Monitor database connection usage closely");
   }
 
   return {
     status,
     metrics: metrics.metrics || {},
-    recommendations
+    recommendations,
   };
 }
 
 function assessWebSocketHealth(metrics: any): ComponentHealth {
   if (!metrics) {
     return {
-      status: 'warning',
+      status: "warning",
       metrics: {},
-      recommendations: ['WebSocket metrics unavailable']
+      recommendations: ["WebSocket metrics unavailable"],
     };
   }
 
   const load = metrics.connectionPool?.totalConnections || 0;
   const queueSize = metrics.connectionPool?.queuedMessages || 0;
-  
-  let status: 'healthy' | 'warning' | 'critical' = 'healthy';
+
+  let status: "healthy" | "warning" | "critical" = "healthy";
   const recommendations: string[] = [];
 
   if (queueSize > 1000) {
-    status = 'critical';
-    recommendations.push('WebSocket message queue is critically high');
+    status = "critical";
+    recommendations.push("WebSocket message queue is critically high");
   } else if (queueSize > 500) {
-    status = 'warning';
-    recommendations.push('WebSocket message queue is growing');
+    status = "warning";
+    recommendations.push("WebSocket message queue is growing");
   }
 
   return {
@@ -486,33 +469,35 @@ function assessWebSocketHealth(metrics: any): ComponentHealth {
     metrics: {
       totalConnections: load,
       queuedMessages: queueSize,
-      tenantsActive: metrics.connectionPool?.tenantsActive || 0
+      tenantsActive: metrics.connectionPool?.tenantsActive || 0,
     },
-    recommendations
+    recommendations,
   };
 }
 
 function assessSecurityHealth(metrics: any): ComponentHealth {
   if (!metrics) {
     return {
-      status: 'warning',
+      status: "warning",
       metrics: {},
-      recommendations: ['Security metrics unavailable']
+      recommendations: ["Security metrics unavailable"],
     };
   }
 
-  const threatLevel = metrics.currentThreatLevel || 'LOW';
+  const threatLevel = metrics.currentThreatLevel || "LOW";
   const activeEvents = metrics.activeEvents?.length || 0;
-  
-  let status: 'healthy' | 'warning' | 'critical' = 'healthy';
+
+  let status: "healthy" | "warning" | "critical" = "healthy";
   const recommendations: string[] = [];
 
-  if (threatLevel === 'CRITICAL') {
-    status = 'critical';
-    recommendations.push('Critical security threats detected - immediate action required');
-  } else if (threatLevel === 'HIGH' || activeEvents > 10) {
-    status = 'warning';
-    recommendations.push('Elevated security activity - monitor closely');
+  if (threatLevel === "CRITICAL") {
+    status = "critical";
+    recommendations.push(
+      "Critical security threats detected - immediate action required",
+    );
+  } else if (threatLevel === "HIGH" || activeEvents > 10) {
+    status = "warning";
+    recommendations.push("Elevated security activity - monitor closely");
   }
 
   return {
@@ -520,35 +505,37 @@ function assessSecurityHealth(metrics: any): ComponentHealth {
     metrics: {
       threatLevel,
       activeEvents,
-      blockedIPs: metrics.blockedIPs?.length || 0
+      blockedIPs: metrics.blockedIPs?.length || 0,
     },
-    recommendations
+    recommendations,
   };
 }
 
 function assessJobsHealth(metrics: any): ComponentHealth {
   if (!metrics) {
     return {
-      status: 'healthy',
+      status: "healthy",
       metrics: {},
-      recommendations: []
+      recommendations: [],
     };
   }
 
   const failedJobs = metrics.failedJobs || 0;
   const queuedJobs = metrics.queuedJobs || 0;
-  
-  let status: 'healthy' | 'warning' | 'critical' = 'healthy';
+
+  let status: "healthy" | "warning" | "critical" = "healthy";
   const recommendations: string[] = [];
 
   if (failedJobs > 10) {
-    status = 'warning';
-    recommendations.push('High number of failed jobs detected');
+    status = "warning";
+    recommendations.push("High number of failed jobs detected");
   }
-  
+
   if (queuedJobs > 100) {
-    status = 'warning';
-    recommendations.push('Job queue is growing - consider scaling job processors');
+    status = "warning";
+    recommendations.push(
+      "Job queue is growing - consider scaling job processors",
+    );
   }
 
   return {
@@ -556,28 +543,28 @@ function assessJobsHealth(metrics: any): ComponentHealth {
     metrics: {
       runningJobs: metrics.runningJobs || 0,
       queuedJobs,
-      failedJobs
+      failedJobs,
     },
-    recommendations
+    recommendations,
   };
 }
 
 function assessCacheHealth(metrics: any): ComponentHealth {
   if (!metrics) {
     return {
-      status: 'warning',
+      status: "warning",
       metrics: {},
-      recommendations: ['Cache metrics unavailable']
+      recommendations: ["Cache metrics unavailable"],
     };
   }
 
   // This would assess cache performance based on available metrics
   return {
-    status: 'healthy',
+    status: "healthy",
     metrics: {
       memoryUsage: metrics.memoryUsage || 0,
-      uptime: metrics.uptime || 0
+      uptime: metrics.uptime || 0,
     },
-    recommendations: []
+    recommendations: [],
   };
-} 
+}

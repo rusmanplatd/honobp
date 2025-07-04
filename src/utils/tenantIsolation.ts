@@ -1,7 +1,7 @@
-import type { Context } from 'hono';
-import { eq, or, isNull, SQL } from 'drizzle-orm';
-import { getTenantId } from './tenantUtils';
-import { logger } from './observability/logger';
+import type { Context } from "hono";
+import { eq, or, isNull, SQL } from "drizzle-orm";
+import { getTenantId } from "./tenantUtils";
+import { logger } from "./observability/logger";
 
 /**
  * Helper function to add tenant isolation to a database query
@@ -13,25 +13,22 @@ import { logger } from './observability/logger';
 export function withTenantQuery<T extends { tenantId: any }>(
   query: any,
   table: T,
-  tenantId: string | null | undefined
+  tenantId: string | null | undefined,
 ): any {
   try {
     if (tenantId === undefined || tenantId === null) {
       return query;
     }
-    
+
     // Add tenant filter - allow either matching tenantId or null (system-wide)
     return query.where(
-      or(
-        eq(table.tenantId, tenantId),
-        isNull(table.tenantId)
-      )
+      or(eq(table.tenantId, tenantId), isNull(table.tenantId)),
     );
   } catch (error) {
-    logger.error('Error applying tenant isolation to query', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error applying tenant isolation to query", {
+      error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
-      tenantId
+      tenantId,
     });
     return query;
   }
@@ -47,15 +44,15 @@ export function withTenantQuery<T extends { tenantId: any }>(
 export function withTenantQueryFromContext<T extends { tenantId: any }>(
   c: Context,
   query: any,
-  table: T
+  table: T,
 ): any {
   try {
     const tenantId = getTenantId(c);
     return withTenantQuery(query, table, tenantId);
   } catch (error) {
-    logger.error('Error applying tenant isolation to query from context', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined
+    logger.error("Error applying tenant isolation to query from context", {
+      error: error instanceof Error ? error.message : "Unknown error",
+      stack: error instanceof Error ? error.stack : undefined,
     });
     return query;
   }
@@ -69,16 +66,13 @@ export function withTenantQueryFromContext<T extends { tenantId: any }>(
  */
 export function getTenantCondition<T extends { tenantId: any }>(
   table: T,
-  tenantId: string | null | undefined
+  tenantId: string | null | undefined,
 ): SQL<unknown> | undefined {
   if (tenantId === undefined || tenantId === null) {
     return undefined;
   }
-  
-  return or(
-    eq(table.tenantId, tenantId),
-    isNull(table.tenantId)
-  );
+
+  return or(eq(table.tenantId, tenantId), isNull(table.tenantId));
 }
 
 /**
@@ -89,12 +83,12 @@ export function getTenantCondition<T extends { tenantId: any }>(
  */
 export function getStrictTenantCondition<T extends { tenantId: any }>(
   table: T,
-  tenantId: string | null | undefined
+  tenantId: string | null | undefined,
 ): SQL<unknown> | undefined {
   if (tenantId === undefined || tenantId === null) {
     return undefined;
   }
-  
+
   return eq(table.tenantId, tenantId);
 }
 
@@ -106,7 +100,7 @@ export function getStrictTenantCondition<T extends { tenantId: any }>(
  */
 export function getTenantConditionFromContext<T extends { tenantId: any }>(
   c: Context,
-  table: T
+  table: T,
 ): SQL<unknown> | undefined {
   const tenantId = getTenantId(c);
   return getTenantCondition(table, tenantId);
@@ -118,10 +112,9 @@ export function getTenantConditionFromContext<T extends { tenantId: any }>(
  * @param table The database table
  * @returns SQL condition for strict tenant isolation
  */
-export function getStrictTenantConditionFromContext<T extends { tenantId: any }>(
-  c: Context,
-  table: T
-): SQL<unknown> | undefined {
+export function getStrictTenantConditionFromContext<
+  T extends { tenantId: any },
+>(c: Context, table: T): SQL<unknown> | undefined {
   const tenantId = getTenantId(c);
   return getStrictTenantCondition(table, tenantId);
 }
@@ -133,14 +126,18 @@ export function getStrictTenantConditionFromContext<T extends { tenantId: any }>
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The query with tenant isolation applied
  */
-export function applyTenantIsolation(query: any, tenantId: string, tenantColumn = 'tenant_id') {
+export function applyTenantIsolation(
+  query: any,
+  tenantId: string,
+  tenantColumn = "tenant_id",
+) {
   if (!query || !tenantId) return query;
-  
+
   // Apply tenant isolation based on query type
-  if (typeof query.where === 'function') {
+  if (typeof query.where === "function") {
     return query.where((table: any) => table[tenantColumn] === tenantId);
   }
-  
+
   return query;
 }
 
@@ -151,10 +148,14 @@ export function applyTenantIsolation(query: any, tenantId: string, tenantColumn 
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The query with tenant isolation applied
  */
-export function applyTenantIsolationFromContext(c: Context, query: any, tenantColumn = 'tenant_id') {
+export function applyTenantIsolationFromContext(
+  c: Context,
+  query: any,
+  tenantColumn = "tenant_id",
+) {
   const tenantId = getTenantId(c);
   if (!tenantId) return query;
-  
+
   return applyTenantIsolation(query, tenantId, tenantColumn);
 }
 
@@ -165,12 +166,16 @@ export function applyTenantIsolationFromContext(c: Context, query: any, tenantCo
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The data with tenant ID added
  */
-export function prepareTenantData(data: Record<string, any>, tenantId: string, tenantColumn = 'tenant_id') {
+export function prepareTenantData(
+  data: Record<string, any>,
+  tenantId: string,
+  tenantColumn = "tenant_id",
+) {
   if (!data || !tenantId) return data;
-  
+
   return {
     ...data,
-    [tenantColumn]: tenantId
+    [tenantColumn]: tenantId,
   };
 }
 
@@ -181,10 +186,14 @@ export function prepareTenantData(data: Record<string, any>, tenantId: string, t
  * @param tenantColumn The column name for tenant ID (default: 'tenant_id')
  * @returns The data with tenant ID added
  */
-export function prepareTenantDataFromContext(c: Context, data: Record<string, any>, tenantColumn = 'tenant_id') {
+export function prepareTenantDataFromContext(
+  c: Context,
+  data: Record<string, any>,
+  tenantColumn = "tenant_id",
+) {
   const tenantId = getTenantId(c);
   if (!tenantId) return data;
-  
+
   return prepareTenantData(data, tenantId, tenantColumn);
 }
 
@@ -194,7 +203,10 @@ export function prepareTenantDataFromContext(c: Context, data: Record<string, an
  * @param tenantId The tenant ID to check against
  * @returns True if the resource belongs to the tenant
  */
-export function isResourceOwnedByTenant(resourceTenantId: string | null | undefined, tenantId: string | null | undefined): boolean {
+export function isResourceOwnedByTenant(
+  resourceTenantId: string | null | undefined,
+  tenantId: string | null | undefined,
+): boolean {
   if (!resourceTenantId || !tenantId) return false;
   return resourceTenantId === tenantId;
 }
@@ -205,7 +217,10 @@ export function isResourceOwnedByTenant(resourceTenantId: string | null | undefi
  * @param resourceTenantId The tenant ID of the resource
  * @returns True if the resource belongs to the tenant in the context
  */
-export function isResourceOwnedByContextTenant(c: Context, resourceTenantId: string | null | undefined): boolean {
+export function isResourceOwnedByContextTenant(
+  c: Context,
+  resourceTenantId: string | null | undefined,
+): boolean {
   const tenantId = getTenantId(c);
   return isResourceOwnedByTenant(resourceTenantId, tenantId);
-} 
+}

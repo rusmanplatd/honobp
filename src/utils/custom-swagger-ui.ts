@@ -1,9 +1,9 @@
-import type { Context } from 'hono';
+import type { Context } from "hono";
 
 export const customSwaggerUI = (options: { url: string }) => {
   return (c: Context) => {
     const url = options.url;
-    
+
     const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -47,7 +47,7 @@ export const customSwaggerUI = (options: { url: string }) => {
 </body>
 </html>
     `;
-    
+
     return c.html(html);
   };
-}; 
+};

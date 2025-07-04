@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import {
   getMFAStatus,
   initializeTOTP,
@@ -8,8 +8,8 @@ import {
   sendSMSCode,
   generateBackupCodes,
   getBackupCodes,
-  disableMFA
-} from '../controllers/mfa.controller';
+  disableMFA,
+} from "../controllers/mfa.controller";
 import {
   initTOTPSchema,
   verifyTOTPSchema,
@@ -21,56 +21,57 @@ import {
   TOTPVerifyResponseSchema,
   MFAStatusResponseSchema,
   BackupCodesResponseSchema,
-  GenericSuccessResponseSchema
-} from '../schemas/mfa.schema';
-import { authMiddleware } from '../middlewares/auth';
-import { tenantMiddleware } from '../middlewares/tenant';
-import { z } from 'zod';
+  GenericSuccessResponseSchema,
+} from "../schemas/mfa.schema";
+import { authMiddleware } from "../middlewares/auth";
+import { tenantMiddleware } from "../middlewares/tenant";
+import { z } from "zod";
 
 const router = new OpenAPIHono();
 
 // Apply tenant middleware
-router.use('/*', tenantMiddleware);
+router.use("/*", tenantMiddleware());
 
 // Apply authentication middleware to all routes
-router.use('/*', authMiddleware);
+router.use("/*", authMiddleware);
 
 // Get MFA status
-router.openapi(
-  createRoute({
-    method: 'get',
-    path: '/status',
-    tags: ['MFA'],
-    summary: 'Get MFA status',
-    description: 'Get MFA status for the current user',
-    security: [{ bearerAuth: [] }],
-    responses: {
-      200: {
-        description: 'MFA status',
-        content: {
-          'application/json': {
-            schema: MFAStatusResponseSchema,
+router
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/status",
+      tags: ["MFA"],
+      summary: "Get MFA status",
+      description: "Get MFA status for the current user",
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: {
+          description: "MFA status",
+          content: {
+            "application/json": {
+              schema: MFAStatusResponseSchema,
+            },
           },
         },
       },
-    },
-  }),
-  getMFAStatus
-)
+    }),
+    getMFAStatus,
+  )
 
   // Initialize TOTP
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/totp/init',
-      tags: ['MFA'],
-      summary: 'Initialize TOTP',
-      description: 'Initialize TOTP for the current user',
+      method: "post",
+      path: "/totp/init",
+      tags: ["MFA"],
+      summary: "Initialize TOTP",
+      description: "Initialize TOTP for the current user",
       security: [{ bearerAuth: [] }],
       request: {
         body: {
           content: {
-            'application/json': {
+            "application/json": {
               schema: initTOTPSchema,
             },
           },
@@ -78,31 +79,31 @@ router.openapi(
       },
       responses: {
         200: {
-          description: 'TOTP initialized',
+          description: "TOTP initialized",
           content: {
-            'application/json': {
+            "application/json": {
               schema: TOTPInitResponseSchema,
             },
           },
         },
       },
     }),
-    initializeTOTP
+    initializeTOTP,
   )
 
   // Verify TOTP
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/totp/verify',
-      tags: ['MFA'],
-      summary: 'Verify TOTP',
-      description: 'Verify TOTP for the current user',
+      method: "post",
+      path: "/totp/verify",
+      tags: ["MFA"],
+      summary: "Verify TOTP",
+      description: "Verify TOTP for the current user",
       security: [{ bearerAuth: [] }],
       request: {
         body: {
           content: {
-            'application/json': {
+            "application/json": {
               schema: verifyTOTPSchema,
             },
           },
@@ -110,31 +111,31 @@ router.openapi(
       },
       responses: {
         200: {
-          description: 'TOTP verified',
+          description: "TOTP verified",
           content: {
-            'application/json': {
+            "application/json": {
               schema: TOTPVerifyResponseSchema,
             },
           },
         },
       },
     }),
-    verifyTOTP
+    verifyTOTP,
   )
 
   // Initialize SMS
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/sms/init',
-      tags: ['MFA'],
-      summary: 'Initialize SMS',
-      description: 'Initialize SMS for the current user',
+      method: "post",
+      path: "/sms/init",
+      tags: ["MFA"],
+      summary: "Initialize SMS",
+      description: "Initialize SMS for the current user",
       security: [{ bearerAuth: [] }],
       request: {
         body: {
           content: {
-            'application/json': {
+            "application/json": {
               schema: initSMSSchema,
             },
           },
@@ -142,31 +143,31 @@ router.openapi(
       },
       responses: {
         200: {
-          description: 'SMS initialized',
+          description: "SMS initialized",
           content: {
-            'application/json': {
+            "application/json": {
               schema: SMSInitResponseSchema,
             },
           },
         },
       },
     }),
-    initializeSMS
+    initializeSMS,
   )
 
   // Verify SMS
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/sms/verify',
-      tags: ['MFA'],
-      summary: 'Verify SMS',
-      description: 'Verify SMS for the current user',
+      method: "post",
+      path: "/sms/verify",
+      tags: ["MFA"],
+      summary: "Verify SMS",
+      description: "Verify SMS for the current user",
       security: [{ bearerAuth: [] }],
       request: {
         body: {
           content: {
-            'application/json': {
+            "application/json": {
               schema: verifySMSSchema,
             },
           },
@@ -174,31 +175,31 @@ router.openapi(
       },
       responses: {
         200: {
-          description: 'SMS verified',
+          description: "SMS verified",
           content: {
-            'application/json': {
+            "application/json": {
               schema: TOTPVerifyResponseSchema,
             },
           },
         },
       },
     }),
-    verifySMS
+    verifySMS,
   )
 
   // Send SMS code
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/sms/send',
-      tags: ['MFA'],
-      summary: 'Send SMS code',
-      description: 'Send SMS code to the current user',
+      method: "post",
+      path: "/sms/send",
+      tags: ["MFA"],
+      summary: "Send SMS code",
+      description: "Send SMS code to the current user",
       security: [{ bearerAuth: [] }],
       request: {
         body: {
           content: {
-            'application/json': {
+            "application/json": {
               schema: sendSMSCodeSchema,
             },
           },
@@ -206,88 +207,88 @@ router.openapi(
       },
       responses: {
         200: {
-          description: 'SMS code sent',
+          description: "SMS code sent",
           content: {
-            'application/json': {
+            "application/json": {
               schema: GenericSuccessResponseSchema,
             },
           },
         },
       },
     }),
-    sendSMSCode
+    sendSMSCode,
   )
 
   // Generate backup codes
   .openapi(
     createRoute({
-      method: 'post',
-      path: '/backup-codes/generate',
-      tags: ['MFA'],
-      summary: 'Generate backup codes',
-      description: 'Generate backup codes for the current user',
+      method: "post",
+      path: "/backup-codes/generate",
+      tags: ["MFA"],
+      summary: "Generate backup codes",
+      description: "Generate backup codes for the current user",
       security: [{ bearerAuth: [] }],
       responses: {
         200: {
-          description: 'Backup codes generated',
+          description: "Backup codes generated",
           content: {
-            'application/json': {
+            "application/json": {
               schema: BackupCodesResponseSchema,
             },
           },
         },
       },
     }),
-    generateBackupCodes
+    generateBackupCodes,
   )
 
   // List backup codes
   .openapi(
     createRoute({
-      method: 'get',
-      path: '/backup-codes',
-      tags: ['MFA'],
-      summary: 'List backup codes',
-      description: 'List backup codes for the current user',
+      method: "get",
+      path: "/backup-codes",
+      tags: ["MFA"],
+      summary: "List backup codes",
+      description: "List backup codes for the current user",
       security: [{ bearerAuth: [] }],
       responses: {
         200: {
-          description: 'Backup codes',
+          description: "Backup codes",
           content: {
-            'application/json': {
+            "application/json": {
               schema: BackupCodesResponseSchema,
             },
           },
         },
       },
     }),
-    getBackupCodes
+    getBackupCodes,
   )
 
   // Disable MFA
   .openapi(
     createRoute({
-      method: 'delete',
-      path: '/',
-      tags: ['MFA'],
-      summary: 'Disable MFA',
-      description: 'Disable MFA for the current user',
+      method: "delete",
+      path: "/",
+      tags: ["MFA"],
+      summary: "Disable MFA",
+      description: "Disable MFA for the current user",
       security: [{ bearerAuth: [] }],
       responses: {
         200: {
-          description: 'MFA disabled',
+          description: "MFA disabled",
           content: {
-            'application/json': {
+            "application/json": {
               schema: GenericSuccessResponseSchema,
             },
           },
         },
       },
     }),
-    disableMFA
+    disableMFA,
   );
 
 // Mount MFA routes
-router.route('/', router);
+router.route("/", router);
 
-export default router; 
+export default router;

@@ -74,31 +74,89 @@ async function startServer() {
     // Initialize all jobs and queues
     initializeAllJobs();
 
-    // Create Bun server with WebSocket support
-    const bunServer = Bun.serve({
-      port,
-      fetch: (req) => server.fetch(req),
-      websocket: {
-        message(ws, message) {
-          webSocketManager.handleMessage(ws, message);
-        },
-        close(ws) {
-          webSocketManager.handleDisconnection(ws);
-        },
-        drain(ws) {
-          webSocketManager.handleDrain(ws);
-        },
-        open(ws) {
-          webSocketManager.handleConnection(ws);
-        },
-      },
-      development: env.NODE_ENV === 'development',
-    });
-    
-    logger.info(`Server running at http://localhost:${port}`);
-    logger.info(`API documentation available at /docs`);
-    logger.info(`Environment: ${env.NODE_ENV}`);
-    logger.info('WebSocket server initialized');
+    // Try to start server with the configured port
+    let serverPort = port;
+    let maxPortAttempts = 10;
+    let serverStarted = false;
+    let bunServer;
+
+    for (let attempt = 0; attempt < maxPortAttempts; attempt++) {
+      try {
+        // Create Bun server with WebSocket support
+        bunServer = Bun.serve({
+          port: serverPort,
+          fetch: async (req) => {
+            const url = new URL(req.url);
+            
+            // Try to serve static files from public directory
+            if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
+              const filePath = `./public${url.pathname}`;
+              const file = Bun.file(filePath);
+              
+              if (await file.exists()) {
+                return new Response(file);
+              }
+              
+              // If the path doesn't end with a file extension, try adding .html
+              if (!url.pathname.includes('.')) {
+                const htmlFilePath = `./public${url.pathname}.html`;
+                const htmlFile = Bun.file(htmlFilePath);
+                
+                if (await htmlFile.exists()) {
+                  return new Response(htmlFile);
+                }
+                
+                // Try index.html in the directory
+                if (url.pathname.endsWith('/') || url.pathname === '') {
+                  const indexFilePath = `./public${url.pathname}index.html`;
+                  const indexFile = Bun.file(indexFilePath);
+                  
+                  if (await indexFile.exists()) {
+                    return new Response(indexFile);
+                  }
+                }
+              }
+            }
+            
+            // Fall back to the Hono app for API routes and other handling
+            return server.fetch(req);
+          },
+          websocket: {
+            message(ws, message) {
+              webSocketManager.handleMessage(ws, message);
+            },
+            close(ws) {
+              webSocketManager.handleDisconnection(ws);
+            },
+            drain(ws) {
+              webSocketManager.handleDrain(ws);
+            },
+            open(ws) {
+              webSocketManager.handleConnection(ws);
+            },
+          },
+          development: env.NODE_ENV === 'development',
+        });
+        
+        serverStarted = true;
+        break;
+      } catch (error) {
+        if (attempt < maxPortAttempts - 1) {
+          // Try the next port
+          serverPort++;
+          logger.warn(`Port ${serverPort - 1} is in use, trying port ${serverPort}`);
+        } else {
+          throw new Error(`Failed to start server after trying ${maxPortAttempts} different ports`);
+        }
+      }
+    }
+
+    if (serverStarted) {
+      logger.info(`Server running at http://localhost:${serverPort}`);
+      logger.info(`API documentation available at /docs`);
+      logger.info(`Environment: ${env.NODE_ENV}`);
+      logger.info('WebSocket server initialized');
+    }
   } catch (error) {
     logger.error('Failed to start server', {
       error: error instanceof Error ? error.message : 'Unknown error',

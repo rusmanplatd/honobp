@@ -1,412 +1,348 @@
-import type { Context } from 'hono';
-import { zValidator } from '@hono/zod-validator';
-import { z } from 'zod';
-import * as notificationService from '../services/notification.service';
-import { NotificationChannel, notificationAnalytics } from '../services/notification.service';
-import { NotificationType, NotificationStatus } from '../types/notification';
-import { logger } from '../utils/observability';
-import { getTenantId } from '../utils/tenantUtils';
-import { errorResponseSchema, validateRequest } from '../utils/validator';
-import { getUserFromContext } from '../utils/requestUtils';
-import { NotificationSchema, NotificationChannelSchema, NotificationPreferenceSchema, ErrorSchema, PaginationSchema } from '../utils/openapi';
-import { createNotificationSchema, updateNotificationPreferencesSchema, createTemplateSchema, updateTemplateSchema, websocketDeviceSchema, notificationSchema, notificationListResponseSchema, notificationCountResponseSchema, unreadCountResponseSchema, successResponseSchema, notificationPreferenceSchema, notificationPreferenceResponseSchema, updateNotificationPreferenceSchema, createTenantNotificationSchema, notificationIdSchema, paginationSchema, getUserNotificationsQuerySchema, batchNotificationRequestSchema, targetedNotificationRequestSchema, targetedNotificationResponseSchema, batchNotificationResponseSchema, analyticsTimeRangeSchema, analyticsFiltersSchema, recordEventSchema, analyticsDashboardResponseSchema, analyticsReportResponseSchema, realTimeMetricsResponseSchema, insightsResponseSchema } from '../schemas/notification.schema';
+import type { Context } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+import * as notificationService from "../services/notification.service";
+import {
+  NotificationChannel,
+  notificationAnalytics,
+} from "../services/notification.service";
+import { NotificationType, NotificationStatus } from "../types/notification";
+import { getTenantId } from "../utils/tenantUtils";
+import { validateRequestAndThrow } from "../utils/validator";
+import { getUserFromContext } from "../utils/requestUtils";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+  handleControllerError,
+  badRequestResponse,
+  unauthorizedResponse,
+} from "../utils/responseUtils";
+import {
+  NotificationSchema,
+  NotificationChannelSchema,
+  NotificationPreferenceSchema,
+  ErrorSchema,
+  PaginationSchema,
+} from "../utils/openapi";
+import {
+  createNotificationSchema,
+  updateNotificationPreferenceSchema,
+  createTemplateSchema,
+  updateTemplateSchema,
+  websocketDeviceSchema,
+  notificationSchema,
+  notificationListResponseSchema,
+  notificationCountResponseSchema,
+  unreadCountResponseSchema,
+  successResponseSchema,
+  notificationPreferenceSchema,
+  notificationPreferenceResponseSchema,
+  createTenantNotificationSchema,
+  notificationIdSchema,
+  paginationSchema,
+  getUserNotificationsQuerySchema,
+  batchNotificationRequestSchema,
+  targetedNotificationRequestSchema,
+  targetedNotificationResponseSchema,
+  batchNotificationResponseSchema,
+  analyticsTimeRangeSchema,
+  analyticsFiltersSchema,
+  recordEventSchema,
+  analyticsDashboardResponseSchema,
+  analyticsReportResponseSchema,
+  realTimeMetricsResponseSchema,
+  insightsResponseSchema,
+} from "../schemas/notification.schema";
 
-// Get current user ID from the context
-function getCurrentUserId(c: Context): string | null {
-  const user = getUserFromContext(c);
+/**
+ * Get current user ID from the context
+ */
+async function getCurrentUserId(c: Context): Promise<string | null> {
+  const user = await getUserFromContext(c);
   return user?.id || null;
 }
 
-// Get user's notifications
-export const getUserNotifications = async (c: Context) => {
+/**
+ * Get user's notifications with pagination
+ */
+export async function getUserNotifications(c: Context) {
   try {
     const user = await getUserFromContext(c);
     if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
+      return unauthorizedResponse(c);
     }
 
-    const { limit, offset, includeRead } = c.req.valid('query');
-    
+    const {
+      limit = "10",
+      offset = "0",
+      includeRead = "false",
+    } = await validateRequestAndThrow(c, getUserNotificationsQuerySchema);
+
     // Get notifications
-    const { notifications, total } = await notificationService.getUserNotifications(
-      user.id,
-      parseInt(limit || '10'),
-      parseInt(offset || '0'),
-      includeRead === 'true'
-    );
+    const { notifications, total } =
+      await notificationService.getUserNotifications(
+        user.id,
+        parseInt(limit),
+        parseInt(offset),
+        includeRead === "true",
+      );
 
     // Get unread count
-    const unreadCount = await notificationService.getUnreadNotificationCount(user.id);
-    
-    return c.json({
-      success: true,
-      data: {
-        notifications,
-        total,
-        unreadCount,
-        pagination: {
-          limit: parseInt(limit || '10'),
-          offset: parseInt(offset || '0'),
-          includeRead: includeRead === 'true',
-        },
+    const unreadCount = await notificationService.getUnreadNotificationCount(
+      user.id,
+    );
+
+    return successResponse(c, {
+      notifications,
+      total,
+      unreadCount,
+      pagination: {
+        limit: parseInt(limit),
+        offset: parseInt(offset),
+        includeRead: includeRead === "true",
       },
     });
   } catch (error) {
-    logger.error('Error getting user notifications', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to get notifications',
-    }, 500);
-  }
-};
-
-// Get unread notification count
-export const getUnreadCount = async (c: Context) => {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const unreadCount = await notificationService.getUnreadCount(user.id);
-    
-    return c.json({
-      success: true,
-      data: {
-        unreadCount
-      }
-    });
-  } catch (error) {
-    logger.error('Error getting unread notification count', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to get unread notification count'
-    }, 500);
-  }
-};
-
-// Mark notification as read
-export const markAsRead = async (c: Context) => {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const { id } = c.req.valid('param');
-    
-    const success = await notificationService.markAsRead(id, user.id);
-    
-    if (!success) {
-      return c.json({
-        success: false,
-        message: 'Failed to mark notification as read'
-      }, 404);
-    }
-    
-    return c.json({
-      success: true,
-      message: 'Notification marked as read'
-    });
-  } catch (error) {
-    logger.error('Error marking notification as read', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to mark notification as read'
-    }, 500);
-  }
-};
-
-// Mark all notifications as read
-export const markAllAsRead = async (c: Context) => {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const count = await notificationService.markAllAsRead(user.id);
-    
-    return c.json({
-      success: true,
-      message: `Marked ${count} notifications as read`,
-      data: {
-        count
-      }
-    });
-  } catch (error) {
-    logger.error('Error marking all notifications as read', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to mark all notifications as read'
-    }, 500);
-  }
-};
-
-// Delete notification
-export const deleteNotification = async (c: Context) => {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const { id } = c.req.valid('param');
-    
-    const success = await notificationService.deleteNotification(id, user.id);
-    
-    if (!success) {
-      return c.json({
-        success: false,
-        message: 'Failed to delete notification'
-      }, 404);
-    }
-    
-    return c.json({
-      success: true,
-      message: 'Notification deleted'
-    });
-  } catch (error) {
-    logger.error('Error deleting notification', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to delete notification'
-    }, 500);
-  }
-};
-
-// Delete all notifications for the authenticated user
-export const deleteAllNotifications = async (c: Context) => {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const count = await notificationService.deleteAllNotifications(user.id);
-    
-    return c.json({
-      success: true,
-      message: `Deleted ${count} notifications`,
-      data: {
-        count
-      }
-    });
-  } catch (error) {
-    logger.error('Error deleting all notifications', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to delete all notifications'
-    }, 500);
-  }
-};
-
-/**
- * Create a notification (for testing)
- */
-export async function createNotification(c: Context) {
-  try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({
-        success: false,
-        message: 'Unauthorized'
-      }, 401);
-    }
-    
-    const { title, message, type, data, sendPush } = c.req.valid('json');
-    
-    try {
-      const notification = await notificationService.createNotification(
-        user.id,
-        title,
-        message,
-        type,
-        data || {},
-        sendPush
-      );
-      
-      return c.json({
-        success: true,
-        message: 'Notification created',
-        data: {
-          notification
-        }
-      });
-    } catch (error) {
-      logger.error('Error creating notification', {
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-      
-      return c.json({
-        success: false,
-        message: 'Failed to create notification'
-      }, 500);
-    }
-  } catch (error) {
-    logger.error('Error creating notification', {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
-    return c.json({
-      success: false,
-      message: 'Failed to create notification'
-    }, 500);
+    return handleControllerError(c, error, "user notifications");
   }
 }
 
-// Get notification templates
-export const getNotificationTemplates = async (c: Context) => {
+/**
+ * Get count of unread notifications for the current user
+ */
+export async function getUnreadCount(c: Context) {
   try {
-    const tenantId = getTenantId(c);
-    const page = parseInt(c.req.query('page') || '1');
-    const limit = parseInt(c.req.query('limit') || '10');
-    
-    const { templates, total } = await notificationService.getNotificationTemplates(
-      tenantId,
-      page,
-      limit
-    );
-    
-    return c.json({
-      templates,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return unauthorizedResponse(c);
+    }
+
+    const unreadCount = await notificationService.getUnreadCount(user.id);
+
+    return successResponse(c, {
+      unreadCount,
     });
   } catch (error) {
-    logger.error('Error getting notification templates', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    
-    return c.json({ error: 'Failed to get notification templates' }, 500);
+    return handleControllerError(c, error, "unread notification count");
   }
-};
+}
+
+/**
+ * Mark a notification as read
+ */
+export async function markAsRead(c: Context) {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return unauthorizedResponse(c);
+    }
+
+    const { id } = await validateRequestAndThrow(c, notificationIdSchema);
+
+    const success = await notificationService.markAsRead(id, user.id);
+
+    if (!success) {
+      return notFoundResponse(c, "Notification not found");
+    }
+
+    return successResponse(c, {
+      message: "Notification marked as read",
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "mark notification as read");
+  }
+}
+
+/**
+ * Mark all notifications as read for the current user
+ */
+export async function markAllAsRead(c: Context) {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return unauthorizedResponse(c);
+    }
+
+    const count = await notificationService.markAllAsRead(user.id);
+
+    return successResponse(c, {
+      message: `Marked ${count} notifications as read`,
+      count,
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "mark all notifications as read");
+  }
+}
+
+/**
+ * Delete a specific notification
+ */
+export async function deleteNotification(c: Context) {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return unauthorizedResponse(c);
+    }
+
+    const { id } = await validateRequestAndThrow(c, notificationIdSchema);
+
+    const success = await notificationService.deleteNotification(id, user.id);
+
+    if (!success) {
+      return notFoundResponse(c, "Notification not found");
+    }
+
+    return successResponse(c, {
+      message: "Notification deleted",
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "delete notification");
+  }
+}
+
+/**
+ * Delete all notifications for the current user
+ */
+export async function deleteAllNotifications(c: Context) {
+  try {
+    const user = await getUserFromContext(c);
+    if (!user) {
+      return unauthorizedResponse(c);
+    }
+
+    const count = await notificationService.deleteAllNotifications(user.id);
+
+    return successResponse(c, {
+      message: `Deleted ${count} notifications`,
+      count,
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "delete all notifications");
+  }
+}
+
+/**
+ * Create a new notification
+ */
+export async function createNotification(c: Context) {
+  try {
+    const tenantId = getTenantId(c);
+    const userId = await getCurrentUserId(c);
+    const data = await validateRequestAndThrow(c, createNotificationSchema);
+
+    if (!userId) {
+      return unauthorizedResponse(c, "User authentication required");
+    }
+
+    const notification = await notificationService.createNotification(
+      userId,
+      data.title,
+      data.content,
+      data.type,
+      { ...data.metadata, tenantId },
+      true,
+    );
+
+    if (!notification) {
+      return errorResponse(c, "Failed to create notification", 500);
+    }
+
+    return successResponse(c, notification, 201);
+  } catch (error) {
+    return handleControllerError(c, error, "create notification");
+  }
+}
+
+/**
+ * Get notification templates for the current tenant
+ */
+export async function getNotificationTemplates(c: Context) {
+  try {
+    const tenantId = getTenantId(c);
+
+    const templates =
+      await notificationService.getNotificationTemplates(tenantId);
+
+    return successResponse(c, templates);
+  } catch (error) {
+    return handleControllerError(c, error, "notification templates");
+  }
+}
 
 // Create notification template
-export const createNotificationTemplate = async (c: Context) => {
+export async function createNotificationTemplate(c: Context) {
   try {
     const tenantId = getTenantId(c);
-    const data = await c.req.json();
-    const validatedData = createTemplateSchema.parse(data);
-    
+    const data = await validateRequestAndThrow(c, createTemplateSchema);
+
     const template = await notificationService.createNotificationTemplate({
-      ...validatedData,
+      ...data,
       tenantId,
-      variables: validatedData.variables || [],
-      isSystem: validatedData.isSystem || false,
     });
-    
+
     if (!template) {
-      return c.json({ error: 'Failed to create template' }, 500);
+      return errorResponse(c, "Failed to create notification template", 500);
     }
-    
-    return c.json({ template });
+
+    return successResponse(c, template, 201);
   } catch (error) {
-    logger.error('Error creating notification template', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    
-    return c.json({ error: 'Failed to create template' }, 500);
+    return handleControllerError(c, error, "create notification template");
   }
-};
+}
 
 // Update notification preferences
 export const updateNotificationPreferences = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
+    const userId = await getCurrentUserId(c);
     const tenantId = getTenantId(c);
-    
+
     if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c);
     }
-    
-    const data = await c.req.json();
-    const validatedData = updateNotificationPreferencesSchema.parse(data);
-    
+
+    const data = await validateRequestAndThrow(
+      c,
+      updateNotificationPreferenceSchema,
+    );
+
     const preference = await notificationService.updateNotificationPreferences(
       userId,
-      validatedData.category,
-      validatedData.channels,
-      validatedData.enabled,
-      tenantId
+      data.category,
+      data.channels,
+      data.enabled,
+      tenantId,
     );
-    
+
     if (!preference) {
-      return c.json({ error: 'Failed to update preferences' }, 500);
+      return errorResponse(c, "Failed to update preferences", 500);
     }
-    
-    return c.json({ success: true, preference });
+
+    return successResponse(c, preference);
   } catch (error) {
-    logger.error('Error updating notification preferences', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      tenantId: getTenantId(c)
-    });
-    
-    return c.json({ error: 'Failed to update preferences' }, 500);
+    return handleControllerError(c, error, "update notification preferences");
   }
 };
 
 // Get notification preferences
 export const getNotificationPreferences = async (c: Context) => {
   try {
-    const userId = getCurrentUserId(c);
+    const userId = await getCurrentUserId(c);
     const tenantId = getTenantId(c);
-    
+
     if (!userId) {
-      return c.json({ error: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c, "Unauthorized");
     }
-    
-    const preferences = await notificationService.getUserNotificationPreferences(userId, tenantId);
-    
-    return c.json({ success: true, preferences });
+
+    const preferences =
+      await notificationService.getUserNotificationPreferences(
+        userId,
+        tenantId,
+      );
+
+    return successResponse(c, preferences);
   } catch (error) {
-    logger.error('Error getting notification preferences', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      tenantId: getTenantId(c)
-    });
-    
-    return c.json({ error: 'Failed to get preferences' }, 500);
+    return handleControllerError(c, error, "notification preferences");
   }
 };
 
@@ -417,33 +353,27 @@ export const getAnalyticsDashboard = async (c: Context) => {
   try {
     const user = await getUserFromContext(c);
     if (!user) {
-      return c.json({ success: false, message: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c);
     }
 
-    // Get optional time range from query params
-    const startDate = c.req.query('start');
-    const endDate = c.req.query('end');
-    
+    // Validate time range using the zValidator middleware
+    // The actual validation happens in the route definition using validators.analyticsTimeRange
+    const { start, end } = c.req.valid("query");
+
     let timeRange;
-    if (startDate && endDate) {
+    if (start && end) {
       timeRange = {
-        start: new Date(startDate),
-        end: new Date(endDate)
+        start: new Date(start),
+        end: new Date(end),
       };
     }
 
-    const dashboardData = await notificationAnalytics.getDashboardData(timeRange);
+    const dashboardData =
+      await notificationAnalytics.getDashboardData(timeRange);
 
-    return c.json({
-      success: true,
-      data: dashboardData
-    });
+    return successResponse(c, dashboardData);
   } catch (error) {
-    logger.error('Error getting analytics dashboard', { error });
-    return c.json({ 
-      success: false, 
-      message: 'Failed to get analytics dashboard' 
-    }, 500);
+    return handleControllerError(c, error, "analytics dashboard");
   }
 };
 
@@ -454,21 +384,14 @@ export const getRealTimeMetrics = async (c: Context) => {
   try {
     const user = await getUserFromContext(c);
     if (!user) {
-      return c.json({ success: false, message: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c, "Unauthorized");
     }
 
     const metrics = await notificationAnalytics.getRealTimeMetrics();
 
-    return c.json({
-      success: true,
-      data: metrics
-    });
+    return successResponse(c, metrics);
   } catch (error) {
-    logger.error('Error getting real-time metrics', { error });
-    return c.json({ 
-      success: false, 
-      message: 'Failed to get real-time metrics' 
-    }, 500);
+    return handleControllerError(c, error, "real-time metrics");
   }
 };
 
@@ -477,46 +400,44 @@ export const getRealTimeMetrics = async (c: Context) => {
  */
 export const generateAnalyticsReport = async (c: Context) => {
   try {
-    const user = await getUserFromContext(c);
-    if (!user) {
-      return c.json({ success: false, message: 'Unauthorized' }, 401);
+    // Get user from context
+    const userId = await getCurrentUserId(c);
+    if (!userId) {
+      return unauthorizedResponse(c);
     }
 
-    const startDate = c.req.query('start');
-    const endDate = c.req.query('end');
-    
-    if (!startDate || !endDate) {
-      return c.json({ 
-        success: false, 
-        message: 'Start and end dates are required' 
-      }, 400);
+    // Validate time range and filters
+    // The actual validation happens in the route definition using validators.analyticsTimeRange and validators.analyticsFilters
+    const timeRangeParams = c.req.valid("query");
+
+    if (!timeRangeParams.start || !timeRangeParams.end) {
+      return badRequestResponse(c, "Start and end dates are required");
     }
 
     const timeRange = {
-      start: new Date(startDate),
-      end: new Date(endDate)
+      start: new Date(timeRangeParams.start),
+      end: new Date(timeRangeParams.end),
     };
 
-    // Optional filters
+    // Get filter params
+    const filterParams = c.req.valid("query");
+
+    // Process filters
     const filters = {
-      channels: c.req.query('channels')?.split(',') as any,
-      userIds: c.req.query('userIds')?.split(','),
-      tenantIds: c.req.query('tenantIds')?.split(','),
-      notificationTypes: c.req.query('notificationTypes')?.split(',') as any
+      channels: filterParams.channels?.split(","),
+      userIds: filterParams.userIds?.split(","),
+      tenantIds: filterParams.tenantIds?.split(","),
+      notificationTypes: filterParams.notificationTypes?.split(","),
     };
 
-    const report = await notificationAnalytics.generateAnalyticsReport(timeRange, filters);
+    const report = await notificationAnalytics.generateAnalyticsReport(
+      timeRange,
+      filters,
+    );
 
-    return c.json({
-      success: true,
-      data: report
-    });
+    return successResponse(c, report);
   } catch (error) {
-    logger.error('Error generating analytics report', { error });
-    return c.json({ 
-      success: false, 
-      message: 'Failed to generate analytics report' 
-    }, 500);
+    return handleControllerError(c, error, "analytics report");
   }
 };
 
@@ -527,36 +448,26 @@ export const getNotificationInsights = async (c: Context) => {
   try {
     const user = await getUserFromContext(c);
     if (!user) {
-      return c.json({ success: false, message: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c, "Unauthorized");
     }
 
-    const startDate = c.req.query('start');
-    const endDate = c.req.query('end');
-    
+    const startDate = c.req.query("start");
+    const endDate = c.req.query("end");
+
     if (!startDate || !endDate) {
-      return c.json({ 
-        success: false, 
-        message: 'Start and end dates are required' 
-      }, 400);
+      return badRequestResponse(c, "Start and end dates are required");
     }
 
     const timeRange = {
       start: new Date(startDate),
-      end: new Date(endDate)
+      end: new Date(endDate),
     };
 
     const insights = await notificationAnalytics.generateInsights(timeRange);
 
-    return c.json({
-      success: true,
-      data: { insights }
-    });
+    return successResponse(c, { insights });
   } catch (error) {
-    logger.error('Error getting notification insights', { error });
-    return c.json({ 
-      success: false, 
-      message: 'Failed to get notification insights' 
-    }, 500);
+    return handleControllerError(c, error, "notification insights");
   }
 };
 
@@ -567,46 +478,34 @@ export const recordNotificationEvent = async (c: Context) => {
   try {
     const user = await getUserFromContext(c);
     if (!user) {
-      return c.json({ success: false, message: 'Unauthorized' }, 401);
+      return unauthorizedResponse(c);
     }
 
-    const body = await c.req.json();
-    const { event, notificationId, channel, metadata } = body;
-
-    if (!event || !notificationId || !channel) {
-      return c.json({ 
-        success: false, 
-        message: 'Event, notificationId, and channel are required' 
-      }, 400);
-    }
+    const { event, notificationId, channel, metadata } =
+      await validateRequestAndThrow(c, recordEventSchema);
 
     await notificationAnalytics.recordEvent(event, {
       userId: user.id,
       notificationId,
       channel,
-      ...metadata
+      ...metadata,
     });
 
-    return c.json({
-      success: true,
-      message: 'Event recorded successfully'
+    return successResponse(c, {
+      message: "Event recorded successfully",
     });
   } catch (error) {
-    logger.error('Error recording notification event', { error });
-    return c.json({ 
-      success: false, 
-      message: 'Failed to record notification event' 
-    }, 500);
+    return handleControllerError(c, error, "record notification event");
   }
 };
 
 // Export validators
 export const validators = {
-  getUserNotifications: zValidator('query', paginationSchema),
-  notificationId: zValidator('param', notificationIdSchema),
-  createNotification: zValidator('json', createNotificationSchema),
-  createTemplate: zValidator('json', createTemplateSchema),
-  analyticsTimeRange: zValidator('query', analyticsTimeRangeSchema),
-  analyticsFilters: zValidator('query', analyticsFiltersSchema),
-  recordEvent: zValidator('json', recordEventSchema),
+  getUserNotifications: zValidator("query", paginationSchema),
+  notificationId: zValidator("param", notificationIdSchema),
+  createNotification: zValidator("json", createNotificationSchema),
+  createTemplate: zValidator("json", createTemplateSchema),
+  analyticsTimeRange: zValidator("query", analyticsTimeRangeSchema),
+  analyticsFilters: zValidator("query", analyticsFiltersSchema),
+  recordEvent: zValidator("json", recordEventSchema),
 };

@@ -1,55 +1,55 @@
 /**
  * Backup and Disaster Recovery System
- * 
+ *
  * Comprehensive backup management, point-in-time recovery,
  * cross-region replication, and disaster recovery orchestration.
  */
 
-import { logger } from './observability';
-import { getCache } from './cache';
-import { auditComplianceSystem } from './audit-compliance-system';
-import { tenantAnalyticsSystem } from './tenant-analytics-system';
-import { db } from '../db';
-import crypto from 'crypto';
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import { auditComplianceSystem } from "./audit-compliance-system";
+import { tenantAnalyticsSystem } from "./tenant-analytics-system";
+import { db } from "../db";
+import crypto from "crypto";
 
 export enum BackupType {
-  FULL = 'full',
-  INCREMENTAL = 'incremental',
-  DIFFERENTIAL = 'differential',
-  SNAPSHOT = 'snapshot',
-  LOG = 'log'
+  FULL = "full",
+  INCREMENTAL = "incremental",
+  DIFFERENTIAL = "differential",
+  SNAPSHOT = "snapshot",
+  LOG = "log",
 }
 
 export enum BackupStatus {
-  PENDING = 'pending',
-  RUNNING = 'running',
-  COMPLETED = 'completed',
-  FAILED = 'failed',
-  CANCELLED = 'cancelled',
-  EXPIRED = 'expired'
+  PENDING = "pending",
+  RUNNING = "running",
+  COMPLETED = "completed",
+  FAILED = "failed",
+  CANCELLED = "cancelled",
+  EXPIRED = "expired",
 }
 
 export enum RecoveryPointObjective {
-  STRICT = 'strict', // < 1 hour
-  STANDARD = 'standard', // < 4 hours
-  RELAXED = 'relaxed' // < 24 hours
+  STRICT = "strict", // < 1 hour
+  STANDARD = "standard", // < 4 hours
+  RELAXED = "relaxed", // < 24 hours
 }
 
 export enum RecoveryTimeObjective {
-  CRITICAL = 'critical', // < 15 minutes
-  HIGH = 'high', // < 1 hour
-  MEDIUM = 'medium', // < 4 hours
-  LOW = 'low' // < 24 hours
+  CRITICAL = "critical", // < 15 minutes
+  HIGH = "high", // < 1 hour
+  MEDIUM = "medium", // < 4 hours
+  LOW = "low", // < 24 hours
 }
 
 export enum DisasterType {
-  HARDWARE_FAILURE = 'hardware_failure',
-  SOFTWARE_CORRUPTION = 'software_corruption',
-  NETWORK_OUTAGE = 'network_outage',
-  SECURITY_BREACH = 'security_breach',
-  NATURAL_DISASTER = 'natural_disaster',
-  HUMAN_ERROR = 'human_error',
-  CYBER_ATTACK = 'cyber_attack'
+  HARDWARE_FAILURE = "hardware_failure",
+  SOFTWARE_CORRUPTION = "software_corruption",
+  NETWORK_OUTAGE = "network_outage",
+  SECURITY_BREACH = "security_breach",
+  NATURAL_DISASTER = "natural_disaster",
+  HUMAN_ERROR = "human_error",
+  CYBER_ATTACK = "cyber_attack",
 }
 
 interface BackupJob {
@@ -124,7 +124,7 @@ interface RecoveryStep {
   id: string;
   name: string;
   description: string;
-  type: 'manual' | 'automated';
+  type: "manual" | "automated";
   order: number;
   timeout: number; // seconds
   command?: string;
@@ -142,7 +142,7 @@ interface RecoveryStep {
 interface DisasterRecoveryEvent {
   id: string;
   type: DisasterType;
-  severity: 'low' | 'medium' | 'high' | 'critical';
+  severity: "low" | "medium" | "high" | "critical";
   detectedAt: Date;
   description: string;
   affectedSystems: string[];
@@ -153,7 +153,7 @@ interface DisasterRecoveryEvent {
     dataLoss: boolean;
   };
   recoveryPlan: string;
-  status: 'detected' | 'responding' | 'recovering' | 'resolved';
+  status: "detected" | "responding" | "recovering" | "resolved";
   timeline: Array<{
     timestamp: Date;
     event: string;
@@ -217,8 +217,8 @@ export class BackupDisasterRecoverySystem {
     this.startBackupProcessor();
     this.startHealthMonitoring();
     this.scheduleBackupValidation();
-    
-    logger.info('Backup and disaster recovery system initialized');
+
+    logger.info("Backup and disaster recovery system initialized");
   }
 
   /**
@@ -232,7 +232,7 @@ export class BackupDisasterRecoverySystem {
     priority?: number;
   }): Promise<string> {
     const backupId = `backup_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     const backup: BackupJob = {
       id: backupId,
       tenantId: request.tenantId,
@@ -240,36 +240,36 @@ export class BackupDisasterRecoverySystem {
       status: BackupStatus.PENDING,
       scheduledAt: new Date(),
       size: 0,
-      location: '',
-      checksum: '',
+      location: "",
+      checksum: "",
       encryption: {
         enabled: true,
-        algorithm: 'AES-256-GCM',
-        keyId: `key_${Date.now()}`
+        algorithm: "AES-256-GCM",
+        keyId: `key_${Date.now()}`,
       },
       compression: {
         enabled: true,
-        algorithm: 'gzip',
-        ratio: 0
+        algorithm: "gzip",
+        ratio: 0,
       },
       metadata: {
         tables: request.tables || [],
         recordCount: 0,
         dependencies: [],
-        tags: request.tags || {}
+        tags: request.tags || {},
       },
       retention: {
-        keepUntil: new Date(Date.now() + (30 * 24 * 60 * 60 * 1000)), // 30 days
-        policy: 'standard'
+        keepUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
+        policy: "standard",
       },
       validation: {
         verified: false,
-        integrityCheck: false
-      }
+        integrityCheck: false,
+      },
     };
 
     this.backupJobs.set(backupId, backup);
-    
+
     // Add to processing queue with priority
     if (request.priority && request.priority > 5) {
       this.backupQueue.unshift(backup); // High priority
@@ -280,21 +280,21 @@ export class BackupDisasterRecoverySystem {
     // Cache for quick access
     await this.cache.set(`backup:${backupId}`, backup, 3600);
 
-    logger.info('Backup job created', {
+    logger.info("Backup job created", {
       backupId,
       type: request.type,
       tenantId: request.tenantId,
-      priority: request.priority
+      priority: request.priority,
     });
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'SYSTEM_BACKUP' as any,
-      resource: { type: 'backup', id: backupId },
-      action: 'create',
-      outcome: 'success',
+      eventType: "SYSTEM_BACKUP" as any,
+      resource: { type: "backup", id: backupId },
+      action: "create",
+      outcome: "success",
       tenantId: request.tenantId,
-      details: { type: request.type, tables: request.tables }
+      details: { type: request.type, tables: request.tables },
     });
 
     return backupId;
@@ -327,19 +327,19 @@ export class BackupDisasterRecoverySystem {
 
     // Apply filters
     if (filters.tenantId) {
-      backups = backups.filter(b => b.tenantId === filters.tenantId);
+      backups = backups.filter((b) => b.tenantId === filters.tenantId);
     }
     if (filters.type) {
-      backups = backups.filter(b => b.type === filters.type);
+      backups = backups.filter((b) => b.type === filters.type);
     }
     if (filters.status) {
-      backups = backups.filter(b => b.status === filters.status);
+      backups = backups.filter((b) => b.status === filters.status);
     }
     if (filters.startDate) {
-      backups = backups.filter(b => b.scheduledAt >= filters.startDate!);
+      backups = backups.filter((b) => b.scheduledAt >= filters.startDate!);
     }
     if (filters.endDate) {
-      backups = backups.filter(b => b.scheduledAt <= filters.endDate!);
+      backups = backups.filter((b) => b.scheduledAt <= filters.endDate!);
     }
 
     // Sort by scheduled date (newest first)
@@ -370,15 +370,15 @@ export class BackupDisasterRecoverySystem {
   }> {
     const backup = await this.getBackupStatus(request.backupId);
     if (!backup) {
-      throw new Error('Backup not found');
+      throw new Error("Backup not found");
     }
 
     if (backup.status !== BackupStatus.COMPLETED) {
-      throw new Error('Backup is not in completed state');
+      throw new Error("Backup is not in completed state");
     }
 
     const restoreId = `restore_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     // Validate backup integrity
     const integrityCheck = await this.validateBackupIntegrity(backup);
     if (!integrityCheck.valid) {
@@ -393,7 +393,7 @@ export class BackupDisasterRecoverySystem {
         restoreId,
         estimatedDuration: estimation.duration,
         affectedTables: estimation.tables,
-        warnings: estimation.warnings
+        warnings: estimation.warnings,
       };
     }
 
@@ -402,55 +402,55 @@ export class BackupDisasterRecoverySystem {
 
     // Audit log
     await auditComplianceSystem.logEvent({
-      eventType: 'SYSTEM_RESTORE' as any,
-      resource: { type: 'restore', id: restoreId },
-      action: 'execute',
-      outcome: 'success',
+      eventType: "SYSTEM_RESTORE" as any,
+      resource: { type: "restore", id: restoreId },
+      action: "execute",
+      outcome: "success",
       tenantId: request.targetTenantId || backup.tenantId,
       details: {
         backupId: request.backupId,
         pointInTime: request.pointInTime,
-        tables: request.tables
-      }
+        tables: request.tables,
+      },
     });
 
-    logger.info('Restore operation initiated', {
+    logger.info("Restore operation initiated", {
       restoreId,
       backupId: request.backupId,
       targetTenantId: request.targetTenantId,
-      estimatedDuration: estimation.duration
+      estimatedDuration: estimation.duration,
     });
 
     return {
       restoreId,
       estimatedDuration: estimation.duration,
       affectedTables: estimation.tables,
-      warnings: estimation.warnings
+      warnings: estimation.warnings,
     };
   }
 
   /**
    * Create disaster recovery plan
    */
-  async createRecoveryPlan(plan: Omit<RecoveryPlan, 'id'>): Promise<string> {
+  async createRecoveryPlan(plan: Omit<RecoveryPlan, "id">): Promise<string> {
     const planId = `plan_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     const recoveryPlan: RecoveryPlan = {
       ...plan,
-      id: planId
+      id: planId,
     };
 
     this.recoveryPlans.set(planId, recoveryPlan);
-    
+
     // Cache for quick access
     await this.cache.set(`recovery_plan:${planId}`, recoveryPlan, 86400);
 
-    logger.info('Recovery plan created', {
+    logger.info("Recovery plan created", {
       planId,
       name: plan.name,
       rpo: plan.rpo,
       rto: plan.rto,
-      tenantId: plan.tenantId
+      tenantId: plan.tenantId,
     });
 
     return planId;
@@ -462,18 +462,18 @@ export class BackupDisasterRecoverySystem {
   async executeDisasterRecovery(request: {
     planId: string;
     disasterType: DisasterType;
-    severity: 'low' | 'medium' | 'high' | 'critical';
+    severity: "low" | "medium" | "high" | "critical";
     description: string;
     affectedSystems: string[];
     dryRun?: boolean;
   }): Promise<string> {
     const plan = this.recoveryPlans.get(request.planId);
     if (!plan) {
-      throw new Error('Recovery plan not found');
+      throw new Error("Recovery plan not found");
     }
 
     const eventId = `event_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     const drEvent: DisasterRecoveryEvent = {
       id: eventId,
       type: request.disasterType,
@@ -485,22 +485,24 @@ export class BackupDisasterRecoverySystem {
       estimatedImpact: {
         users: 0, // Would calculate based on affected systems
         revenue: 0,
-        dataLoss: false
+        dataLoss: false,
       },
       recoveryPlan: request.planId,
-      status: 'detected',
-      timeline: [{
-        timestamp: new Date(),
-        event: 'Disaster detected',
-        actor: 'system',
-        details: request.description
-      }],
+      status: "detected",
+      timeline: [
+        {
+          timestamp: new Date(),
+          event: "Disaster detected",
+          actor: "system",
+          details: request.description,
+        },
+      ],
       metrics: {
         detectionTime: 0,
         responseTime: 0,
         recoveryTime: 0,
-        totalDowntime: 0
-      }
+        totalDowntime: 0,
+      },
     };
 
     this.activeEvents.set(eventId, drEvent);
@@ -513,12 +515,12 @@ export class BackupDisasterRecoverySystem {
     // Send notifications
     await this.notifyDisasterRecoveryTeam(drEvent, plan);
 
-    logger.error('Disaster recovery initiated', {
+    logger.error("Disaster recovery initiated", {
       eventId,
       planId: request.planId,
       disasterType: request.disasterType,
       severity: request.severity,
-      dryRun: request.dryRun
+      dryRun: request.dryRun,
     });
 
     return eventId;
@@ -542,7 +544,7 @@ export class BackupDisasterRecoverySystem {
       monthly: Array<{ month: string; count: number; size: number }>;
     };
     health: {
-      status: 'healthy' | 'warning' | 'critical';
+      status: "healthy" | "warning" | "critical";
       issues: string[];
       recommendations: string[];
     };
@@ -557,23 +559,31 @@ export class BackupDisasterRecoverySystem {
       }>;
     };
   }> {
-    const backups = tenantId 
-      ? Array.from(this.backupJobs.values()).filter(b => b.tenantId === tenantId)
+    const backups = tenantId
+      ? Array.from(this.backupJobs.values()).filter(
+          (b) => b.tenantId === tenantId,
+        )
       : Array.from(this.backupJobs.values());
 
-    const successful = backups.filter(b => b.status === BackupStatus.COMPLETED);
-    const failed = backups.filter(b => b.status === BackupStatus.FAILED);
+    const successful = backups.filter(
+      (b) => b.status === BackupStatus.COMPLETED,
+    );
+    const failed = backups.filter((b) => b.status === BackupStatus.FAILED);
     const totalSize = successful.reduce((sum, b) => sum + b.size, 0);
-    const averageSize = successful.length > 0 ? totalSize / successful.length : 0;
-    const lastBackup = successful.length > 0 
-      ? successful.sort((a, b) => b.completedAt!.getTime() - a.completedAt!.getTime())[0].completedAt!
-      : new Date(0);
+    const averageSize =
+      successful.length > 0 ? totalSize / successful.length : 0;
+    const lastBackup =
+      successful.length > 0
+        ? successful.sort(
+            (a, b) => b.completedAt!.getTime() - a.completedAt!.getTime(),
+          )[0].completedAt!
+        : new Date(0);
 
     // Calculate trends (mock data for now)
     const trends = {
       daily: this.generateDailyTrends(backups),
       weekly: this.generateWeeklyTrends(backups),
-      monthly: this.generateMonthlyTrends(backups)
+      monthly: this.generateMonthlyTrends(backups),
     };
 
     // Health assessment
@@ -589,11 +599,11 @@ export class BackupDisasterRecoverySystem {
         failedBackups: failed.length,
         totalSize,
         averageSize,
-        lastBackup
+        lastBackup,
       },
       trends,
       health,
-      storage
+      storage,
     };
   }
 
@@ -614,7 +624,7 @@ export class BackupDisasterRecoverySystem {
   }> {
     const plan = this.recoveryPlans.get(planId);
     if (!plan) {
-      throw new Error('Recovery plan not found');
+      throw new Error("Recovery plan not found");
     }
 
     const testId = `test_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -624,15 +634,15 @@ export class BackupDisasterRecoverySystem {
 
     for (const step of plan.steps) {
       const stepStartTime = Date.now();
-      
+
       try {
         // Execute test for this step (mock implementation)
         await this.testRecoveryStep(step, true); // dry run
-        
+
         results.push({
           step: step.name,
           success: true,
-          duration: Date.now() - stepStartTime
+          duration: Date.now() - stepStartTime,
         });
       } catch (error) {
         overallSuccess = false;
@@ -640,7 +650,7 @@ export class BackupDisasterRecoverySystem {
           step: step.name,
           success: false,
           duration: Date.now() - stepStartTime,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
@@ -650,19 +660,19 @@ export class BackupDisasterRecoverySystem {
     // Update plan testing metadata
     plan.testing = {
       lastTested: new Date(),
-      nextTest: new Date(Date.now() + (30 * 24 * 60 * 60 * 1000)), // 30 days
+      nextTest: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
       success: overallSuccess,
-      duration: totalDuration
+      duration: totalDuration,
     };
 
     const recommendations = this.generateTestRecommendations(results, plan);
 
-    logger.info('Recovery plan test completed', {
+    logger.info("Recovery plan test completed", {
       testId,
       planId,
       success: overallSuccess,
       duration: totalDuration,
-      steps: results.length
+      steps: results.length,
     });
 
     return {
@@ -670,7 +680,7 @@ export class BackupDisasterRecoverySystem {
       success: overallSuccess,
       duration: totalDuration,
       results,
-      recommendations
+      recommendations,
     };
   }
 
@@ -686,9 +696,10 @@ export class BackupDisasterRecoverySystem {
       await this.cache.set(`backup:${backup.id}`, backup, 3600);
 
       // Determine what to backup
-      const tables = backup.metadata.tables.length > 0 
-        ? backup.metadata.tables 
-        : await this.getDefaultTables(backup.tenantId);
+      const tables =
+        backup.metadata.tables.length > 0
+          ? backup.metadata.tables
+          : await this.getDefaultTables(backup.tenantId);
 
       // Execute backup based on type
       let backupData: Buffer;
@@ -697,10 +708,16 @@ export class BackupDisasterRecoverySystem {
           backupData = await this.executeFullBackup(tables, backup.tenantId);
           break;
         case BackupType.INCREMENTAL:
-          backupData = await this.executeIncrementalBackup(tables, backup.tenantId);
+          backupData = await this.executeIncrementalBackup(
+            tables,
+            backup.tenantId,
+          );
           break;
         case BackupType.DIFFERENTIAL:
-          backupData = await this.executeDifferentialBackup(tables, backup.tenantId);
+          backupData = await this.executeDifferentialBackup(
+            tables,
+            backup.tenantId,
+          );
           break;
         default:
           throw new Error(`Unsupported backup type: ${backup.type}`);
@@ -708,18 +725,28 @@ export class BackupDisasterRecoverySystem {
 
       // Compress if enabled
       if (backup.compression.enabled) {
-        const compressed = await this.compressData(backupData, backup.compression.algorithm);
-        backup.compression.ratio = (backupData.length - compressed.length) / backupData.length;
+        const compressed = await this.compressData(
+          backupData,
+          backup.compression.algorithm,
+        );
+        backup.compression.ratio =
+          (backupData.length - compressed.length) / backupData.length;
         backupData = compressed;
       }
 
       // Encrypt if enabled
       if (backup.encryption.enabled) {
-        backupData = await this.encryptData(backupData, backup.encryption.keyId);
+        backupData = await this.encryptData(
+          backupData,
+          backup.encryption.keyId,
+        );
       }
 
       // Calculate checksum
-      backup.checksum = crypto.createHash('sha256').update(backupData).digest('hex');
+      backup.checksum = crypto
+        .createHash("sha256")
+        .update(backupData)
+        .digest("hex");
       backup.size = backupData.length;
 
       // Store backup
@@ -741,64 +768,330 @@ export class BackupDisasterRecoverySystem {
       if (backup.tenantId) {
         await tenantAnalyticsSystem.recordUsage(
           backup.tenantId,
-          'DATA_STORAGE' as any,
+          "DATA_STORAGE" as any,
           backup.size,
-          { type: 'backup', backupType: backup.type }
+          { type: "backup", backupType: backup.type },
         );
       }
 
-      logger.info('Backup completed successfully', {
+      logger.info("Backup completed successfully", {
         backupId: backup.id,
         type: backup.type,
         size: backup.size,
-        duration: backup.completedAt.getTime() - backup.startedAt!.getTime()
+        duration: backup.completedAt.getTime() - backup.startedAt!.getTime(),
       });
-
     } catch (error) {
       backup.status = BackupStatus.FAILED;
-      backup.error = error instanceof Error ? error.message : 'Unknown error';
+      backup.error = error instanceof Error ? error.message : "Unknown error";
       backup.completedAt = new Date();
 
       await this.cache.set(`backup:${backup.id}`, backup, 3600);
 
-      logger.error('Backup failed', {
+      logger.error("Backup failed", {
         backupId: backup.id,
-        error: backup.error
+        error: backup.error,
       });
     }
   }
 
   private async getDefaultTables(tenantId?: string): Promise<string[]> {
     // Return list of tables to backup
-    return ['users', 'tenants', 'roles', 'permissions', 'notifications'];
+    return ["users", "tenants", "roles", "permissions", "notifications"];
   }
 
-  private async executeFullBackup(tables: string[], tenantId?: string): Promise<Buffer> {
+  private async executeFullBackup(
+    tables: string[],
+    tenantId?: string,
+  ): Promise<Buffer> {
     // Mock implementation - would execute actual database backup
-    const backupData = { tables, tenantId, timestamp: new Date(), type: 'full' };
+    const backupData = {
+      tables,
+      tenantId,
+      timestamp: new Date(),
+      type: "full",
+    };
     return Buffer.from(JSON.stringify(backupData));
   }
 
-  private async executeIncrementalBackup(tables: string[], tenantId?: string): Promise<Buffer> {
-    // Mock implementation - would backup only changes since last backup
-    const backupData = { tables, tenantId, timestamp: new Date(), type: 'incremental' };
-    return Buffer.from(JSON.stringify(backupData));
+  private async executeIncrementalBackup(
+    tables: string[],
+    tenantId?: string,
+  ): Promise<Buffer> {
+    try {
+      logger.info("Starting incremental backup", { tables, tenantId });
+
+      // Find the most recent successful backup to use as reference point
+      const recentBackups = Array.from(this.backupJobs.values())
+        .filter(
+          (job) =>
+            (tenantId ? job.tenantId === tenantId : true) &&
+            job.status === BackupStatus.COMPLETED &&
+            (job.type === BackupType.FULL ||
+              job.type === BackupType.INCREMENTAL),
+        )
+        .sort(
+          (a, b) =>
+            (b.completedAt?.getTime() || 0) - (a.completedAt?.getTime() || 0),
+        );
+
+      const lastBackup = recentBackups[0];
+
+      if (!lastBackup) {
+        logger.warn(
+          "No previous backup found for incremental, falling back to full backup",
+          { tenantId },
+        );
+        // Fall back to full backup if no reference point exists
+        return this.executeFullBackup(tables, tenantId);
+      }
+
+      const lastBackupTime = lastBackup.completedAt || new Date(0);
+      logger.info("Found reference backup for incremental", {
+        referenceBackupId: lastBackup.id,
+        referenceBackupTime: lastBackupTime,
+        backupType: lastBackup.type,
+      });
+
+      // Query database for changes since last backup
+      const changedData: Record<string, any[]> = {};
+      let totalChanges = 0;
+
+      // Import database connection
+      const { db } = await import("../db");
+      const { sql } = await import("drizzle-orm");
+
+      for (const table of tables) {
+        try {
+          // Build query to get changed records since last backup
+          // Most tables should have updated_at or created_at columns
+          const query = sql.raw(`
+            SELECT * FROM ${sql.identifier(table)} 
+            WHERE (updated_at > '${lastBackupTime.toISOString()}' 
+                   OR created_at > '${lastBackupTime.toISOString()}')
+            ${tenantId ? `AND (tenant_id = '${tenantId}' OR tenant_id IS NULL)` : ""}
+            ORDER BY updated_at DESC, created_at DESC
+          `);
+
+          const result = await db.execute(query);
+          const changes = Array.isArray(result) ? result : [];
+          const changeCount = changes.length;
+
+          if (changeCount > 0) {
+            changedData[table] = changes.map((row: any) => ({
+              ...row,
+              _backup_timestamp: new Date(),
+              _backup_type: "incremental",
+              _reference_backup: lastBackup.id,
+            }));
+
+            totalChanges += changeCount;
+
+            logger.debug("Found changes for table", {
+              table,
+              changeCount,
+              tenantId,
+            });
+          } else {
+            logger.debug("No changes found for table", {
+              table,
+              tenantId,
+            });
+          }
+        } catch (tableError) {
+          // Handle tables that might not have timestamp columns
+          logger.warn("Could not query changes for table, skipping", {
+            table,
+            error:
+              tableError instanceof Error
+                ? tableError.message
+                : "Unknown error",
+          });
+
+          // For tables without timestamp columns, we can't do incremental backup
+          // Skip them or fall back to full backup for this table
+          continue;
+        }
+      }
+
+      // Create backup metadata
+      const backupData = {
+        version: "1.0",
+        type: "incremental",
+        referenceBackupId: lastBackup.id,
+        referenceBackupTime: lastBackupTime,
+        tables,
+        tenantId,
+        timestamp: new Date(),
+        totalChanges,
+        changedRecordsByTable: Object.fromEntries(
+          Object.entries(changedData).map(([table, records]) => [
+            table,
+            records.length,
+          ]),
+        ),
+        changes: changedData,
+        metadata: {
+          backupMethod: "incremental",
+          databaseEngine: "postgresql",
+          compressionEnabled: false,
+          encryptionEnabled: false,
+        },
+      };
+
+      logger.info("Completed incremental backup", {
+        tables,
+        tenantId,
+        totalChanges,
+        tablesWithChanges: Object.keys(changedData).length,
+        backupSize: JSON.stringify(backupData).length,
+      });
+
+      return Buffer.from(JSON.stringify(backupData, null, 2));
+    } catch (error) {
+      logger.error("Failed to execute incremental backup", {
+        error: error instanceof Error ? error.message : "Unknown error",
+        stack: error instanceof Error ? error.stack : undefined,
+        tables,
+        tenantId,
+      });
+
+      throw error;
+    }
   }
 
-  private async executeDifferentialBackup(tables: string[], tenantId?: string): Promise<Buffer> {
+  private async executeDifferentialBackup(
+    tables: string[],
+    tenantId?: string,
+  ): Promise<Buffer> {
     // Mock implementation - would backup changes since last full backup
-    const backupData = { tables, tenantId, timestamp: new Date(), type: 'differential' };
+    const backupData = {
+      tables,
+      tenantId,
+      timestamp: new Date(),
+      type: "differential",
+    };
     return Buffer.from(JSON.stringify(backupData));
   }
 
   private async compressData(data: Buffer, algorithm: string): Promise<Buffer> {
-    // Mock compression - would use actual compression library
-    return Buffer.from(data.toString('base64'));
+    try {
+      const { gzipSync, deflateSync, brotliCompressSync } = await import(
+        "zlib"
+      );
+
+      switch (algorithm.toLowerCase()) {
+        case "gzip":
+          return gzipSync(data);
+        case "deflate":
+          return deflateSync(data);
+        case "brotli":
+          return brotliCompressSync(data);
+        default:
+          logger.warn(
+            `Unsupported compression algorithm: ${algorithm}, using gzip`,
+          );
+          return gzipSync(data);
+      }
+    } catch (error) {
+      logger.error("Failed to compress backup data", {
+        error: error instanceof Error ? error.message : "Unknown error",
+        algorithm,
+        dataSize: data.length,
+      });
+      throw error;
+    }
   }
 
   private async encryptData(data: Buffer, keyId: string): Promise<Buffer> {
-    // Mock encryption - would use actual encryption
-    return data;
+    try {
+      const crypto = await import("crypto");
+
+      // Use AES-256-GCM for encryption
+      const algorithm = "aes-256-gcm";
+
+      // In a real implementation, retrieve the actual key from a secure key management service
+      // For now, we'll derive a key from the keyId (this is not secure for production)
+      const key = crypto.scryptSync(keyId, "backup-salt", 32);
+
+      // Generate a random IV
+      const iv = crypto.randomBytes(16);
+
+      // Create cipher
+      const cipher = crypto.createCipher(algorithm, key);
+
+      // Encrypt the data
+      const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+
+      // Get the authentication tag
+      const authTag = cipher.getAuthTag();
+
+      // Combine IV, auth tag, and encrypted data
+      const result = Buffer.concat([iv, authTag, encrypted]);
+
+      logger.debug("Data encrypted successfully", {
+        keyId,
+        algorithm,
+        originalSize: data.length,
+        encryptedSize: result.length,
+        ivLength: iv.length,
+        authTagLength: authTag.length,
+      });
+
+      return result;
+    } catch (error) {
+      logger.error("Failed to encrypt backup data", {
+        error: error instanceof Error ? error.message : "Unknown error",
+        keyId,
+        dataSize: data.length,
+      });
+      throw error;
+    }
+  }
+
+  private async decryptData(
+    encryptedData: Buffer,
+    keyId: string,
+  ): Promise<Buffer> {
+    try {
+      const crypto = await import("crypto");
+
+      // Use AES-256-GCM for decryption
+      const algorithm = "aes-256-gcm";
+
+      // Derive the same key used for encryption
+      const key = crypto.scryptSync(keyId, "backup-salt", 32);
+
+      // Extract IV, auth tag, and encrypted data
+      const iv = encryptedData.subarray(0, 16);
+      const authTag = encryptedData.subarray(16, 32);
+      const encrypted = encryptedData.subarray(32);
+
+      // Create decipher
+      const decipher = crypto.createDecipherGCM(algorithm, key, iv);
+      decipher.setAuthTag(authTag);
+
+      // Decrypt the data
+      const decrypted = Buffer.concat([
+        decipher.update(encrypted),
+        decipher.final(),
+      ]);
+
+      logger.debug("Data decrypted successfully", {
+        keyId,
+        algorithm,
+        encryptedSize: encryptedData.length,
+        decryptedSize: decrypted.length,
+      });
+
+      return decrypted;
+    } catch (error) {
+      logger.error("Failed to decrypt backup data", {
+        error: error instanceof Error ? error.message : "Unknown error",
+        keyId,
+        encryptedDataSize: encryptedData.length,
+      });
+      throw error;
+    }
   }
 
   private async storeBackup(backupId: string, data: Buffer): Promise<string> {
@@ -823,7 +1116,10 @@ export class BackupDisasterRecoverySystem {
     return { valid: true };
   }
 
-  private async estimateRestoreImpact(backup: BackupJob, request: any): Promise<{
+  private async estimateRestoreImpact(
+    backup: BackupJob,
+    request: any,
+  ): Promise<{
     duration: number;
     tables: string[];
     warnings: string[];
@@ -831,113 +1127,136 @@ export class BackupDisasterRecoverySystem {
     return {
       duration: 1800, // 30 minutes
       tables: backup.metadata.tables,
-      warnings: []
+      warnings: [],
     };
   }
 
-  private async executeRestore(restoreId: string, backup: BackupJob, request: any): Promise<void> {
+  private async executeRestore(
+    restoreId: string,
+    backup: BackupJob,
+    request: any,
+  ): Promise<void> {
     // Mock restore execution
-    logger.info('Executing restore', { restoreId, backupId: backup.id });
+    logger.info("Executing restore", { restoreId, backupId: backup.id });
   }
 
-  private async executeRecoverySteps(event: DisasterRecoveryEvent, plan: RecoveryPlan): Promise<void> {
-    event.status = 'responding';
-    
+  private async executeRecoverySteps(
+    event: DisasterRecoveryEvent,
+    plan: RecoveryPlan,
+  ): Promise<void> {
+    event.status = "responding";
+
     for (const step of plan.steps.sort((a, b) => a.order - b.order)) {
       try {
         await this.executeRecoveryStep(step);
-        
+
         event.timeline.push({
           timestamp: new Date(),
           event: `Step completed: ${step.name}`,
-          actor: 'system',
-          details: step.description
+          actor: "system",
+          details: step.description,
         });
       } catch (error) {
         event.timeline.push({
           timestamp: new Date(),
           event: `Step failed: ${step.name}`,
-          actor: 'system',
-          details: error instanceof Error ? error.message : 'Unknown error'
+          actor: "system",
+          details: error instanceof Error ? error.message : "Unknown error",
         });
-        
+
         // Execute rollback if available
         if (step.rollback) {
           await this.executeRollback(step);
         }
-        
+
         throw error;
       }
     }
 
-    event.status = 'resolved';
+    event.status = "resolved";
     event.metrics.recoveryTime = Date.now() - event.detectedAt.getTime();
   }
 
   private async executeRecoveryStep(step: RecoveryStep): Promise<void> {
     // Mock step execution
-    logger.info('Executing recovery step', { stepId: step.id, name: step.name });
+    logger.info("Executing recovery step", {
+      stepId: step.id,
+      name: step.name,
+    });
   }
 
-  private async testRecoveryStep(step: RecoveryStep, dryRun: boolean): Promise<void> {
+  private async testRecoveryStep(
+    step: RecoveryStep,
+    dryRun: boolean,
+  ): Promise<void> {
     // Mock step testing
-    if (Math.random() < 0.1) { // 10% chance of failure for testing
-      throw new Error('Simulated test failure');
+    if (Math.random() < 0.1) {
+      // 10% chance of failure for testing
+      throw new Error("Simulated test failure");
     }
   }
 
   private async executeRollback(step: RecoveryStep): Promise<void> {
     // Mock rollback execution
-    logger.info('Executing rollback', { stepId: step.id, name: step.name });
+    logger.info("Executing rollback", { stepId: step.id, name: step.name });
   }
 
-  private async notifyDisasterRecoveryTeam(event: DisasterRecoveryEvent, plan: RecoveryPlan): Promise<void> {
+  private async notifyDisasterRecoveryTeam(
+    event: DisasterRecoveryEvent,
+    plan: RecoveryPlan,
+  ): Promise<void> {
     // Mock notification - would send actual alerts
-    logger.error('Disaster recovery team notified', {
+    logger.error("Disaster recovery team notified", {
       eventId: event.id,
-      contacts: plan.contacts
+      contacts: plan.contacts,
     });
   }
 
-  private generateDailyTrends(backups: BackupJob[]): Array<{ date: Date; count: number; size: number }> {
+  private generateDailyTrends(
+    backups: BackupJob[],
+  ): Array<{ date: Date; count: number; size: number }> {
     // Mock trend generation
     return [];
   }
 
-  private generateWeeklyTrends(backups: BackupJob[]): Array<{ week: string; count: number; size: number }> {
+  private generateWeeklyTrends(
+    backups: BackupJob[],
+  ): Array<{ week: string; count: number; size: number }> {
     // Mock trend generation
     return [];
   }
 
-  private generateMonthlyTrends(backups: BackupJob[]): Array<{ month: string; count: number; size: number }> {
+  private generateMonthlyTrends(
+    backups: BackupJob[],
+  ): Array<{ month: string; count: number; size: number }> {
     // Mock trend generation
     return [];
   }
 
   private assessBackupHealth(backups: BackupJob[]): {
-    status: 'healthy' | 'warning' | 'critical';
+    status: "healthy" | "warning" | "critical";
     issues: string[];
     recommendations: string[];
   } {
-    const recent = backups.filter(b => 
-      b.scheduledAt > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const recent = backups.filter(
+      (b) => b.scheduledAt > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
     );
-    
-    const failed = recent.filter(b => b.status === BackupStatus.FAILED);
+
+    const failed = recent.filter((b) => b.status === BackupStatus.FAILED);
     const failureRate = recent.length > 0 ? failed.length / recent.length : 0;
 
-    let status: 'healthy' | 'warning' | 'critical' = 'healthy';
+    let status: "healthy" | "warning" | "critical" = "healthy";
     const issues: string[] = [];
     const recommendations: string[] = [];
 
     if (failureRate > 0.2) {
-      status = 'critical';
-      issues.push('High backup failure rate');
-      recommendations.push('Investigate backup failures immediately');
+      status = "critical";
+      issues.push("High backup failure rate");
+      recommendations.push("Investigate backup failures immediately");
     } else if (failureRate > 0.1) {
-      status = 'warning';
-      issues.push('Elevated backup failure rate');
-      recommendations.push('Monitor backup processes closely');
+      status = "warning";
+      issues.push("Elevated backup failure rate");
+      recommendations.push("Monitor backup processes closely");
     }
 
     return { status, issues, recommendations };
@@ -953,7 +1272,9 @@ export class BackupDisasterRecoverySystem {
       count: number;
     }>;
   } {
-    const completed = backups.filter(b => b.status === BackupStatus.COMPLETED);
+    const completed = backups.filter(
+      (b) => b.status === BackupStatus.COMPLETED,
+    );
     const used = completed.reduce((sum, b) => sum + b.size, 0);
 
     return {
@@ -961,23 +1282,26 @@ export class BackupDisasterRecoverySystem {
       available: 1000000000000, // 1TB mock
       retention: 30, // days
       locations: [
-        { location: 'primary', size: used * 0.7, count: completed.length },
-        { location: 'secondary', size: used * 0.3, count: completed.length }
-      ]
+        { location: "primary", size: used * 0.7, count: completed.length },
+        { location: "secondary", size: used * 0.3, count: completed.length },
+      ],
     };
   }
 
-  private generateTestRecommendations(results: any[], plan: RecoveryPlan): string[] {
+  private generateTestRecommendations(
+    results: any[],
+    plan: RecoveryPlan,
+  ): string[] {
     const recommendations: string[] = [];
-    
-    const failed = results.filter(r => !r.success);
+
+    const failed = results.filter((r) => !r.success);
     if (failed.length > 0) {
-      recommendations.push('Address failed recovery steps');
+      recommendations.push("Address failed recovery steps");
     }
 
     const totalDuration = results.reduce((sum, r) => sum + r.duration, 0);
     if (totalDuration > plan.rto) {
-      recommendations.push('Recovery time exceeds RTO target');
+      recommendations.push("Recovery time exceeds RTO target");
     }
 
     return recommendations;
@@ -985,39 +1309,39 @@ export class BackupDisasterRecoverySystem {
 
   private initializeDefaultPolicies(): void {
     const defaultPolicy: BackupPolicy = {
-      id: 'default',
-      name: 'Default Backup Policy',
+      id: "default",
+      name: "Default Backup Policy",
       enabled: true,
       schedule: {
-        full: '0 2 * * 0', // Weekly on Sunday at 2 AM
-        incremental: '0 2 * * 1-6', // Daily at 2 AM except Sunday
-        differential: '0 14 * * *' // Daily at 2 PM
+        full: "0 2 * * 0", // Weekly on Sunday at 2 AM
+        incremental: "0 2 * * 1-6", // Daily at 2 AM except Sunday
+        differential: "0 14 * * *", // Daily at 2 PM
       },
       retention: {
         daily: 7,
         weekly: 4,
         monthly: 12,
-        yearly: 7
+        yearly: 7,
       },
       storage: {
-        primary: 's3://primary-backups',
-        secondary: 's3://secondary-backups',
+        primary: "s3://primary-backups",
+        secondary: "s3://secondary-backups",
         encryption: true,
-        compression: true
+        compression: true,
       },
       validation: {
         enabled: true,
-        schedule: '0 6 * * *', // Daily at 6 AM
-        sampleSize: 10 // 10% of backups
+        schedule: "0 6 * * *", // Daily at 6 AM
+        sampleSize: 10, // 10% of backups
       },
       notifications: {
         onSuccess: false,
         onFailure: true,
-        recipients: ['admin@example.com']
-      }
+        recipients: ["admin@example.com"],
+      },
     };
 
-    this.backupPolicies.set('default', defaultPolicy);
+    this.backupPolicies.set("default", defaultPolicy);
   }
 
   private startBackupProcessor(): void {
@@ -1029,13 +1353,18 @@ export class BackupDisasterRecoverySystem {
       this.isProcessingBackups = true;
 
       try {
-        const concurrentBackups = this.backupQueue.splice(0, this.maxConcurrentBackups);
-        const promises = concurrentBackups.map(backup => this.executeBackup(backup));
-        
+        const concurrentBackups = this.backupQueue.splice(
+          0,
+          this.maxConcurrentBackups,
+        );
+        const promises = concurrentBackups.map((backup) =>
+          this.executeBackup(backup),
+        );
+
         await Promise.allSettled(promises);
       } catch (error) {
-        logger.error('Backup processor error', {
-          error: error instanceof Error ? error.message : 'Unknown error'
+        logger.error("Backup processor error", {
+          error: error instanceof Error ? error.message : "Unknown error",
         });
       } finally {
         this.isProcessingBackups = false;
@@ -1051,11 +1380,11 @@ export class BackupDisasterRecoverySystem {
 
   private async monitorBackupHealth(): Promise<void> {
     const stats = await this.getBackupStatistics();
-    
-    if (stats.health.status === 'critical') {
-      logger.error('Critical backup health issue detected', {
+
+    if (stats.health.status === "critical") {
+      logger.error("Critical backup health issue detected", {
         issues: stats.health.issues,
-        recommendations: stats.health.recommendations
+        recommendations: stats.health.recommendations,
       });
     }
   }
@@ -1067,11 +1396,14 @@ export class BackupDisasterRecoverySystem {
   }
 
   private async validateRandomBackups(): Promise<void> {
-    const completed = Array.from(this.backupJobs.values())
-      .filter(b => b.status === BackupStatus.COMPLETED && !b.validation.verified);
-    
+    const completed = Array.from(this.backupJobs.values()).filter(
+      (b) => b.status === BackupStatus.COMPLETED && !b.validation.verified,
+    );
+
     const sampleSize = Math.min(5, Math.ceil(completed.length * 0.1)); // 10% or max 5
-    const sample = completed.sort(() => 0.5 - Math.random()).slice(0, sampleSize);
+    const sample = completed
+      .sort(() => 0.5 - Math.random())
+      .slice(0, sampleSize);
 
     for (const backup of sample) {
       try {
@@ -1082,9 +1414,9 @@ export class BackupDisasterRecoverySystem {
 
         await this.cache.set(`backup:${backup.id}`, backup, 3600);
       } catch (error) {
-        logger.error('Backup validation failed', {
+        logger.error("Backup validation failed", {
           backupId: backup.id,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
@@ -1092,4 +1424,4 @@ export class BackupDisasterRecoverySystem {
 }
 
 // Global instance
-export const backupDisasterRecoverySystem = new BackupDisasterRecoverySystem(); 
+export const backupDisasterRecoverySystem = new BackupDisasterRecoverySystem();

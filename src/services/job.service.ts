@@ -1,5 +1,5 @@
-import { queueManager, JobPriority, JobStatus, Queue } from '../utils/queue';
-import { logger } from '../utils/observability';
+import { queueManager, JobPriority, JobStatus, Queue } from "../utils/queue";
+import { logger } from "../utils/observability";
 
 /**
  * Get a queue by name
@@ -19,7 +19,7 @@ export async function createJob<T = any>(
     priority?: JobPriority;
     delay?: number;
     maxAttempts?: number;
-  }
+  },
 ): Promise<string> {
   const queue = queueManager.getQueue(queueName);
   return queue.add(jobName, data, options);
@@ -40,7 +40,7 @@ export async function getJobsByStatus(
   queueName: string,
   status: JobStatus,
   offset = 0,
-  limit = 10
+  limit = 10,
 ) {
   const queue = queueManager.getQueue(queueName);
   return queue.getJobsByStatus(status, offset, limit);
@@ -91,9 +91,9 @@ export function getAllQueues() {
 export function registerJobProcessor<T = any, R = any>(
   queueName: string,
   jobName: string,
-  handler: (data: T) => Promise<R>
+  handler: (data: T) => Promise<R>,
 ) {
   const queue = queueManager.getQueue(queueName);
   queue.process(jobName, handler);
   logger.info(`Registered processor for job ${jobName} in queue ${queueName}`);
-} 
+}

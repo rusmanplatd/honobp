@@ -1,48 +1,51 @@
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
-import { sendEmail } from '../utils/email';
-import { logger } from '../utils/observability';
-import { env } from '../config/env';
+import { db } from "../db";
+import { users } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { nanoid } from "nanoid";
+import { sendEmail } from "../utils/email";
+import { logger } from "../utils/observability";
+import { env } from "../config/env";
 
 /**
  * Generate a verification token for a user
  */
-export async function generateVerificationToken(userId: string): Promise<string | null> {
+export async function generateVerificationToken(
+  userId: string,
+): Promise<string | null> {
   try {
     // Get the user
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
     });
-    
+
     if (!user || !user.email) {
       return null;
     }
-    
+
     // Generate a secure token
     const token = nanoid(32);
-    
+
     // Calculate expiration time
     const expiresAt = new Date();
     const expiryValue = parseInt(env.EMAIL_VERIFICATION_EXPIRY) || 24;
     expiresAt.setHours(expiresAt.getHours() + expiryValue);
-    
+
     // Update user record with token
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         emailVerificationToken: token,
         emailVerificationTokenExpiresAt: expiresAt,
       })
       .where(eq(users.id, userId));
-    
+
     return token;
   } catch (error) {
-    logger.error('Error generating email verification token', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error generating email verification token", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     return null;
   }
 }
@@ -50,35 +53,38 @@ export async function generateVerificationToken(userId: string): Promise<string 
 /**
  * Send verification email to user
  */
-export async function sendVerificationEmail(userId: string, verificationUrl: string): Promise<boolean> {
+export async function sendVerificationEmail(
+  userId: string,
+  verificationUrl: string,
+): Promise<boolean> {
   try {
     // Get the user
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
     });
-    
+
     if (!user || !user.email) {
       return false;
     }
-    
+
     // Generate token if not already set
     let token = user.emailVerificationToken;
-    
+
     if (!token) {
       token = await generateVerificationToken(userId);
-      
+
       if (!token) {
         return false;
       }
     }
-    
+
     // Construct verification URL with token
     const fullVerificationUrl = `${verificationUrl}?token=${token}`;
-    
+
     // Send email
     const result = await sendEmail({
       to: user.email,
-      subject: 'Verify Your Email Address',
+      subject: "Verify Your Email Address",
       text: `Please verify your email address by clicking the following link: ${fullVerificationUrl}\n\nThis link will expire in ${env.EMAIL_VERIFICATION_EXPIRY} hours.`,
       html: `
         <h2>Email Verification</h2>
@@ -88,14 +94,14 @@ export async function sendVerificationEmail(userId: string, verificationUrl: str
         <p>If you did not create an account, please ignore this email.</p>
       `,
     });
-    
+
     return result;
   } catch (error) {
-    logger.error('Error sending verification email', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error sending verification email", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     return false;
   }
 }
@@ -109,32 +115,36 @@ export async function verifyEmail(token: string): Promise<boolean> {
     const user = await db.query.users.findFirst({
       where: eq(users.emailVerificationToken, token),
     });
-    
+
     if (!user) {
       return false;
     }
-    
+
     // Check if token is expired
-    if (user.emailVerificationTokenExpiresAt && user.emailVerificationTokenExpiresAt < new Date()) {
+    if (
+      user.emailVerificationTokenExpiresAt &&
+      user.emailVerificationTokenExpiresAt < new Date()
+    ) {
       return false;
     }
-    
+
     // Mark email as verified
-    await db.update(users)
+    await db
+      .update(users)
       .set({
         emailVerified: true,
         emailVerificationToken: null,
         emailVerificationTokenExpiresAt: null,
       })
       .where(eq(users.id, user.id));
-    
+
     return true;
   } catch (error) {
-    logger.error('Error verifying email', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      token: token.substring(0, 8) + '...',
+    logger.error("Error verifying email", {
+      error: error instanceof Error ? error.message : "Unknown error",
+      token: token.substring(0, 8) + "...",
     });
-    
+
     return false;
   }
 }
@@ -150,14 +160,14 @@ export async function isEmailVerified(userId: string): Promise<boolean> {
         emailVerified: true,
       },
     });
-    
+
     return user?.emailVerified || false;
   } catch (error) {
-    logger.error('Error checking email verification status', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error checking email verification status", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     return false;
   }
 }
@@ -165,23 +175,26 @@ export async function isEmailVerified(userId: string): Promise<boolean> {
 /**
  * Resend verification email
  */
-export async function resendVerificationEmail(userId: string, verificationUrl: string): Promise<boolean> {
+export async function resendVerificationEmail(
+  userId: string,
+  verificationUrl: string,
+): Promise<boolean> {
   try {
     // Invalidate any existing token
     const token = await generateVerificationToken(userId);
-    
+
     if (!token) {
       return false;
     }
-    
+
     // Send new verification email
     return await sendVerificationEmail(userId, verificationUrl);
   } catch (error) {
-    logger.error('Error resending verification email', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+    logger.error("Error resending verification email", {
+      error: error instanceof Error ? error.message : "Unknown error",
       userId,
     });
-    
+
     return false;
   }
-} 
+}

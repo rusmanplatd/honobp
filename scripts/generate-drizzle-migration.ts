@@ -10,7 +10,7 @@ async function generateMigration() {
   
   return new Promise<void>((resolve, reject) => {
     // Use drizzle-kit to generate the migration
-    exec('bunx drizzle-kit generate:pg', (error, stdout, stderr) => {
+    exec('bunx drizzle-kit generate', (error, stdout, stderr) => {
       if (error) {
         logger.error('Failed to generate migration', {
           error: error.message,

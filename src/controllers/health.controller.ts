@@ -1,19 +1,24 @@
-import type { Context } from 'hono';
-import { db } from '../db';
-import { sql } from 'drizzle-orm';
-import { env } from '../config/env';
-import { logger } from '../utils/observability';
-import { getCache } from '../utils/cache';
-import { cacheMonitor } from '../utils/cache-monitor';
-import { z } from 'zod';
+import type { Context } from "hono";
+import { db } from "../db";
+import { sql } from "drizzle-orm";
+import { env } from "../config/env";
+import { logger } from "../utils/observability";
+import { getCache } from "../utils/cache";
+import { cacheMonitor } from "../utils/cache-monitor";
+import { z } from "zod";
 import {
   healthResponseSchema,
   livenessResponseSchema,
-  readinessResponseSchema
-} from '../schemas/health.schema';
+  readinessResponseSchema,
+} from "../schemas/health.schema";
+import {
+  successResponse,
+  errorResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
 
 // Health check component status types
-type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
+type HealthStatus = "healthy" | "degraded" | "unhealthy";
 
 // Health check component interface
 interface HealthComponent {
@@ -33,7 +38,7 @@ interface HealthResponse {
 }
 
 // Get the application version from package.json
-const appVersion = env.APP_VERSION || '1.0.0';
+const appVersion = env.APP_VERSION || "1.0.0";
 const startTime = Date.now();
 
 /**
@@ -43,25 +48,26 @@ async function checkDatabaseHealth(): Promise<HealthComponent> {
   try {
     // Execute a simple query to check database connectivity
     await db.execute(sql`SELECT 1`);
-    
+
     return {
-      status: 'healthy',
+      status: "healthy",
       details: {
         connectionPool: {
           idle: 0,
           total: 1,
-          waiting: 0
-        }
-      }
+          waiting: 0,
+        },
+      },
     };
   } catch (error) {
-    logger.error('Database health check failed', {
-      error: error instanceof Error ? error.message : 'Unknown error'
+    logger.error("Database health check failed", {
+      error: error instanceof Error ? error.message : "Unknown error",
     });
-    
+
     return {
-      status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Database connection failed'
+      status: "unhealthy",
+      error:
+        error instanceof Error ? error.message : "Database connection failed",
     };
   }
 }
@@ -73,32 +79,32 @@ async function checkRedisHealth(): Promise<HealthComponent> {
   try {
     if (!global.redisClient) {
       return {
-        status: 'degraded',
+        status: "degraded",
         details: {
           available: false,
-          reason: 'Redis client not initialized'
-        }
+          reason: "Redis client not initialized",
+        },
       };
     }
-    
+
     // Execute a simple ping to check Redis connectivity
     const pong = await global.redisClient.ping();
-    
+
     return {
-      status: pong === 'PONG' ? 'healthy' : 'degraded',
+      status: pong === "PONG" ? "healthy" : "degraded",
       details: {
-        available: pong === 'PONG',
-        response: pong
-      }
+        available: pong === "PONG",
+        response: pong,
+      },
     };
   } catch (error) {
-    logger.error('Redis health check failed', {
-      error: error instanceof Error ? error.message : 'Unknown error'
+    logger.error("Redis health check failed", {
+      error: error instanceof Error ? error.message : "Unknown error",
     });
-    
+
     return {
-      status: 'degraded', // Degraded instead of unhealthy since Redis is optional
-      error: error instanceof Error ? error.message : 'Redis connection failed'
+      status: "degraded", // Degraded instead of unhealthy since Redis is optional
+      error: error instanceof Error ? error.message : "Redis connection failed",
     };
   }
 }
@@ -112,22 +118,27 @@ async function checkCacheHealth(): Promise<HealthComponent> {
     const cache = getCache();
     const stats = cache.getStats();
     const monitorStats = cacheMonitor.getStats();
-    
+
     // Check if cache is functioning properly
-    let status: HealthStatus = 'healthy';
+    let status: HealthStatus = "healthy";
     let errorMessage: string | undefined;
-    
+
     // If error rate is high, mark as degraded
     if (monitorStats.errors > 0) {
-      const totalOps = monitorStats.hits + monitorStats.misses + monitorStats.sets + monitorStats.deletes;
+      const totalOps =
+        monitorStats.hits +
+        monitorStats.misses +
+        monitorStats.sets +
+        monitorStats.deletes;
       const errorRate = totalOps > 0 ? monitorStats.errors / totalOps : 0;
-      
-      if (errorRate > 0.05) { // More than 5% errors
-        status = 'degraded';
+
+      if (errorRate > 0.05) {
+        // More than 5% errors
+        status = "degraded";
         errorMessage = `High error rate: ${(errorRate * 100).toFixed(2)}%`;
       }
     }
-    
+
     return {
       status,
       details: {
@@ -135,19 +146,19 @@ async function checkCacheHealth(): Promise<HealthComponent> {
         hitRate: stats.hitRate,
         hits: stats.hits,
         misses: stats.misses,
-        size: stats.size || 'unknown',
-        errors: monitorStats.errors
+        size: stats.size || "unknown",
+        errors: monitorStats.errors,
       },
-      error: errorMessage
+      error: errorMessage,
     };
   } catch (error) {
-    logger.error('Cache health check failed', {
-      error: error instanceof Error ? error.message : 'Unknown error'
+    logger.error("Cache health check failed", {
+      error: error instanceof Error ? error.message : "Unknown error",
     });
-    
+
     return {
-      status: 'degraded', // Degraded instead of unhealthy since cache failures should not bring down the app
-      error: error instanceof Error ? error.message : 'Cache check failed'
+      status: "degraded", // Degraded instead of unhealthy since cache failures should not bring down the app
+      error: error instanceof Error ? error.message : "Cache check failed",
     };
   }
 }
@@ -161,30 +172,30 @@ function checkMemoryHealth(): HealthComponent {
     const maxHeapSize = memoryUsage.heapTotal;
     const usedHeap = memoryUsage.heapUsed;
     const heapUsagePercent = (usedHeap / maxHeapSize) * 100;
-    
+
     // Consider memory usage healthy if below 85%, degraded if between 85% and 95%, unhealthy if above 95%
-    let status: HealthStatus = 'healthy';
-    
+    let status: HealthStatus = "healthy";
+
     if (heapUsagePercent > 95) {
-      status = 'unhealthy';
+      status = "unhealthy";
     } else if (heapUsagePercent > 85) {
-      status = 'degraded';
+      status = "degraded";
     }
-    
+
     return {
       status,
       details: {
         heapTotal: formatBytes(maxHeapSize),
         heapUsed: formatBytes(usedHeap),
-        heapUsagePercent: heapUsagePercent.toFixed(2) + '%',
+        heapUsagePercent: heapUsagePercent.toFixed(2) + "%",
         rss: formatBytes(memoryUsage.rss),
-        external: formatBytes(memoryUsage.external)
-      }
+        external: formatBytes(memoryUsage.external),
+      },
     };
   } catch (error) {
     return {
-      status: 'degraded',
-      error: error instanceof Error ? error.message : 'Memory check failed'
+      status: "degraded",
+      error: error instanceof Error ? error.message : "Memory check failed",
     };
   }
 }
@@ -193,96 +204,106 @@ function checkMemoryHealth(): HealthComponent {
  * Format bytes to human-readable format
  */
 function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 Bytes';
-  
+  if (bytes === 0) return "0 Bytes";
+
   const k = 1024;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
 /**
  * Get detailed health status
  */
 export async function getHealth(c: Context) {
-  // Run all health checks in parallel
-  const [dbHealth, redisHealth, cacheHealth] = await Promise.all([
-    checkDatabaseHealth(),
-    checkRedisHealth(),
-    checkCacheHealth()
-  ]);
-  
-  // Check memory health
-  const memoryHealth = checkMemoryHealth();
-  
-  // Determine overall status (unhealthy if any component is unhealthy)
-  let overallStatus: HealthStatus = 'healthy';
-  
-  if (dbHealth.status === 'unhealthy') {
-    overallStatus = 'unhealthy';
-  } else if (dbHealth.status === 'degraded' || redisHealth.status === 'degraded' || 
-             memoryHealth.status === 'degraded' || cacheHealth.status === 'degraded') {
-    overallStatus = 'degraded';
-  }
-  
-  // Build response
-  const response: HealthResponse = {
-    status: overallStatus,
-    timestamp: new Date().toISOString(),
-    version: appVersion,
-    uptime: Math.floor((Date.now() - startTime) / 1000),
-    environment: env.NODE_ENV,
-    components: {
-      database: dbHealth,
-      redis: redisHealth,
-      memory: memoryHealth,
-      cache: cacheHealth
+  try {
+    // Run all health checks in parallel
+    const [dbHealth, redisHealth, cacheHealth] = await Promise.all([
+      checkDatabaseHealth(),
+      checkRedisHealth(),
+      checkCacheHealth(),
+    ]);
+
+    // Check memory health
+    const memoryHealth = checkMemoryHealth();
+
+    // Determine overall status (unhealthy if any component is unhealthy)
+    let overallStatus: HealthStatus = "healthy";
+
+    if (dbHealth.status === "unhealthy") {
+      overallStatus = "unhealthy";
+    } else if (
+      dbHealth.status === "degraded" ||
+      redisHealth.status === "degraded" ||
+      memoryHealth.status === "degraded" ||
+      cacheHealth.status === "degraded"
+    ) {
+      overallStatus = "degraded";
     }
-  };
-  
-  // Set appropriate status code
-  if (overallStatus === 'unhealthy') {
-    return c.json(response, 503);
+
+    // Build response
+    const response: HealthResponse = {
+      status: overallStatus,
+      timestamp: new Date().toISOString(),
+      version: appVersion,
+      uptime: Math.floor((Date.now() - startTime) / 1000),
+      environment: env.NODE_ENV,
+      components: {
+        database: dbHealth,
+        redis: redisHealth,
+        memory: memoryHealth,
+        cache: cacheHealth,
+      },
+    };
+
+    // Set appropriate status code
+    if (overallStatus === "unhealthy") {
+      return successResponse(c, response, 503);
+    }
+
+    return successResponse(c, response);
+  } catch (error) {
+    return handleControllerError(c, error, "health check");
   }
-  
-  return c.json(response);
 }
 
 /**
- * Kubernetes liveness probe
- * Used to determine if the application is running
+ * Get liveness status for kubernetes probes
  */
 export async function getLiveness(c: Context) {
-  // For liveness, we only care if the application is running
-  // We don't check external dependencies
-  
-  return c.json({
-    status: 'ok',
-    timestamp: new Date().toISOString()
-  });
+  try {
+    // For liveness, we only care if the application is running
+    // We don't check external dependencies
+
+    return successResponse(c, {
+      status: "ok",
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "liveness check");
+  }
 }
 
 /**
- * Kubernetes readiness probe
- * Used to determine if the application can receive traffic
+ * Get readiness status for kubernetes probes
  */
 export async function getReadiness(c: Context) {
-  // For readiness, we check if the database is available
-  const dbHealth = await checkDatabaseHealth();
-  
-  if (dbHealth.status === 'unhealthy') {
-    return c.json({
-      status: 'error',
-      reason: 'Database connection failed',
-      timestamp: new Date().toISOString()
-    }, 503);
+  try {
+    // For readiness, we check if the database is available
+    const dbHealth = await checkDatabaseHealth();
+
+    if (dbHealth.status === "unhealthy") {
+      return errorResponse(c, "Database connection failed", 503);
+    }
+
+    return successResponse(c, {
+      status: "ok",
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return handleControllerError(c, error, "readiness check");
   }
-  
-  return c.json({
-    status: 'ok',
-    timestamp: new Date().toISOString()
-  });
 }
 
 /**
@@ -294,22 +315,26 @@ export async function renderHealthDashboard(c: Context) {
     const [dbHealth, redisHealth, cacheHealth] = await Promise.all([
       checkDatabaseHealth(),
       checkRedisHealth(),
-      checkCacheHealth()
+      checkCacheHealth(),
     ]);
-    
+
     // Check memory health
     const memoryHealth = checkMemoryHealth();
-    
+
     // Determine overall status
-    let overallStatus: HealthStatus = 'healthy';
-    
-    if (dbHealth.status === 'unhealthy') {
-      overallStatus = 'unhealthy';
-    } else if (dbHealth.status === 'degraded' || redisHealth.status === 'degraded' || 
-               memoryHealth.status === 'degraded' || cacheHealth.status === 'degraded') {
-      overallStatus = 'degraded';
+    let overallStatus: HealthStatus = "healthy";
+
+    if (dbHealth.status === "unhealthy") {
+      overallStatus = "unhealthy";
+    } else if (
+      dbHealth.status === "degraded" ||
+      redisHealth.status === "degraded" ||
+      memoryHealth.status === "degraded" ||
+      cacheHealth.status === "degraded"
+    ) {
+      overallStatus = "degraded";
     }
-    
+
     // Generate HTML
     const html = `
       <!DOCTYPE html>
@@ -400,11 +425,11 @@ export async function renderHealthDashboard(c: Context) {
       </body>
       </html>
     `;
-    
+
     return c.html(html);
   } catch (error) {
-    logger.error('Error rendering health dashboard', { error });
-    return c.text('Error rendering health dashboard', 500);
+    logger.error("Error rendering health dashboard", { error });
+    return errorResponse(c, "Error rendering health dashboard", 500);
   }
 }
 
@@ -418,32 +443,32 @@ function formatUptime(seconds: number): string {
   seconds %= 3600;
   const minutes = Math.floor(seconds / 60);
   seconds %= 60;
-  
+
   const parts = [];
   if (days > 0) parts.push(`${days}d`);
   if (hours > 0) parts.push(`${hours}h`);
   if (minutes > 0) parts.push(`${minutes}m`);
   if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`);
-  
-  return parts.join(' ');
+
+  return parts.join(" ");
 }
 
 /**
  * Render component details as HTML
  */
 function renderComponentDetails(component: HealthComponent): string {
-  let html = '';
-  
+  let html = "";
+
   if (component.error) {
     html += `<div class="metric">
       <span class="metric-name">Error</span>
       <span class="metric-value unhealthy">${component.error}</span>
     </div>`;
   }
-  
+
   if (component.details) {
     for (const [key, value] of Object.entries(component.details)) {
-      if (typeof value === 'object' && value !== null) {
+      if (typeof value === "object" && value !== null) {
         html += `<div class="metric">
           <span class="metric-name">${key}</span>
           <span class="metric-value">${JSON.stringify(value)}</span>
@@ -456,14 +481,8 @@ function renderComponentDetails(component: HealthComponent): string {
       }
     }
   }
-  
+
   return html;
 }
-
-const simpleHealthResponseSchema = z.object({
-  status: z.string(),
-  timestamp: z.string(),
-  reason: z.string().optional(),
-});
 
 // Create OpenAPIHono instance for health routes

@@ -1,52 +1,52 @@
 /**
  * Content Delivery Network (CDN) System
- * 
+ *
  * Provides edge caching, asset optimization, geographic distribution,
  * and intelligent routing for improved global performance.
  */
 
-import { logger } from './observability';
-import { getCache } from './cache';
-import crypto from 'crypto';
-import { promises as fs } from 'fs';
-import path from 'path';
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import crypto from "crypto";
+import { promises as fs } from "fs";
+import path from "path";
 
 export enum AssetType {
-  IMAGE = 'image',
-  VIDEO = 'video',
-  AUDIO = 'audio',
-  DOCUMENT = 'document',
-  SCRIPT = 'script',
-  STYLESHEET = 'stylesheet',
-  FONT = 'font',
-  DATA = 'data',
-  API_RESPONSE = 'api_response'
+  IMAGE = "image",
+  VIDEO = "video",
+  AUDIO = "audio",
+  DOCUMENT = "document",
+  SCRIPT = "script",
+  STYLESHEET = "stylesheet",
+  FONT = "font",
+  DATA = "data",
+  API_RESPONSE = "api_response",
 }
 
 export enum CacheStrategy {
-  CACHE_FIRST = 'cache_first',
-  NETWORK_FIRST = 'network_first',
-  STALE_WHILE_REVALIDATE = 'stale_while_revalidate',
-  NETWORK_ONLY = 'network_only',
-  CACHE_ONLY = 'cache_only'
+  CACHE_FIRST = "cache_first",
+  NETWORK_FIRST = "network_first",
+  STALE_WHILE_REVALIDATE = "stale_while_revalidate",
+  NETWORK_ONLY = "network_only",
+  CACHE_ONLY = "cache_only",
 }
 
 export enum CompressionType {
-  GZIP = 'gzip',
-  BROTLI = 'brotli',
-  DEFLATE = 'deflate',
-  NONE = 'none'
+  GZIP = "gzip",
+  BROTLI = "brotli",
+  DEFLATE = "deflate",
+  NONE = "none",
 }
 
 export enum EdgeLocation {
-  US_EAST_1 = 'us-east-1',
-  US_WEST_1 = 'us-west-1',
-  EU_WEST_1 = 'eu-west-1',
-  EU_CENTRAL_1 = 'eu-central-1',
-  AP_SOUTHEAST_1 = 'ap-southeast-1',
-  AP_NORTHEAST_1 = 'ap-northeast-1',
-  SA_EAST_1 = 'sa-east-1',
-  AF_SOUTH_1 = 'af-south-1'
+  US_EAST_1 = "us-east-1",
+  US_WEST_1 = "us-west-1",
+  EU_WEST_1 = "eu-west-1",
+  EU_CENTRAL_1 = "eu-central-1",
+  AP_SOUTHEAST_1 = "ap-southeast-1",
+  AP_NORTHEAST_1 = "ap-northeast-1",
+  SA_EAST_1 = "sa-east-1",
+  AF_SOUTH_1 = "af-south-1",
 }
 
 interface CDNAsset {
@@ -77,7 +77,7 @@ interface CDNAsset {
   distribution: {
     edges: EdgeLocation[];
     primaryEdge: EdgeLocation;
-    replicationStatus: 'pending' | 'replicating' | 'completed' | 'failed';
+    replicationStatus: "pending" | "replicating" | "completed" | "failed";
     replicationProgress: number;
   };
   caching: {
@@ -98,7 +98,7 @@ interface CDNAsset {
 
 interface AssetVersion {
   id: string;
-  type: 'original' | 'compressed' | 'resized' | 'format_converted';
+  type: "original" | "compressed" | "resized" | "format_converted";
   url: string;
   size: number;
   quality?: number;
@@ -111,7 +111,7 @@ interface EdgeServer {
   id: string;
   location: EdgeLocation;
   region: string;
-  status: 'active' | 'maintenance' | 'offline';
+  status: "active" | "maintenance" | "offline";
   capacity: {
     storage: { used: number; total: number };
     bandwidth: { used: number; total: number };
@@ -148,7 +148,7 @@ interface CDNRequest {
     status: number;
     size: number;
     duration: number; // ms
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
     headers: Record<string, string>;
   };
   geolocation: {
@@ -208,7 +208,7 @@ interface CDNConfiguration {
   };
   monitoring: {
     realTimeMetrics: boolean;
-    logLevel: 'minimal' | 'standard' | 'detailed';
+    logLevel: "minimal" | "standard" | "detailed";
     alerting: {
       enabled: boolean;
       thresholds: {
@@ -234,8 +234,8 @@ export class ContentDeliveryNetworkSystem {
     this.startCacheEviction();
     this.startAnalyticsProcessing();
     this.startAssetOptimization();
-    
-    logger.info('CDN system initialized');
+
+    logger.info("CDN system initialized");
   }
 
   /**
@@ -261,15 +261,22 @@ export class ContentDeliveryNetworkSystem {
     distributionStatus: string;
   }> {
     const assetId = `asset_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const checksum = crypto.createHash('sha256').update(request.file).digest('hex');
-    
+    const checksum = crypto
+      .createHash("sha256")
+      .update(request.file)
+      .digest("hex");
+
     // Optimize asset if requested
     let optimizedFile = request.file;
     let optimized = false;
     let compressionRatio = 0;
-    
+
     if (request.optimize !== false) {
-      const optimizationResult = await this.optimizeAsset(request.file, request.type, request.mimeType);
+      const optimizationResult = await this.optimizeAsset(
+        request.file,
+        request.type,
+        request.mimeType,
+      );
       optimizedFile = optimizationResult.data;
       optimized = optimizationResult.optimized;
       compressionRatio = optimizationResult.compressionRatio;
@@ -279,7 +286,7 @@ export class ContentDeliveryNetworkSystem {
     const asset: CDNAsset = {
       id: assetId,
       tenantId: request.tenantId,
-      originalUrl: '',
+      originalUrl: "",
       cdnUrl: this.generateCdnUrl(assetId, request.filename),
       type: request.type,
       size: optimizedFile.length,
@@ -290,36 +297,38 @@ export class ContentDeliveryNetworkSystem {
         uploadedAt: new Date(),
         lastModified: new Date(),
         tags: request.tags || [],
-        customHeaders: request.customHeaders || {}
+        customHeaders: request.customHeaders || {},
       },
       optimization: {
         compressed: optimized,
-        compressionType: optimized ? CompressionType.GZIP : CompressionType.NONE,
+        compressionType: optimized
+          ? CompressionType.GZIP
+          : CompressionType.NONE,
         compressionRatio,
         optimized,
         originalSize: request.file.length,
-        versions: []
+        versions: [],
       },
       distribution: {
         edges: [],
         primaryEdge: this.selectPrimaryEdge(),
-        replicationStatus: 'pending',
-        replicationProgress: 0
+        replicationStatus: "pending",
+        replicationProgress: 0,
       },
       caching: {
         strategy: request.cacheStrategy || CacheStrategy.CACHE_FIRST,
         ttl: request.ttl || 3600,
         maxAge: request.ttl || 3600,
         staleWhileRevalidate: 300,
-        mustRevalidate: false
+        mustRevalidate: false,
       },
       analytics: {
         requestCount: 0,
         bandwidth: 0,
         hitRate: 0,
         lastAccessed: new Date(),
-        popularRegions: []
-      }
+        popularRegions: [],
+      },
     };
 
     this.assets.set(assetId, asset);
@@ -333,14 +342,14 @@ export class ContentDeliveryNetworkSystem {
     // Cache asset metadata
     await this.cache.set(`cdn_asset:${assetId}`, asset, 3600);
 
-    logger.info('Asset uploaded to CDN', {
+    logger.info("Asset uploaded to CDN", {
       assetId,
       filename: request.filename,
       type: request.type,
       originalSize: request.file.length,
       optimizedSize: optimizedFile.length,
       compressionRatio,
-      tenantId: request.tenantId
+      tenantId: request.tenantId,
     });
 
     return {
@@ -349,7 +358,7 @@ export class ContentDeliveryNetworkSystem {
       originalSize: request.file.length,
       optimizedSize: optimizedFile.length,
       compressionRatio,
-      distributionStatus: 'pending'
+      distributionStatus: "pending",
     };
   }
 
@@ -368,46 +377,46 @@ export class ContentDeliveryNetworkSystem {
     data?: Buffer;
     status: number;
     headers: Record<string, string>;
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
     edge: EdgeLocation;
     duration: number;
   }> {
     const startTime = Date.now();
     const asset = this.assets.get(request.assetId);
-    
+
     if (!asset) {
       return {
         status: 404,
-        headers: { 'Content-Type': 'text/plain' },
-        cacheStatus: 'miss',
+        headers: { "Content-Type": "text/plain" },
+        cacheStatus: "miss",
         edge: EdgeLocation.US_EAST_1,
-        duration: Date.now() - startTime
+        duration: Date.now() - startTime,
       };
     }
 
     // Select optimal edge server
     const edge = await this.selectOptimalEdge(request.clientIp);
-    
+
     // Check cache strategy
     const cacheResult = await this.handleCacheStrategy(asset, request, edge);
-    
+
     // Update analytics
     await this.recordRequest(request, asset, edge, cacheResult);
-    
+
     const duration = Date.now() - startTime;
-    
-    logger.debug('Asset served', {
+
+    logger.debug("Asset served", {
       assetId: request.assetId,
       edge,
       cacheStatus: cacheResult.cacheStatus,
       duration,
-      size: cacheResult.data?.length || 0
+      size: cacheResult.data?.length || 0,
     });
 
     return {
       ...cacheResult,
       edge,
-      duration
+      duration,
     };
   }
 
@@ -432,15 +441,15 @@ export class ContentDeliveryNetworkSystem {
 
     // Remove from all edge servers
     await this.purgeAssetFromEdges(assetId);
-    
+
     // Remove from storage
     await this.deleteAssetData(assetId);
-    
+
     // Remove from memory and cache
     this.assets.delete(assetId);
     await this.cache.delete(`cdn_asset:${assetId}`);
 
-    logger.info('Asset deleted from CDN', { assetId });
+    logger.info("Asset deleted from CDN", { assetId });
   }
 
   /**
@@ -452,12 +461,12 @@ export class ContentDeliveryNetworkSystem {
 
     // Purge from all edge servers
     await this.purgeAssetFromEdges(assetId);
-    
+
     // Reset analytics
     asset.analytics.hitRate = 0;
     asset.analytics.lastAccessed = new Date();
 
-    logger.info('Asset purged from CDN cache', { assetId });
+    logger.info("Asset purged from CDN cache", { assetId });
   }
 
   /**
@@ -503,46 +512,62 @@ export class ContentDeliveryNetworkSystem {
   }> {
     // Filter requests based on criteria
     let filteredRequests = this.requests;
-    
+
     if (filters.tenantId) {
-      filteredRequests = filteredRequests.filter(r => {
+      filteredRequests = filteredRequests.filter((r) => {
         const asset = this.assets.get(r.assetId);
         return asset?.tenantId === filters.tenantId;
       });
     }
-    
+
     if (filters.assetId) {
-      filteredRequests = filteredRequests.filter(r => r.assetId === filters.assetId);
-    }
-    
-    if (filters.timeRange) {
-      filteredRequests = filteredRequests.filter(r => 
-        r.timestamp >= filters.timeRange!.start && r.timestamp <= filters.timeRange!.end
+      filteredRequests = filteredRequests.filter(
+        (r) => r.assetId === filters.assetId,
       );
     }
-    
+
+    if (filters.timeRange) {
+      filteredRequests = filteredRequests.filter(
+        (r) =>
+          r.timestamp >= filters.timeRange!.start &&
+          r.timestamp <= filters.timeRange!.end,
+      );
+    }
+
     if (filters.edge) {
-      filteredRequests = filteredRequests.filter(r => r.edge === filters.edge);
+      filteredRequests = filteredRequests.filter(
+        (r) => r.edge === filters.edge,
+      );
     }
 
     // Calculate summary metrics
     const totalRequests = filteredRequests.length;
-    const totalBandwidth = filteredRequests.reduce((sum, r) => sum + r.response.size, 0);
-    const averageLatency = filteredRequests.reduce((sum, r) => sum + r.response.duration, 0) / totalRequests || 0;
-    const cacheHits = filteredRequests.filter(r => r.response.cacheStatus === 'hit').length;
-    const cacheHitRate = totalRequests > 0 ? (cacheHits / totalRequests) * 100 : 0;
-    const errors = filteredRequests.filter(r => r.response.status >= 400).length;
+    const totalBandwidth = filteredRequests.reduce(
+      (sum, r) => sum + r.response.size,
+      0,
+    );
+    const averageLatency =
+      filteredRequests.reduce((sum, r) => sum + r.response.duration, 0) /
+        totalRequests || 0;
+    const cacheHits = filteredRequests.filter(
+      (r) => r.response.cacheStatus === "hit",
+    ).length;
+    const cacheHitRate =
+      totalRequests > 0 ? (cacheHits / totalRequests) * 100 : 0;
+    const errors = filteredRequests.filter(
+      (r) => r.response.status >= 400,
+    ).length;
     const errorRate = totalRequests > 0 ? (errors / totalRequests) * 100 : 0;
 
     // Generate traffic data
     const traffic = this.generateTrafficData(filteredRequests);
-    
+
     // Generate geographic data
     const geographic = this.generateGeographicData(filteredRequests);
-    
+
     // Generate asset data
     const assets = this.generateAssetData(filteredRequests);
-    
+
     // Generate edge data
     const edges = this.generateEdgeData(filteredRequests);
 
@@ -552,60 +577,71 @@ export class ContentDeliveryNetworkSystem {
         totalBandwidth,
         averageLatency,
         cacheHitRate,
-        errorRate
+        errorRate,
       },
       traffic,
       geographic,
       assets,
-      edges
+      edges,
     };
   }
 
   /**
    * Configure CDN settings
    */
-  async configureCDN(tenantId: string, config: Partial<CDNConfiguration>): Promise<void> {
-    const existing = this.configurations.get(tenantId) || {} as CDNConfiguration;
+  async configureCDN(
+    tenantId: string,
+    config: Partial<CDNConfiguration>,
+  ): Promise<void> {
+    const existing =
+      this.configurations.get(tenantId) || ({} as CDNConfiguration);
     const updated = { ...existing, ...config, tenantId };
-    
+
     this.configurations.set(tenantId, updated);
     await this.cache.set(`cdn_config:${tenantId}`, updated, 3600);
 
-    logger.info('CDN configuration updated', { tenantId, config });
+    logger.info("CDN configuration updated", { tenantId, config });
   }
 
   /**
    * Get edge server status
    */
-  async getEdgeStatus(): Promise<Array<{
-    location: EdgeLocation;
-    status: string;
-    performance: {
-      latency: number;
-      throughput: number;
-      uptime: number;
-    };
-    capacity: {
-      storage: number;
-      bandwidth: number;
-      requests: number;
-    };
-    cache: {
-      hitRate: number;
-      size: number;
-      entries: number;
-    };
-  }>> {
-    return Array.from(this.edgeServers.values()).map(server => ({
+  async getEdgeStatus(): Promise<
+    Array<{
+      location: EdgeLocation;
+      status: string;
+      performance: {
+        latency: number;
+        throughput: number;
+        uptime: number;
+      };
+      capacity: {
+        storage: number;
+        bandwidth: number;
+        requests: number;
+      };
+      cache: {
+        hitRate: number;
+        size: number;
+        entries: number;
+      };
+    }>
+  > {
+    return Array.from(this.edgeServers.values()).map((server) => ({
       location: server.location,
       status: server.status,
       performance: server.performance,
       capacity: {
-        storage: (server.capacity.storage.used / server.capacity.storage.total) * 100,
-        bandwidth: (server.capacity.bandwidth.used / server.capacity.bandwidth.total) * 100,
-        requests: (server.capacity.requests.current / server.capacity.requests.max) * 100
+        storage:
+          (server.capacity.storage.used / server.capacity.storage.total) * 100,
+        bandwidth:
+          (server.capacity.bandwidth.used / server.capacity.bandwidth.total) *
+          100,
+        requests:
+          (server.capacity.requests.current / server.capacity.requests.max) *
+          100,
       },
-      cache: server.cache
+      cache: server.cache,
     }));
   }
 
@@ -615,7 +651,7 @@ export class ContentDeliveryNetworkSystem {
   private async optimizeAsset(
     data: Buffer,
     type: AssetType,
-    mimeType: string
+    mimeType: string,
   ): Promise<{
     data: Buffer;
     optimized: boolean;
@@ -644,29 +680,32 @@ export class ContentDeliveryNetworkSystem {
 
       return { data: result, optimized, compressionRatio };
     } catch (error) {
-      logger.warn('Asset optimization failed', {
+      logger.warn("Asset optimization failed", {
         type,
         mimeType,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
-      
+
       return { data, optimized: false, compressionRatio: 0 };
     }
   }
 
   private shouldCompress(mimeType: string): boolean {
     const compressibleTypes = [
-      'text/',
-      'application/javascript',
-      'application/json',
-      'application/xml',
-      'image/svg+xml'
+      "text/",
+      "application/javascript",
+      "application/json",
+      "application/xml",
+      "image/svg+xml",
     ];
-    
-    return compressibleTypes.some(type => mimeType.startsWith(type));
+
+    return compressibleTypes.some((type) => mimeType.startsWith(type));
   }
 
-  private async compressData(data: Buffer, type: CompressionType): Promise<Buffer> {
+  private async compressData(
+    data: Buffer,
+    type: CompressionType,
+  ): Promise<Buffer> {
     // Mock compression - would use actual compression library
     return data;
   }
@@ -688,9 +727,11 @@ export class ContentDeliveryNetworkSystem {
   private selectPrimaryEdge(): EdgeLocation {
     // Select edge based on load balancing
     const edges = Array.from(this.edgeServers.values())
-      .filter(server => server.status === 'active')
-      .sort((a, b) => a.capacity.requests.current - b.capacity.requests.current);
-    
+      .filter((server) => server.status === "active")
+      .sort(
+        (a, b) => a.capacity.requests.current - b.capacity.requests.current,
+      );
+
     return edges[0]?.location || EdgeLocation.US_EAST_1;
   }
 
@@ -703,15 +744,15 @@ export class ContentDeliveryNetworkSystem {
   private async handleCacheStrategy(
     asset: CDNAsset,
     request: any,
-    edge: EdgeLocation
+    edge: EdgeLocation,
   ): Promise<{
     data?: Buffer;
     status: number;
     headers: Record<string, string>;
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
   }> {
     const cacheKey = `edge_${edge}_asset_${asset.id}`;
-    
+
     switch (asset.caching.strategy) {
       case CacheStrategy.CACHE_FIRST:
         return await this.handleCacheFirst(asset, cacheKey);
@@ -724,132 +765,144 @@ export class ContentDeliveryNetworkSystem {
     }
   }
 
-  private async handleCacheFirst(asset: CDNAsset, cacheKey: string): Promise<{
+  private async handleCacheFirst(
+    asset: CDNAsset,
+    cacheKey: string,
+  ): Promise<{
     data?: Buffer;
     status: number;
     headers: Record<string, string>;
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
   }> {
     // Check cache first
     const cached = await this.cache.get(cacheKey);
-    
+
     if (cached) {
       return {
         data: cached as Buffer,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'hit'
+        cacheStatus: "hit",
       };
     }
 
     // Cache miss - fetch from origin
     const data = await this.fetchAssetData(asset.id);
-    
+
     if (data) {
       // Cache the data
       await this.cache.set(cacheKey, data, asset.caching.ttl);
-      
+
       return {
         data,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'miss'
+        cacheStatus: "miss",
       };
     }
 
     return {
       status: 404,
-      headers: { 'Content-Type': 'text/plain' },
-      cacheStatus: 'miss'
+      headers: { "Content-Type": "text/plain" },
+      cacheStatus: "miss",
     };
   }
 
-  private async handleNetworkFirst(asset: CDNAsset, cacheKey: string): Promise<{
+  private async handleNetworkFirst(
+    asset: CDNAsset,
+    cacheKey: string,
+  ): Promise<{
     data?: Buffer;
     status: number;
     headers: Record<string, string>;
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
   }> {
     // Try network first
     const data = await this.fetchAssetData(asset.id);
-    
+
     if (data) {
       // Cache the fresh data
       await this.cache.set(cacheKey, data, asset.caching.ttl);
-      
+
       return {
         data,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'miss'
+        cacheStatus: "miss",
       };
     }
 
     // Network failed - try cache
     const cached = await this.cache.get(cacheKey);
-    
+
     if (cached) {
       return {
         data: cached as Buffer,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'stale'
+        cacheStatus: "stale",
       };
     }
 
     return {
       status: 404,
-      headers: { 'Content-Type': 'text/plain' },
-      cacheStatus: 'miss'
+      headers: { "Content-Type": "text/plain" },
+      cacheStatus: "miss",
     };
   }
 
-  private async handleStaleWhileRevalidate(asset: CDNAsset, cacheKey: string): Promise<{
+  private async handleStaleWhileRevalidate(
+    asset: CDNAsset,
+    cacheKey: string,
+  ): Promise<{
     data?: Buffer;
     status: number;
     headers: Record<string, string>;
-    cacheStatus: 'hit' | 'miss' | 'stale' | 'bypass';
+    cacheStatus: "hit" | "miss" | "stale" | "bypass";
   }> {
     // Check cache
     const cached = await this.cache.get(cacheKey);
-    
+
     if (cached) {
       // Serve from cache immediately
       const response = {
         data: cached as Buffer,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'hit' as const
+        cacheStatus: "hit" as const,
       };
 
       // Revalidate in background
       this.revalidateAsset(asset, cacheKey);
-      
+
       return response;
     }
 
     // Cache miss - fetch from origin
     const data = await this.fetchAssetData(asset.id);
-    
+
     if (data) {
       await this.cache.set(cacheKey, data, asset.caching.ttl);
-      
+
       return {
         data,
         status: 200,
         headers: this.generateHeaders(asset),
-        cacheStatus: 'miss'
+        cacheStatus: "miss",
       };
     }
 
     return {
       status: 404,
-      headers: { 'Content-Type': 'text/plain' },
-      cacheStatus: 'miss'
+      headers: { "Content-Type": "text/plain" },
+      cacheStatus: "miss",
     };
   }
 
-  private async revalidateAsset(asset: CDNAsset, cacheKey: string): Promise<void> {
+  private async revalidateAsset(
+    asset: CDNAsset,
+    cacheKey: string,
+  ): Promise<void> {
     // Background revalidation
     try {
       const data = await this.fetchAssetData(asset.id);
@@ -857,21 +910,21 @@ export class ContentDeliveryNetworkSystem {
         await this.cache.set(cacheKey, data, asset.caching.ttl);
       }
     } catch (error) {
-      logger.warn('Asset revalidation failed', {
+      logger.warn("Asset revalidation failed", {
         assetId: asset.id,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
     }
   }
 
   private generateHeaders(asset: CDNAsset): Record<string, string> {
     return {
-      'Content-Type': asset.mimeType,
-      'Content-Length': asset.size.toString(),
-      'Cache-Control': `public, max-age=${asset.caching.maxAge}`,
-      'ETag': `"${asset.checksum}"`,
-      'Last-Modified': asset.metadata.lastModified.toUTCString(),
-      ...asset.metadata.customHeaders
+      "Content-Type": asset.mimeType,
+      "Content-Length": asset.size.toString(),
+      "Cache-Control": `public, max-age=${asset.caching.maxAge}`,
+      ETag: `"${asset.checksum}"`,
+      "Last-Modified": asset.metadata.lastModified.toUTCString(),
+      ...asset.metadata.customHeaders,
     };
   }
 
@@ -883,7 +936,7 @@ export class ContentDeliveryNetworkSystem {
   private async fetchAssetData(assetId: string): Promise<Buffer | null> {
     // Mock fetch - would fetch from actual storage system
     const data = await this.cache.get(`asset_data:${assetId}`);
-    return data as Buffer || null;
+    return (data as Buffer) || null;
   }
 
   private async deleteAssetData(assetId: string): Promise<void> {
@@ -892,10 +945,10 @@ export class ContentDeliveryNetworkSystem {
 
   private async distributeAsset(asset: CDNAsset): Promise<void> {
     // Mock distribution - would distribute to actual edge servers
-    asset.distribution.replicationStatus = 'replicating';
-    
+    asset.distribution.replicationStatus = "replicating";
+
     setTimeout(() => {
-      asset.distribution.replicationStatus = 'completed';
+      asset.distribution.replicationStatus = "completed";
       asset.distribution.replicationProgress = 100;
       asset.distribution.edges = Array.from(this.edgeServers.keys());
     }, 5000);
@@ -912,7 +965,7 @@ export class ContentDeliveryNetworkSystem {
     request: any,
     asset: CDNAsset,
     edge: EdgeLocation,
-    response: any
+    response: any,
   ): Promise<void> {
     const cdnRequest: CDNRequest = {
       id: `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -927,19 +980,19 @@ export class ContentDeliveryNetworkSystem {
         size: response.data?.length || 0,
         duration: response.duration || 0,
         cacheStatus: response.cacheStatus,
-        headers: response.headers
+        headers: response.headers,
       },
       geolocation: {
-        country: 'US', // Mock
-        region: 'CA',
-        city: 'San Francisco',
-        coordinates: { lat: 37.7749, lng: -122.4194 }
-      }
+        country: "US", // Mock
+        region: "CA",
+        city: "San Francisco",
+        coordinates: { lat: 37.7749, lng: -122.4194 },
+      },
     };
 
     // Add to request history
     this.requests.push(cdnRequest);
-    
+
     // Maintain max history size
     if (this.requests.length > this.maxRequestHistory) {
       this.requests.shift();
@@ -949,12 +1002,16 @@ export class ContentDeliveryNetworkSystem {
     asset.analytics.requestCount++;
     asset.analytics.bandwidth += response.data?.length || 0;
     asset.analytics.lastAccessed = new Date();
-    
+
     // Update hit rate
-    if (response.cacheStatus === 'hit') {
-      asset.analytics.hitRate = (asset.analytics.hitRate * (asset.analytics.requestCount - 1) + 100) / asset.analytics.requestCount;
+    if (response.cacheStatus === "hit") {
+      asset.analytics.hitRate =
+        (asset.analytics.hitRate * (asset.analytics.requestCount - 1) + 100) /
+        asset.analytics.requestCount;
     } else {
-      asset.analytics.hitRate = (asset.analytics.hitRate * (asset.analytics.requestCount - 1)) / asset.analytics.requestCount;
+      asset.analytics.hitRate =
+        (asset.analytics.hitRate * (asset.analytics.requestCount - 1)) /
+        asset.analytics.requestCount;
     }
   }
 
@@ -965,7 +1022,7 @@ export class ContentDeliveryNetworkSystem {
     // Mock traffic data generation
     return {
       requestsPerHour: [],
-      bandwidthPerHour: []
+      bandwidthPerHour: [],
     };
   }
 
@@ -1003,12 +1060,48 @@ export class ContentDeliveryNetworkSystem {
 
   private initializeEdgeServers(): void {
     const locations = [
-      { location: EdgeLocation.US_EAST_1, region: 'North America', country: 'US', city: 'Virginia', coordinates: { lat: 38.9072, lng: -77.0369 } },
-      { location: EdgeLocation.US_WEST_1, region: 'North America', country: 'US', city: 'California', coordinates: { lat: 37.7749, lng: -122.4194 } },
-      { location: EdgeLocation.EU_WEST_1, region: 'Europe', country: 'IE', city: 'Dublin', coordinates: { lat: 53.3498, lng: -6.2603 } },
-      { location: EdgeLocation.EU_CENTRAL_1, region: 'Europe', country: 'DE', city: 'Frankfurt', coordinates: { lat: 50.1109, lng: 8.6821 } },
-      { location: EdgeLocation.AP_SOUTHEAST_1, region: 'Asia Pacific', country: 'SG', city: 'Singapore', coordinates: { lat: 1.3521, lng: 103.8198 } },
-      { location: EdgeLocation.AP_NORTHEAST_1, region: 'Asia Pacific', country: 'JP', city: 'Tokyo', coordinates: { lat: 35.6762, lng: 139.6503 } }
+      {
+        location: EdgeLocation.US_EAST_1,
+        region: "North America",
+        country: "US",
+        city: "Virginia",
+        coordinates: { lat: 38.9072, lng: -77.0369 },
+      },
+      {
+        location: EdgeLocation.US_WEST_1,
+        region: "North America",
+        country: "US",
+        city: "California",
+        coordinates: { lat: 37.7749, lng: -122.4194 },
+      },
+      {
+        location: EdgeLocation.EU_WEST_1,
+        region: "Europe",
+        country: "IE",
+        city: "Dublin",
+        coordinates: { lat: 53.3498, lng: -6.2603 },
+      },
+      {
+        location: EdgeLocation.EU_CENTRAL_1,
+        region: "Europe",
+        country: "DE",
+        city: "Frankfurt",
+        coordinates: { lat: 50.1109, lng: 8.6821 },
+      },
+      {
+        location: EdgeLocation.AP_SOUTHEAST_1,
+        region: "Asia Pacific",
+        country: "SG",
+        city: "Singapore",
+        coordinates: { lat: 1.3521, lng: 103.8198 },
+      },
+      {
+        location: EdgeLocation.AP_NORTHEAST_1,
+        region: "Asia Pacific",
+        country: "JP",
+        city: "Tokyo",
+        coordinates: { lat: 35.6762, lng: 139.6503 },
+      },
     ];
 
     for (const loc of locations) {
@@ -1016,29 +1109,29 @@ export class ContentDeliveryNetworkSystem {
         id: `edge_${loc.location}`,
         location: loc.location,
         region: loc.region,
-        status: 'active',
+        status: "active",
         capacity: {
           storage: { used: Math.random() * 1000000000, total: 1000000000 }, // 1GB
           bandwidth: { used: Math.random() * 1000000, total: 1000000 }, // 1MB/s
-          requests: { current: Math.random() * 1000, max: 1000 }
+          requests: { current: Math.random() * 1000, max: 1000 },
         },
         performance: {
           latency: Math.random() * 100,
           throughput: Math.random() * 100,
           uptime: 99.9,
-          lastHealthCheck: new Date()
+          lastHealthCheck: new Date(),
         },
         cache: {
           hitRate: Math.random() * 100,
           size: Math.random() * 1000000,
           entries: Math.random() * 10000,
-          evictionRate: Math.random() * 10
+          evictionRate: Math.random() * 10,
         },
         geolocation: {
           country: loc.country,
           city: loc.city,
-          coordinates: loc.coordinates
-        }
+          coordinates: loc.coordinates,
+        },
       };
 
       this.edgeServers.set(loc.location, server);
@@ -1052,12 +1145,12 @@ export class ContentDeliveryNetworkSystem {
         server.performance.lastHealthCheck = new Date();
         server.performance.latency = Math.random() * 100;
         server.performance.throughput = Math.random() * 100;
-        
+
         // Simulate occasional issues
         if (Math.random() < 0.01) {
-          server.status = 'maintenance';
+          server.status = "maintenance";
           setTimeout(() => {
-            server.status = 'active';
+            server.status = "active";
           }, 60000); // 1 minute maintenance
         }
       }
@@ -1068,11 +1161,14 @@ export class ContentDeliveryNetworkSystem {
     setInterval(async () => {
       // Implement LRU cache eviction
       for (const server of this.edgeServers.values()) {
-        if (server.capacity.storage.used > server.capacity.storage.total * 0.9) {
+        if (
+          server.capacity.storage.used >
+          server.capacity.storage.total * 0.9
+        ) {
           // Evict least recently used assets
-          logger.debug('Cache eviction triggered', {
+          logger.debug("Cache eviction triggered", {
             edge: server.location,
-            usage: server.capacity.storage.used / server.capacity.storage.total
+            usage: server.capacity.storage.used / server.capacity.storage.total,
           });
         }
       }
@@ -1085,16 +1181,23 @@ export class ContentDeliveryNetworkSystem {
       for (const asset of this.assets.values()) {
         // Update popular regions
         const recentRequests = this.requests
-          .filter(r => r.assetId === asset.id && r.timestamp > new Date(Date.now() - 24 * 60 * 60 * 1000))
-          .map(r => r.geolocation.country);
-        
-        const regionCounts = recentRequests.reduce((acc, country) => {
-          acc[country] = (acc[country] || 0) + 1;
-          return acc;
-        }, {} as Record<string, number>);
-        
+          .filter(
+            (r) =>
+              r.assetId === asset.id &&
+              r.timestamp > new Date(Date.now() - 24 * 60 * 60 * 1000),
+          )
+          .map((r) => r.geolocation.country);
+
+        const regionCounts = recentRequests.reduce(
+          (acc, country) => {
+            acc[country] = (acc[country] || 0) + 1;
+            return acc;
+          },
+          {} as Record<string, number>,
+        );
+
         asset.analytics.popularRegions = Object.entries(regionCounts)
-          .sort(([,a], [,b]) => b - a)
+          .sort(([, a], [, b]) => b - a)
           .slice(0, 5)
           .map(([country]) => country);
       }
@@ -1105,11 +1208,14 @@ export class ContentDeliveryNetworkSystem {
     setInterval(async () => {
       // Background asset optimization
       for (const asset of this.assets.values()) {
-        if (!asset.optimization.optimized && asset.analytics.requestCount > 100) {
+        if (
+          !asset.optimization.optimized &&
+          asset.analytics.requestCount > 100
+        ) {
           // Optimize frequently accessed assets
-          logger.debug('Background optimization triggered', {
+          logger.debug("Background optimization triggered", {
             assetId: asset.id,
-            requestCount: asset.analytics.requestCount
+            requestCount: asset.analytics.requestCount,
           });
         }
       }
@@ -1118,4 +1224,4 @@ export class ContentDeliveryNetworkSystem {
 }
 
 // Global instance
-export const contentDeliveryNetworkSystem = new ContentDeliveryNetworkSystem(); 
+export const contentDeliveryNetworkSystem = new ContentDeliveryNetworkSystem();

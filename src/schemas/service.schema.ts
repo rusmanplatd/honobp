@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Validation schemas
 export const serviceSchema = z.object({
@@ -7,26 +7,20 @@ export const serviceSchema = z.object({
   category: z.string().min(1).max(50),
   icon: z.string().optional(),
   color: z.string().optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  metadata: z.record(z.any()).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  metadata: z.record(z.unknown()).optional(),
   order: z.number().int().min(0).optional(),
 });
 
+// Create service validation schema
+export const createServiceSchema = serviceSchema;
+
+// Update service validation schema
 export const updateServiceSchema = serviceSchema.partial();
 
-export const createServiceSchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().optional(),
-  category: z.string().min(1).max(50),
-  icon: z.string().max(100).optional(),
-  color: z.string().max(20).optional(),
-  status: z.enum(['active', 'inactive']).optional(),
-  metadata: z.record(z.any()).optional(),
-  order: z.number().int().optional(),
-});
-
+// Service ID parameter schema
 export const serviceIdParamSchema = z.object({
-  id: z.string().length(26),
+  id: z.string().min(1, "Service ID is required"),
 });
 
 // Response schemas
@@ -48,5 +42,5 @@ export const categoriesResponseSchema = z.object({
 export const errorResponseSchema = z.object({
   success: z.boolean().default(false),
   message: z.string(),
-  errors: z.array(z.any()).optional(),
-}); 
+  errors: z.array(z.string()).optional(),
+});

@@ -1,7 +1,7 @@
-import { cacheMonitor } from './cache-monitor';
-import { getCache } from './cache';
-import { cacheConfig } from '../config/cache';
-import { logger } from './observability';
+import { cacheMonitor } from "./cache-monitor";
+import { getCache } from "./cache";
+import { cacheConfig } from "../config/cache";
+import { logger } from "./observability";
 
 /**
  * Cache dashboard for monitoring cache performance
@@ -9,14 +9,14 @@ import { logger } from './observability';
 export class CacheDashboard {
   private static instance: CacheDashboard;
   private intervalId: NodeJS.Timeout | null = null;
-  
+
   private constructor() {
     // Initialize dashboard
     if (cacheConfig.monitoring.enabled) {
       this.startMonitoring();
     }
   }
-  
+
   /**
    * Get singleton instance
    */
@@ -26,7 +26,7 @@ export class CacheDashboard {
     }
     return CacheDashboard.instance;
   }
-  
+
   /**
    * Start monitoring
    */
@@ -34,16 +34,16 @@ export class CacheDashboard {
     if (this.intervalId) {
       return;
     }
-    
+
     const interval = cacheConfig.monitoring.collectInterval || 60000;
-    
+
     this.intervalId = setInterval(() => {
       this.collectMetrics();
     }, interval);
-    
-    logger.info('Cache dashboard monitoring started', { interval });
+
+    logger.info("Cache dashboard monitoring started", { interval });
   }
-  
+
   /**
    * Stop monitoring
    */
@@ -51,10 +51,10 @@ export class CacheDashboard {
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
-      logger.info('Cache dashboard monitoring stopped');
+      logger.info("Cache dashboard monitoring stopped");
     }
   }
-  
+
   /**
    * Collect metrics
    */
@@ -63,89 +63,92 @@ export class CacheDashboard {
       // Get cache instances for each namespace
       const namespaces = Object.keys(cacheConfig.strategies.namespaces);
       const caches = new Map();
-      
+
       // Add default cache
-      caches.set('default', getCache());
-      
+      caches.set("default", getCache());
+
       // Add namespace caches
       for (const namespace of namespaces) {
         caches.set(namespace, getCache(namespace));
       }
-      
+
       // Collect metrics for each cache
       for (const [namespace, cache] of caches.entries()) {
         const stats = cache.getStats();
-        
+
         // Update cache size metric
         cacheMonitor.updateCacheSize(namespace, stats.size || 0);
-        
+
         // Log stats if enabled
         if (cacheConfig.monitoring.logStats) {
-          logger.debug('Cache stats', { 
-            namespace, 
-            hits: stats.hits, 
-            misses: stats.misses, 
+          logger.debug("Cache stats", {
+            namespace,
+            hits: stats.hits,
+            misses: stats.misses,
             hitRate: stats.hitRate.toFixed(2),
-            size: stats.size
+            size: stats.size,
           });
         }
-        
+
         // Check alert thresholds
         this.checkAlertThresholds(namespace, stats);
       }
     } catch (error) {
-      logger.error('Error collecting cache metrics', { error });
+      logger.error("Error collecting cache metrics", { error });
     }
   }
-  
+
   /**
    * Check alert thresholds
    */
   private checkAlertThresholds(namespace: string, stats: any): void {
     const thresholds = cacheConfig.monitoring.alertThresholds;
-    
+
     // Check hit ratio
-    if (stats.hitRate < thresholds.hitRatio && stats.hits + stats.misses > 100) {
-      logger.warn('Cache hit ratio below threshold', {
+    if (
+      stats.hitRate < thresholds.hitRatio &&
+      stats.hits + stats.misses > 100
+    ) {
+      logger.warn("Cache hit ratio below threshold", {
         namespace,
         hitRatio: stats.hitRate.toFixed(2),
         threshold: thresholds.hitRatio,
         hits: stats.hits,
-        misses: stats.misses
+        misses: stats.misses,
       });
     }
-    
+
     // Check error rate
     const totalOps = stats.hits + stats.misses + stats.sets + stats.deletes;
     const errorRate = stats.errors / (totalOps || 1);
-    
+
     if (errorRate > thresholds.errorRate && totalOps > 100) {
-      logger.warn('Cache error rate above threshold', {
+      logger.warn("Cache error rate above threshold", {
         namespace,
         errorRate: errorRate.toFixed(2),
         threshold: thresholds.errorRate,
         errors: stats.errors,
-        totalOps
+        totalOps,
       });
     }
-    
+
     // Check size
     if (stats.size && stats.size > thresholds.size) {
-      logger.warn('Cache size above threshold', {
+      logger.warn("Cache size above threshold", {
         namespace,
         size: stats.size,
-        threshold: thresholds.size
+        threshold: thresholds.size,
       });
     }
   }
-  
+
   /**
    * Generate HTML dashboard
    */
   public generateHtmlDashboard(): string {
     const namespaces = Object.keys(cacheConfig.strategies.namespaces);
     const stats = cacheMonitor.getStats();
-    
+
     return `
       <!DOCTYPE html>
       <html>
@@ -239,14 +242,18 @@ export class CacheDashboard {
           <tbody>
             <tr>
               <td>default</td>
-              <td>${this.getNamespaceStats('default')}</td>
+              <td>${this.getNamespaceStats("default")}</td>
             </tr>
-            ${namespaces.map(ns => `
+            ${namespaces
+              .map(
+                (ns) => `
               <tr>
                 <td>${ns}</td>
                 <td>${this.getNamespaceStats(ns)}</td>
               </tr>
-            `).join('')}
+            `,
+              )
+              .join("")}
           </tbody>
         </table>
         
@@ -256,15 +263,15 @@ export class CacheDashboard {
             <h3>Operation Latency (ms)</h3>
             <div class="metric">
               <span class="metric-name">Get (avg)</span>
-              <span class="metric-value">${stats.latency?.get?.avg?.toFixed(2) || 'N/A'}</span>
+              <span class="metric-value">${stats.latency?.get?.avg?.toFixed(2) || "N/A"}</span>
             </div>
             <div class="metric">
               <span class="metric-name">Set (avg)</span>
-              <span class="metric-value">${stats.latency?.set?.avg?.toFixed(2) || 'N/A'}</span>
+              <span class="metric-value">${stats.latency?.set?.avg?.toFixed(2) || "N/A"}</span>
             </div>
             <div class="metric">
               <span class="metric-name">Delete (avg)</span>
-              <span class="metric-value">${stats.latency?.del?.avg?.toFixed(2) || 'N/A'}</span>
+              <span class="metric-value">${stats.latency?.del?.avg?.toFixed(2) || "N/A"}</span>
             </div>
           </div>
         </div>
@@ -275,7 +282,7 @@ export class CacheDashboard {
             <h3>Cache Settings</h3>
             <div class="metric">
               <span class="metric-name">Enabled</span>
-              <span class="metric-value">${cacheConfig.enabled ? 'Yes' : 'No'}</span>
+              <span class="metric-value">${cacheConfig.enabled ? "Yes" : "No"}</span>
             </div>
             <div class="metric">
               <span class="metric-name">Default TTL</span>
@@ -302,7 +309,7 @@ export class CacheDashboard {
       </html>
     `;
   }
-  
+
   /**
    * Get namespace statistics
    */
@@ -310,41 +317,47 @@ export class CacheDashboard {
     try {
       const cache = getCache(namespace);
       const stats = cache.getStats();
-      
-      const hitRate = stats.hits + stats.misses > 0 
-        ? (stats.hits / (stats.hits + stats.misses)) 
-        : 0;
-      
+
+      const hitRate =
+        stats.hits + stats.misses > 0
+          ? stats.hits / (stats.hits + stats.misses)
+          : 0;
+
       return `
         <td class="${this.getStatusClass(hitRate, 0.8, 0.5)}">${(hitRate * 100).toFixed(1)}%</td>
         <td>${stats.hits}</td>
         <td>${stats.misses}</td>
         <td>${stats.sets}</td>
         <td>${stats.deletes}</td>
-        <td>${stats.size || 'N/A'}</td>
+        <td>${stats.size || "N/A"}</td>
       `;
     } catch (error) {
       return `
-        <td colspan="6">Error: ${error instanceof Error ? error.message : 'Unknown error'}</td>
+        <td colspan="6">Error: ${error instanceof Error ? error.message : "Unknown error"}</td>
       `;
     }
   }
-  
+
   /**
    * Get status class based on value and thresholds
    */
-  private getStatusClass(value: number, goodThreshold: number, badThreshold: number, isReversed = false): string {
+  private getStatusClass(
+    value: number,
+    goodThreshold: number,
+    badThreshold: number,
+    isReversed = false,
+  ): string {
     if (isReversed) {
-      if (value <= goodThreshold) return 'good';
-      if (value >= badThreshold) return 'bad';
-      return 'warning';
+      if (value <= goodThreshold) return "good";
+      if (value >= badThreshold) return "bad";
+      return "warning";
     } else {
-      if (value >= goodThreshold) return 'good';
-      if (value <= badThreshold) return 'bad';
-      return 'warning';
+      if (value >= goodThreshold) return "good";
+      if (value <= badThreshold) return "bad";
+      return "warning";
     }
   }
-  
+
   /**
    * Mask Redis URL to hide credentials
    */
@@ -352,14 +365,14 @@ export class CacheDashboard {
     try {
       const parsedUrl = new URL(url);
       if (parsedUrl.password) {
-        parsedUrl.password = '********';
+        parsedUrl.password = "********";
       }
       return parsedUrl.toString();
     } catch (error) {
-      return 'Invalid URL';
+      return "Invalid URL";
     }
   }
 }
 
 // Export singleton instance
-export const cacheDashboard = CacheDashboard.getInstance(); 
+export const cacheDashboard = CacheDashboard.getInstance();

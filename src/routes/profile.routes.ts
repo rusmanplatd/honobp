@@ -1,78 +1,78 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { 
-  getProfile, 
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import {
+  getProfile,
   updateProfile,
-  changeProfilePicture
-} from '../controllers/profile.controller';
+  changeProfilePicture,
+} from "../controllers/profile.controller";
 import {
   profileSchema,
   profileResponseSchema,
-  errorResponseSchema
-} from '../schemas/profile.schema';
-import { authMiddleware } from '../middlewares/auth';
-import { tenantMiddleware } from '../middlewares/tenant';
-import { z } from 'zod';
+  errorResponseSchema,
+} from "../schemas/profile.schema";
+import { authMiddleware } from "../middlewares/auth";
+import { tenantMiddleware } from "../middlewares/tenant";
+import { z } from "zod";
 
 const router = new OpenAPIHono();
 
 // Apply tenant middleware
-router.use('/*', tenantMiddleware);
+router.use("/*", tenantMiddleware());
 
 // Apply authentication middleware to all routes
-router.use('/*', authMiddleware);
+router.use("/*", authMiddleware());
 
 // Get user profile
 router.openapi(
   createRoute({
-    method: 'get',
-    path: '/',
-    tags: ['Profile'],
-    summary: 'Get user profile',
-    description: 'Get current user profile information',
+    method: "get",
+    path: "/",
+    tags: ["Profile"],
+    summary: "Get user profile",
+    description: "Get current user profile information",
     security: [{ bearerAuth: [] }],
     responses: {
       200: {
-        description: 'User profile retrieved successfully',
+        description: "User profile retrieved successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: profileResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  getProfile
+  getProfile,
 );
 
 // Update user profile
 router.openapi(
   createRoute({
-    method: 'put',
-    path: '/',
-    tags: ['Profile'],
-    summary: 'Update user profile',
-    description: 'Update current user profile information',
+    method: "put",
+    path: "/",
+    tags: ["Profile"],
+    summary: "Update user profile",
+    description: "Update current user profile information",
     security: [{ bearerAuth: [] }],
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: profileSchema,
           },
         },
@@ -80,63 +80,63 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Profile updated successfully',
+        description: "Profile updated successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: profileResponseSchema,
           },
         },
       },
       400: {
-        description: 'Invalid input',
+        description: "Invalid input",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       409: {
-        description: 'Email already in use',
+        description: "Email already in use",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  updateProfile
+  updateProfile,
 );
 
 // Update profile picture
 router.openapi(
   createRoute({
-    method: 'put',
-    path: '/picture',
-    tags: ['Profile'],
-    summary: 'Update profile picture',
-    description: 'Update user profile picture',
+    method: "put",
+    path: "/picture",
+    tags: ["Profile"],
+    summary: "Update profile picture",
+    description: "Update user profile picture",
     security: [{ bearerAuth: [] }],
     request: {
       body: {
         content: {
-          'application/json': {
+          "application/json": {
             schema: z.object({
               avatarUrl: z.string().url(),
             }),
@@ -146,9 +146,9 @@ router.openapi(
     },
     responses: {
       200: {
-        description: 'Profile picture updated successfully',
+        description: "Profile picture updated successfully",
         content: {
-          'application/json': {
+          "application/json": {
             schema: z.object({
               success: z.boolean(),
               message: z.string(),
@@ -160,32 +160,32 @@ router.openapi(
         },
       },
       400: {
-        description: 'Invalid input',
+        description: "Invalid input",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       401: {
-        description: 'Unauthorized',
+        description: "Unauthorized",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
       500: {
-        description: 'Server error',
+        description: "Server error",
         content: {
-          'application/json': {
+          "application/json": {
             schema: errorResponseSchema,
           },
         },
       },
     },
   }),
-  changeProfilePicture
+  changeProfilePicture,
 );
 
-export default router; 
+export default router;

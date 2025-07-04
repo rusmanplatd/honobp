@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Validation schemas
 export const updatePreferencesSchema = z.object({
@@ -68,4 +68,4 @@ export const userPreferenceResponseSchema = z.object({
 export const errorResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
-}); 
+});

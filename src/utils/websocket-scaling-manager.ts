@@ -1,14 +1,14 @@
 /**
  * WebSocket Scaling Manager
- * 
+ *
  * Manages WebSocket connections at scale with load balancing,
  * tenant isolation, and performance optimization.
  */
 
-import { logger } from './observability';
-import { getCache } from './cache';
-import type { WebSocketData } from './websocket';
-import type { ServerWebSocket } from 'bun';
+import { logger } from "./observability";
+import { getCache } from "./cache";
+import type { WebSocketData } from "./websocket";
+import type { ServerWebSocket } from "bun";
 
 export interface WebSocketMetrics {
   totalConnections: number;
@@ -23,7 +23,10 @@ export interface WebSocketMetrics {
 export interface ScalingConfig {
   maxConnectionsPerNode: number;
   maxConnectionsPerTenant: number;
-  loadBalancingStrategy: 'round_robin' | 'least_connections' | 'tenant_affinity';
+  loadBalancingStrategy:
+    | "round_robin"
+    | "least_connections"
+    | "tenant_affinity";
   autoScaleEnabled: boolean;
   metricsInterval: number;
   maxMessageQueueSize: number;
@@ -32,7 +35,12 @@ export interface ScalingConfig {
 
 interface ConnectionPool {
   connections: Map<string, ServerWebSocket<WebSocketData>>;
-  messageQueue: Array<{ clientId: string; message: any; priority: number; timestamp: Date }>;
+  messageQueue: Array<{
+    clientId: string;
+    message: any;
+    priority: number;
+    timestamp: Date;
+  }>;
   tenantConnections: Map<string, Set<string>>;
   nodeConnections: Map<string, Set<string>>;
 }
@@ -49,16 +57,17 @@ export class WebSocketScalingManager {
 
   constructor(config?: Partial<ScalingConfig>) {
     this.currentNodeId = `node-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    
+
     this.config = {
       maxConnectionsPerNode: config?.maxConnectionsPerNode || 10000,
       maxConnectionsPerTenant: config?.maxConnectionsPerTenant || 1000,
-      loadBalancingStrategy: config?.loadBalancingStrategy || 'least_connections',
+      loadBalancingStrategy:
+        config?.loadBalancingStrategy || "least_connections",
       autoScaleEnabled: config?.autoScaleEnabled ?? true,
       metricsInterval: config?.metricsInterval || 30000,
       maxMessageQueueSize: config?.maxMessageQueueSize || 10000,
       tenantIsolationEnabled: config?.tenantIsolationEnabled ?? true,
-      ...config
+      ...config,
     };
 
     this.metrics = {
@@ -68,14 +77,14 @@ export class WebSocketScalingManager {
       averageLatency: 0,
       connectionChurn: 0,
       errorRate: 0,
-      lastUpdated: new Date()
+      lastUpdated: new Date(),
     };
 
     this.connectionPool = {
       connections: new Map(),
       messageQueue: [],
       tenantConnections: new Map(),
-      nodeConnections: new Map()
+      nodeConnections: new Map(),
     };
 
     this.initialize();
@@ -84,25 +93,29 @@ export class WebSocketScalingManager {
   private initialize(): void {
     this.startMetricsCollection();
     this.startMessageProcessor();
-    
-    logger.info('WebSocket scaling manager initialized', {
+
+    logger.info("WebSocket scaling manager initialized", {
       nodeId: this.currentNodeId,
-      config: this.config
+      config: this.config,
     });
   }
 
-  canAcceptConnection(tenantId?: string, clientIp?: string): {
+  canAcceptConnection(
+    tenantId?: string,
+    clientIp?: string,
+  ): {
     allowed: boolean;
     reason?: string;
   } {
     if (this.metrics.totalConnections >= this.config.maxConnectionsPerNode) {
-      return { allowed: false, reason: 'Node at maximum capacity' };
+      return { allowed: false, reason: "Node at maximum capacity" };
     }
 
     if (tenantId && this.config.tenantIsolationEnabled) {
-      const tenantConnections = this.metrics.connectionsByTenant.get(tenantId) || 0;
+      const tenantConnections =
+        this.metrics.connectionsByTenant.get(tenantId) || 0;
       if (tenantConnections >= this.config.maxConnectionsPerTenant) {
-        return { allowed: false, reason: 'Tenant at maximum connection limit' };
+        return { allowed: false, reason: "Tenant at maximum connection limit" };
       }
     }
 
@@ -110,18 +123,22 @@ export class WebSocketScalingManager {
   }
 
   registerConnection(
-    clientId: string, 
+    clientId: string,
     connection: ServerWebSocket<WebSocketData>,
-    tenantId?: string
+    tenantId?: string,
   ): boolean {
     const canAccept = this.canAcceptConnection(tenantId);
     if (!canAccept.allowed) {
-      logger.warn('Connection rejected', { clientId, tenantId, reason: canAccept.reason });
+      logger.warn("Connection rejected", {
+        clientId,
+        tenantId,
+        reason: canAccept.reason,
+      });
       return false;
     }
 
     this.connectionPool.connections.set(clientId, connection);
-    
+
     if (tenantId) {
       if (!this.connectionPool.tenantConnections.has(tenantId)) {
         this.connectionPool.tenantConnections.set(tenantId, new Set());
@@ -148,23 +165,31 @@ export class WebSocketScalingManager {
       }
     }
 
-    this.connectionPool.nodeConnections.get(this.currentNodeId)?.delete(clientId);
+    this.connectionPool.nodeConnections
+      .get(this.currentNodeId)
+      ?.delete(clientId);
     this.updateConnectionMetrics();
   }
 
-  async sendMessage(clientId: string, message: any, priority: number = 1): Promise<boolean> {
+  async sendMessage(
+    clientId: string,
+    message: any,
+    priority: number = 1,
+  ): Promise<boolean> {
     if (this.connectionPool.connections.has(clientId)) {
       return this.sendDirectMessage(clientId, message);
     }
 
-    if (this.connectionPool.messageQueue.length < this.config.maxMessageQueueSize) {
+    if (
+      this.connectionPool.messageQueue.length < this.config.maxMessageQueueSize
+    ) {
       this.connectionPool.messageQueue.push({
         clientId,
         message,
         priority,
-        timestamp: new Date()
+        timestamp: new Date(),
       });
-      
+
       this.connectionPool.messageQueue.sort((a, b) => b.priority - a.priority);
       return true;
     }
@@ -173,7 +198,8 @@ export class WebSocketScalingManager {
   }
 
   async broadcastToTenant(tenantId: string, message: any): Promise<number> {
-    const tenantConnections = this.connectionPool.tenantConnections.get(tenantId);
+    const tenantConnections =
+      this.connectionPool.tenantConnections.get(tenantId);
     if (!tenantConnections) return 0;
 
     let sentCount = 0;
@@ -184,7 +210,7 @@ export class WebSocketScalingManager {
     }
 
     const results = await Promise.all(promises);
-    sentCount = results.filter(success => success).length;
+    sentCount = results.filter((success) => success).length;
 
     return sentCount;
   }
@@ -193,43 +219,51 @@ export class WebSocketScalingManager {
     currentLoad: number;
     recommendations: string[];
     suggestedActions: Array<{
-      action: 'scale_up' | 'scale_down' | 'optimize';
-      priority: 'low' | 'medium' | 'high';
+      action: "scale_up" | "scale_down" | "optimize";
+      priority: "low" | "medium" | "high";
       description: string;
     }>;
   } {
-    const currentLoad = this.metrics.totalConnections / this.config.maxConnectionsPerNode;
+    const currentLoad =
+      this.metrics.totalConnections / this.config.maxConnectionsPerNode;
     const recommendations: string[] = [];
     const suggestedActions: Array<{
-      action: 'scale_up' | 'scale_down' | 'optimize';
-      priority: 'low' | 'medium' | 'high';
+      action: "scale_up" | "scale_down" | "optimize";
+      priority: "low" | "medium" | "high";
       description: string;
     }> = [];
 
     if (currentLoad > 0.8) {
-      recommendations.push('High connection load detected - consider scaling up');
+      recommendations.push(
+        "High connection load detected - consider scaling up",
+      );
       suggestedActions.push({
-        action: 'scale_up',
-        priority: 'high',
-        description: 'Add additional WebSocket nodes to handle increased load'
+        action: "scale_up",
+        priority: "high",
+        description: "Add additional WebSocket nodes to handle increased load",
       });
     }
 
     if (currentLoad < 0.3) {
-      recommendations.push('Low connection load - consider scaling down');
+      recommendations.push("Low connection load - consider scaling down");
       suggestedActions.push({
-        action: 'scale_down',
-        priority: 'low',
-        description: 'Remove underutilized nodes to reduce costs'
+        action: "scale_down",
+        priority: "low",
+        description: "Remove underutilized nodes to reduce costs",
       });
     }
 
-    if (this.connectionPool.messageQueue.length > this.config.maxMessageQueueSize * 0.7) {
-      recommendations.push('Message queue filling up - optimize message processing');
+    if (
+      this.connectionPool.messageQueue.length >
+      this.config.maxMessageQueueSize * 0.7
+    ) {
+      recommendations.push(
+        "Message queue filling up - optimize message processing",
+      );
       suggestedActions.push({
-        action: 'optimize',
-        priority: 'medium',
-        description: 'Increase message processing capacity'
+        action: "optimize",
+        priority: "medium",
+        description: "Increase message processing capacity",
       });
     }
 
@@ -248,12 +282,15 @@ export class WebSocketScalingManager {
       connectionPool: {
         totalConnections: this.connectionPool.connections.size,
         queuedMessages: this.connectionPool.messageQueue.length,
-        tenantsActive: this.connectionPool.tenantConnections.size
-      }
+        tenantsActive: this.connectionPool.tenantConnections.size,
+      },
     };
   }
 
-  private async sendDirectMessage(clientId: string, message: any): Promise<boolean> {
+  private async sendDirectMessage(
+    clientId: string,
+    message: any,
+  ): Promise<boolean> {
     const connection = this.connectionPool.connections.get(clientId);
     if (!connection) return false;
 
@@ -261,11 +298,11 @@ export class WebSocketScalingManager {
       connection.send(JSON.stringify(message));
       return true;
     } catch (error) {
-      logger.error('Failed to send WebSocket message', {
+      logger.error("Failed to send WebSocket message", {
         clientId,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       });
-      
+
       this.unregisterConnection(clientId);
       return false;
     }
@@ -274,8 +311,9 @@ export class WebSocketScalingManager {
   private updateConnectionMetrics(): void {
     this.metrics.totalConnections = this.connectionPool.connections.size;
     this.metrics.connectionsByTenant.clear();
-    
-    for (const [tenantId, connections] of this.connectionPool.tenantConnections) {
+
+    for (const [tenantId, connections] of this.connectionPool
+      .tenantConnections) {
       this.metrics.connectionsByTenant.set(tenantId, connections.size);
     }
 
@@ -294,7 +332,7 @@ export class WebSocketScalingManager {
     }, 1000);
   }
 
-  private async processMessageQueue(): void {
+  private async processMessageQueue(): Promise<void> {
     const batchSize = 100;
     const messages = this.connectionPool.messageQueue.splice(0, batchSize);
 
@@ -308,14 +346,14 @@ export class WebSocketScalingManager {
 
   private collectMetrics(): void {
     this.metrics.lastUpdated = new Date();
-    this.cache.set('websocket_scaling_metrics', this.metrics, 60);
+    this.cache.set("websocket_scaling_metrics", this.metrics, 60);
   }
 
   cleanup(): void {
     if (this.metricsTimer) clearInterval(this.metricsTimer);
     if (this.messageProcessor) clearInterval(this.messageProcessor);
-    logger.info('WebSocket scaling manager cleaned up');
+    logger.info("WebSocket scaling manager cleaned up");
   }
 }
 
-export const webSocketScalingManager = new WebSocketScalingManager(); 
+export const webSocketScalingManager = new WebSocketScalingManager();

@@ -1,257 +1,217 @@
-import type { Context } from 'hono';
-import { getCache, cacheEvents, CacheEventType } from '../utils/cache';
-import * as cacheService from '../services/cache.service';
-import { logger } from '../utils/observability';
-import { zValidator } from '@hono/zod-validator';
-import { CacheDashboard } from '../utils/cache-dashboard';
+import type { Context } from "hono";
+import * as cacheService from "../services/cache.service";
+import { zValidator } from "@hono/zod-validator";
+import { CacheDashboard } from "../utils/cache-dashboard";
 import {
   cacheKeySchema,
   cacheSetSchema,
   cachePatternSchema,
-  cacheNamespaceSchema,
-  cacheTagSchema,
   listKeysQuerySchema,
   namespaceQuerySchema,
   tagParamsSchema,
-  keyParamsSchema,
-  tagParamsWithNamespaceSchema,
-  cacheItemResponseSchema,
-  cacheKeysResponseSchema,
-  cacheStatsResponseSchema,
-  cacheTagResponseSchema,
-  cacheSetRequestSchema,
-  cacheWarmingStatsResponseSchema,
-  cacheWarmingTriggerResponseSchema
-} from '../schemas/cache.schema';
+} from "../schemas/cache.schema";
+import {
+  successResponse,
+  notFoundResponse,
+  handleControllerError,
+} from "../utils/responseUtils";
+import { validateRequestAndThrow } from "../utils/validator";
 
 /**
  * Get a cached value by key
  */
-export const getCacheItem = async (c: Context) => {
-  const { key } = c.req.valid('param');
-  const namespace = c.req.query('namespace') || 'default';
-  
+export async function getCacheItem(c: Context) {
   try {
+    const key = c.req.param("key");
+    const namespace = c.req.query("namespace") || "default";
+
     const value = await cacheService.get(namespace, key);
-    
+
     if (value === null) {
-      return c.json({ success: false, message: 'Cache key not found' }, 404);
+      return notFoundResponse(c, "Cache key not found");
     }
-    
-    return c.json({ success: true, data: value });
+
+    return successResponse(c, value);
   } catch (error) {
-    logger.error('Error getting cache item', { key, error });
-    return c.json({ success: false, message: 'Failed to get cache item' }, 500);
+    return handleControllerError(c, error, "cache item");
   }
-};
+}
 
 /**
  * Set a cache value
  */
-export const setCacheItem = async (c: Context) => {
-  const { key, value, ttl, tags } = c.req.valid('json');
-  const namespace = c.req.query('namespace') || 'default';
-  
+export async function setCacheItem(c: Context) {
   try {
+    const data = await validateRequestAndThrow(c, cacheSetSchema);
+    const { key, value, ttl } = data;
+    const namespace = c.req.query("namespace") || "default";
+
     await cacheService.set(namespace, key, value, ttl);
-    
-    return c.json({ success: true, message: 'Cache item set successfully' });
+
+    return successResponse(c, { key, namespace });
   } catch (error) {
-    logger.error('Error setting cache item', { key, error });
-    return c.json({ success: false, message: 'Failed to set cache item' }, 500);
+    return handleControllerError(c, error, "cache item");
   }
-};
+}
 
 /**
  * Delete a cache item by key
  */
-export const deleteCacheItem = async (c: Context) => {
-  const { key } = c.req.valid('param');
-  const namespace = c.req.query('namespace') || 'default';
-  
+export async function deleteCacheItem(c: Context) {
   try {
+    const key = c.req.param("key");
+    const namespace = c.req.query("namespace") || "default";
+
     await cacheService.del(namespace, key);
-    
-    return c.json({ success: true, message: 'Cache item deleted successfully' });
+
+    return successResponse(c, { message: "Cache item deleted successfully" });
   } catch (error) {
-    logger.error('Error deleting cache item', { key, error });
-    return c.json({ success: false, message: 'Failed to delete cache item' }, 500);
+    return handleControllerError(c, error, "cache item deletion");
   }
-};
+}
 
 /**
  * List all cache keys matching a pattern
  */
-export const listCacheKeys = async (c: Context) => {
-  const { pattern } = c.req.valid('query');
-  const namespace = c.req.query('namespace') || 'default';
-  
+export async function listCacheKeys(c: Context) {
   try {
+    const { pattern = "*", namespace = "default" } =
+      await validateRequestAndThrow(c, listKeysQuerySchema);
+
     const cache = cacheService.getNamespaceCache(namespace);
     const keys = await cache.keys(pattern);
-    
-    return c.json({ success: true, data: keys });
+
+    return successResponse(c, keys);
   } catch (error) {
-    logger.error('Error listing cache keys', { pattern, error });
-    return c.json({ success: false, message: 'Failed to list cache keys' }, 500);
+    return handleControllerError(c, error, "cache keys");
   }
-};
+}
 
 /**
  * Flush all cache keys
  */
-export const flushCache = async (c: Context) => {
-  const namespace = c.req.query('namespace') || 'default';
-  
+export async function flushCache(c: Context) {
   try {
+    const { namespace = "default" } = await validateRequestAndThrow(
+      c,
+      namespaceQuerySchema,
+    );
+
     const cache = cacheService.getNamespaceCache(namespace);
     await cache.flush();
-    
-    return c.json({ success: true, message: 'Cache flushed successfully' });
+
+    return successResponse(c, { message: "Cache flushed successfully" });
   } catch (error) {
-    logger.error('Error flushing cache', { error });
-    return c.json({ success: false, message: 'Failed to flush cache' }, 500);
+    return handleControllerError(c, error, "cache flush");
   }
-};
+}
 
 /**
  * Invalidate cache by tag
  */
-export const invalidateCacheByTag = async (c: Context) => {
-  const { tag } = c.req.valid('param');
-  
+export async function invalidateCacheByTag(c: Context) {
   try {
+    const { tag } = await validateRequestAndThrow(c, tagParamsSchema);
+
     const count = await cacheService.invalidateByTag(tag);
-    
-    return c.json({ 
-      success: true, 
-      message: `Cache invalidated successfully`, 
-      data: { tag, count } 
-    });
+
+    return successResponse(c, { tag, count });
   } catch (error) {
-    logger.error('Error invalidating cache by tag', { tag, error });
-    return c.json({ success: false, message: 'Failed to invalidate cache' }, 500);
+    return handleControllerError(c, error, "cache invalidation");
   }
-};
+}
 
 /**
  * Get cache statistics
  */
-export const getCacheStats = async (c: Context) => {
+export async function getCacheStats(c: Context) {
   try {
     const stats = cacheService.getStats();
-    
-    return c.json({ success: true, data: stats });
+
+    return successResponse(c, stats);
   } catch (error) {
-    logger.error('Error getting cache stats', { error });
-    return c.json({ success: false, message: 'Failed to get cache statistics' }, 500);
+    return handleControllerError(c, error, "cache statistics");
   }
-};
+}
 
 /**
  * Render cache dashboard HTML
  */
-export const renderCacheDashboard = async (c: Context) => {
+export async function renderCacheDashboard(c: Context) {
   try {
     const cacheDashboard = CacheDashboard.getInstance();
     const html = cacheDashboard.generateHtmlDashboard();
-    
+
     return c.html(html);
   } catch (error) {
-    logger.error('Error rendering cache dashboard', { error });
-    return c.json({ success: false, message: 'Failed to render cache dashboard' }, 500);
+    return handleControllerError(c, error, "cache dashboard");
   }
-};
+}
 
 /**
  * Start cache warming
  */
-export const startCacheWarming = async (c: Context) => {
+export async function startCacheWarming(c: Context) {
   try {
     const warmingManager = cacheService.getCacheWarmingManager();
     await warmingManager.startIntelligentWarming();
-    
-    return c.json({ 
-      success: true, 
-      message: 'Cache warming started successfully',
-      data: warmingManager.getWarmingStats()
-    });
+
+    return successResponse(c, warmingManager.getWarmingStats());
   } catch (error) {
-    logger.error('Error starting cache warming', { error });
-    return c.json({ success: false, message: 'Failed to start cache warming' }, 500);
+    return handleControllerError(c, error, "cache warming");
   }
-};
+}
 
 /**
  * Stop cache warming
  */
-export const stopCacheWarming = async (c: Context) => {
+export async function stopCacheWarming(c: Context) {
   try {
     const warmingManager = cacheService.getCacheWarmingManager();
     warmingManager.stopWarming();
-    
-    return c.json({ 
-      success: true, 
-      message: 'Cache warming stopped successfully',
-      data: warmingManager.getWarmingStats()
-    });
+
+    return successResponse(c, warmingManager.getWarmingStats());
   } catch (error) {
-    logger.error('Error stopping cache warming', { error });
-    return c.json({ success: false, message: 'Failed to stop cache warming' }, 500);
+    return handleControllerError(c, error, "cache warming");
   }
-};
+}
 
 /**
  * Get cache warming statistics
  */
-export const getCacheWarmingStats = async (c: Context) => {
+export async function getCacheWarmingStats(c: Context) {
   try {
     const warmingManager = cacheService.getCacheWarmingManager();
     const stats = warmingManager.getWarmingStats();
-    
-    return c.json({ 
-      success: true, 
-      data: stats
-    });
+
+    return successResponse(c, stats);
   } catch (error) {
-    logger.error('Error getting cache warming stats', { error });
-    return c.json({ success: false, message: 'Failed to get cache warming stats' }, 500);
+    return handleControllerError(c, error, "cache warming stats");
   }
-};
+}
 
 /**
  * Manually trigger cache warming for a specific pattern
  */
-export const triggerCacheWarming = async (c: Context) => {
+export async function triggerCacheWarming(c: Context) {
   try {
-    const pattern = c.req.param('pattern');
-    
-    if (!pattern) {
-      return c.json({ success: false, message: 'Pattern parameter is required' }, 400);
-    }
-    
+    const { pattern } = await validateRequestAndThrow(c, cachePatternSchema);
+
     const warmingManager = cacheService.getCacheWarmingManager();
     await warmingManager.triggerWarming(pattern);
-    
-    return c.json({ 
-      success: true, 
-      message: `Cache warming triggered for pattern: ${pattern}`,
-      data: { pattern }
-    });
+
+    return successResponse(c, { pattern });
   } catch (error) {
-    logger.error('Error triggering cache warming', { error });
-    return c.json({ 
-      success: false, 
-      message: error instanceof Error ? error.message : 'Failed to trigger cache warming'
-    }, 500);
+    return handleControllerError(c, error, "cache warming");
   }
-};
+}
 
 // Export validators
 export const validators = {
-  getCacheItem: zValidator('param', cacheKeySchema),
-  setCacheItem: zValidator('json', cacheSetSchema),
-  deleteCacheItem: zValidator('param', cacheKeySchema),
-  listCacheKeys: zValidator('query', listKeysQuerySchema),
-  invalidateCacheByTag: zValidator('param', tagParamsSchema),
-}; 
+  getCacheItem: zValidator("param", cacheKeySchema),
+  setCacheItem: zValidator("json", cacheSetSchema),
+  deleteCacheItem: zValidator("param", cacheKeySchema),
+  listCacheKeys: zValidator("query", listKeysQuerySchema),
+  invalidateCacheByTag: zValidator("param", tagParamsSchema),
+  triggerCacheWarming: zValidator("param", cachePatternSchema),
+};
