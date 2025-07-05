@@ -13,7 +13,7 @@ let counter = 0;
  * Generate unique ID
  */
 function generateId() {
-  return `${config.testData.prefix}${Date.now()}-${++counter}`;
+  return `${config.testData.prefixes.user}${Date.now()}-${++counter}`;
 }
 
 /**
@@ -32,7 +32,7 @@ function generateRandomString(length = 8) {
  * Generate random email
  */
 function generateEmail(prefix = 'user') {
-  return `${config.testData.prefix}${prefix}-${generateRandomString(6)}@example.com`;
+  return `${config.testData.prefixes.user}${prefix}-${generateRandomString(6)}@example.com`;
 }
 
 /**
@@ -125,7 +125,7 @@ export function generateAdminUser(overrides = {}) {
 export function generateTenant(overrides = {}) {
   const id = generateId();
   const name = `Test Tenant ${generateRandomString(4)}`;
-  const domain = `${config.testData.prefix}tenant-${generateRandomString(6)}.example.com`;
+  const domain = `${config.testData.prefixes.tenant}${generateRandomString(6)}.example.com`;
   
   return {
     id: id,

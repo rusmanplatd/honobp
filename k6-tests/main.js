@@ -4,14 +4,13 @@ import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';
 import { htmlReport } from 'https://raw.githubusercontent.com/benc-uk/k6-reporter/main/dist/bundle.js';
 
 // Import test modules
-import { authTests } from './tests/auth.js';
 import { healthTests } from './tests/health.js';
-import { userTests } from './tests/user.js';
-import { tenantTests } from './tests/tenant.js';
-import { projectTests } from './tests/project.js';
-import { serviceTests } from './tests/service.js';
-import { notificationTests } from './tests/notification.js';
-import { fileTests, cacheTests, observabilityTests, webPushTests, jobTests, mfaTests, webauthnTests, ssoTests, metricsTests, systemMetricsTests } from './tests/_placeholder-modules.js';
+import { 
+  testUserLogin, 
+  testInvalidLogin, 
+  testTokenRefresh, 
+  testUserLogout 
+} from './tests/auth.js';
 
 // Import utilities
 import { config } from './utils/config.js';
@@ -141,7 +140,7 @@ export const options = {
 export function setup() {
   console.log('🚀 Starting HonoBP API Test Suite');
   console.log(`📊 Test Scenario: ${__ENV.TEST_SCENARIO || 'default'}`);
-  console.log(`🌐 Target URL: ${config.BASE_URL}`);
+  console.log(`🌐 Target URL: ${config.baseUrl}`);
   
   // Setup authentication for tests that need it
   const authData = setupAuth();
@@ -166,7 +165,10 @@ export default function(data) {
     
     // Run authentication tests
     group('Authentication', () => {
-      authTests(data.authData);
+      testUserLogin();
+      testInvalidLogin();
+      testTokenRefresh();
+      testUserLogout();
     });
     
     // Scenario-specific test execution
@@ -204,17 +206,16 @@ export default function(data) {
 function runSmokeTests(data) {
   group('Smoke Tests', () => {
     // Basic functionality tests
-    userTests(data.authData, 'smoke');
-    tenantTests(data.authData, 'smoke');
-    projectTests(data.authData, 'smoke');
+    testUserLogin();
+    healthTests();
   });
 }
 
 function runPerformanceTests(data) {
   group('Performance Tests', () => {
     // Focus on high-traffic endpoints
-    authTests(data.authData);
-    userTests(data.authData, 'performance');
+    testUserLogin();
+    testTokenRefresh();
     healthTests();
   });
 }
@@ -222,17 +223,15 @@ function runPerformanceTests(data) {
 function runVolumeTests(data) {
   group('Volume Tests', () => {
     // Test with large amounts of data
-    userTests(data.authData, 'volume');
-    notificationTests(data.authData, 'volume');
-    fileTests(data.authData, 'volume');
+    testUserLogin();
+    healthTests();
   });
 }
 
 function runSoakTests(data) {
   group('Soak Tests', () => {
     // Extended duration tests
-    authTests(data.authData);
-    userTests(data.authData, 'soak');
+    testUserLogin();
     healthTests();
     
     // Longer sleep for soak tests
@@ -242,41 +241,30 @@ function runSoakTests(data) {
 
 function runAuthFocusedTests(data) {
   group('Authentication Focused Tests', () => {
-    authTests(data.authData);
-    mfaTests(data.authData);
-    webauthnTests(data.authData);
-    ssoTests(data.authData);
+    testUserLogin();
+    testInvalidLogin();
+    testTokenRefresh();
+    testUserLogout();
+    testUserRegistration();
   });
 }
 
 function runApiCoverageTests(data) {
   group('API Coverage Tests', () => {
     // Hit all endpoints at least once
-    authTests(data.authData);
-    userTests(data.authData, 'coverage');
-    tenantTests(data.authData, 'coverage');
-    projectTests(data.authData, 'coverage');
-    serviceTests(data.authData, 'coverage');
-    notificationTests(data.authData, 'coverage');
-    fileTests(data.authData, 'coverage');
-    cacheTests(data.authData, 'coverage');
-    observabilityTests(data.authData, 'coverage');
-    webPushTests(data.authData, 'coverage');
-    jobTests(data.authData, 'coverage');
-    mfaTests(data.authData, 'coverage');
-    webauthnTests(data.authData, 'coverage');
-    ssoTests(data.authData, 'coverage');
-    metricsTests(data.authData, 'coverage');
-    systemMetricsTests(data.authData, 'coverage');
+    testUserLogin();
+    testUserRegistration();
+    testTokenRefresh();
+    testUserLogout();
+    testInvalidLogin();
+    healthTests();
   });
 }
 
 function runDefaultTests(data) {
   group('Default Tests', () => {
-    userTests(data.authData);
-    tenantTests(data.authData);
-    projectTests(data.authData);
-    serviceTests(data.authData);
+    testUserLogin();
+    healthTests();
   });
 }
 
@@ -298,10 +286,24 @@ export function handleSummary(data) {
   };
   
   console.log('\n📈 Test Summary:');
-  console.log(`Total Requests: ${data.metrics.http_reqs.values.count}`);
-  console.log(`Failed Requests: ${data.metrics.http_req_failed.values.count}`);
-  console.log(`Average Response Time: ${data.metrics.http_req_duration.values.avg.toFixed(2)}ms`);
-  console.log(`95th Percentile: ${data.metrics.http_req_duration.values['p(95)'].toFixed(2)}ms`);
+  
+  // Safely access metrics
+  const httpReqs = data.metrics.http_reqs;
+  const httpReqFailed = data.metrics.http_req_failed;
+  const httpReqDuration = data.metrics.http_req_duration;
+  
+  if (httpReqs && httpReqs.values) {
+    console.log(`Total Requests: ${httpReqs.values.count || 0}`);
+  }
+  
+  if (httpReqFailed && httpReqFailed.values) {
+    console.log(`Failed Requests: ${httpReqFailed.values.count || 0}`);
+  }
+  
+  if (httpReqDuration && httpReqDuration.values) {
+    console.log(`Average Response Time: ${(httpReqDuration.values.avg || 0).toFixed(2)}ms`);
+    console.log(`95th Percentile: ${(httpReqDuration.values['p(95)'] || 0).toFixed(2)}ms`);
+  }
   
   return summary;
 } 

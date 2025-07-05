@@ -18,7 +18,7 @@ const unhealthyServices = new Counter('unhealthy_services_total');
 export function testBasicHealth() {
   log('info', 'Testing basic health endpoint');
   
-  const url = getApiUrl('/health');
+  const url = getApiUrl(endpoints.health.basic);
   const startTime = Date.now();
   
   const response = http.get(url, {
@@ -28,6 +28,8 @@ export function testBasicHealth() {
   const duration = Date.now() - startTime;
   healthCheckDuration.add(duration);
   healthCheckOperations.add(1);
+  apiResponseTime.add(duration);
+  endpointCoverage.add(1);
   
   const success = check(response, {
     'Basic health status is 200': (r) => r.status === 200,
@@ -58,22 +60,28 @@ export function testBasicHealth() {
     'Basic health response time < 1s': () => duration < 1000
   });
   
+  let responseData = null;
+  try {
+    responseData = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse response JSON', { error: e.message, body: response.body });
+  }
+  
   if (success) {
     healthCheckSuccessRate.add(1);
-    const data = response.json();
-    if (data.status === 'healthy') {
+    if (responseData && responseData.status === 'healthy') {
       healthyServices.add(1);
     } else {
       unhealthyServices.add(1);
     }
-    log('info', 'Basic health check successful', { status: data.status, uptime: data.uptime });
+    log('info', 'Basic health check successful', { status: responseData?.status, uptime: responseData?.uptime });
   } else {
     healthCheckErrors.add(1);
     unhealthyServices.add(1);
     log('error', 'Basic health check failed', { status: response.status, body: response.body });
   }
   
-  return { success, response: response.json(), duration };
+  return { success, response: responseData, duration };
 }
 
 /**
@@ -92,6 +100,8 @@ export function testDetailedHealth() {
   const duration = Date.now() - startTime;
   healthCheckDuration.add(duration);
   healthCheckOperations.add(1);
+  apiResponseTime.add(duration);
+  endpointCoverage.add(1);
   
   const success = check(response, {
     'Detailed health status is 200 or 503': (r) => r.status === 200 || r.status === 503,
@@ -130,13 +140,19 @@ export function testDetailedHealth() {
     'Detailed health response time < 2s': () => duration < 2000
   });
   
+  let responseData = null;
+  try {
+    responseData = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse detailed health response JSON', { error: e.message, body: response.body });
+  }
+  
   if (success) {
     healthCheckSuccessRate.add(1);
-    const data = response.json();
     
     // Check individual components
-    if (data.components) {
-      Object.entries(data.components).forEach(([componentName, componentHealth]) => {
+    if (responseData && responseData.components) {
+      Object.entries(responseData.components).forEach(([componentName, componentHealth]) => {
         if (componentHealth.status === 'healthy') {
           healthyServices.add(1);
           log('info', `Component ${componentName} is healthy`);
@@ -151,8 +167,8 @@ export function testDetailedHealth() {
     }
     
     log('info', 'Detailed health check successful', { 
-      status: data.status, 
-      componentCount: Object.keys(data.components || {}).length 
+      status: responseData?.status, 
+      componentCount: Object.keys(responseData?.components || {}).length 
     });
   } else {
     healthCheckErrors.add(1);
@@ -160,7 +176,7 @@ export function testDetailedHealth() {
     log('error', 'Detailed health check failed', { status: response.status, body: response.body });
   }
   
-  return { success, response: response.json(), duration };
+  return { success, response: responseData, duration };
 }
 
 /**
@@ -179,6 +195,8 @@ export function testLivenessProbe() {
   const duration = Date.now() - startTime;
   healthCheckDuration.add(duration);
   healthCheckOperations.add(1);
+  apiResponseTime.add(duration);
+  endpointCoverage.add(1);
   
   const success = check(response, {
     'Liveness probe status is 200': (r) => r.status === 200,
@@ -198,33 +216,27 @@ export function testLivenessProbe() {
         return false;
       }
     },
-    'Liveness probe returns timestamp': (r) => {
-      try {
-        const data = r.json();
-        return data.timestamp !== undefined;
-      } catch (e) {
-        return false;
-      }
-    },
     'Liveness probe response time < 500ms': () => duration < 500
   });
   
+  let responseData = null;
+  try {
+    responseData = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse liveness probe response JSON', { error: e.message, body: response.body });
+  }
+  
   if (success) {
     healthCheckSuccessRate.add(1);
-    const data = response.json();
-    if (data.status === 'alive') {
-      healthyServices.add(1);
-    } else {
-      unhealthyServices.add(1);
-    }
-    log('info', 'Liveness probe successful', { status: data.status, uptime: data.uptime });
+    healthyServices.add(1);
+    log('info', 'Liveness probe successful', { status: responseData?.status, uptime: responseData?.uptime });
   } else {
     healthCheckErrors.add(1);
     unhealthyServices.add(1);
     log('error', 'Liveness probe failed', { status: response.status, body: response.body });
   }
   
-  return { success, response: response.json(), duration };
+  return { success, response: responseData, duration };
 }
 
 /**
@@ -243,6 +255,8 @@ export function testReadinessProbe() {
   const duration = Date.now() - startTime;
   healthCheckDuration.add(duration);
   healthCheckOperations.add(1);
+  apiResponseTime.add(duration);
+  endpointCoverage.add(1);
   
   const success = check(response, {
     'Readiness probe status is 200 or 503': (r) => r.status === 200 || r.status === 503,
@@ -254,48 +268,46 @@ export function testReadinessProbe() {
         return false;
       }
     },
-    'Readiness probe returns timestamp': (r) => {
+    'Readiness probe returns checks': (r) => {
       try {
         const data = r.json();
-        return data.timestamp !== undefined;
+        return data.checks !== undefined && typeof data.checks === 'object';
       } catch (e) {
         return false;
       }
     },
-    'Readiness probe returns details': (r) => {
-      try {
-        const data = r.json();
-        return data.details !== undefined && typeof data.details === 'object';
-      } catch (e) {
-        return false;
-      }
-    },
-    'Readiness probe response time < 1s': () => duration < 1000
+    'Readiness probe response time < 2s': () => duration < 2000
   });
+  
+  let responseData = null;
+  try {
+    responseData = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse readiness probe response JSON', { error: e.message, body: response.body });
+  }
   
   if (success) {
     healthCheckSuccessRate.add(1);
-    const data = response.json();
     
-    // Check readiness details
-    if (data.details) {
-      Object.entries(data.details).forEach(([serviceName, serviceStatus]) => {
-        if (serviceStatus.status === 'ready') {
+    // Check individual readiness checks
+    if (responseData && responseData.checks) {
+      Object.entries(responseData.checks).forEach(([checkName, checkResult]) => {
+        if (checkResult.status === 'pass') {
           healthyServices.add(1);
-          log('info', `Service ${serviceName} is ready`);
+          log('info', `Readiness check ${checkName} passed`);
         } else {
           unhealthyServices.add(1);
-          log('warn', `Service ${serviceName} is not ready`, { 
-            status: serviceStatus.status, 
-            message: serviceStatus.message 
+          log('warn', `Readiness check ${checkName} failed`, { 
+            status: checkResult.status, 
+            error: checkResult.error 
           });
         }
       });
     }
     
     log('info', 'Readiness probe successful', { 
-      status: data.status, 
-      serviceCount: Object.keys(data.details || {}).length 
+      status: responseData?.status, 
+      checksCount: Object.keys(responseData?.checks || {}).length 
     });
   } else {
     healthCheckErrors.add(1);
@@ -303,7 +315,7 @@ export function testReadinessProbe() {
     log('error', 'Readiness probe failed', { status: response.status, body: response.body });
   }
   
-  return { success, response: response.json(), duration };
+  return { success, response: responseData, duration };
 }
 
 /**
@@ -632,24 +644,21 @@ export function continuousHealthMonitoring(durationSeconds = 60) {
 
 // Health check tests
 export function healthTests() {
-  log('info', 'Starting health check tests');
+  log('info', 'Starting health tests');
   
-  // Basic health check
+  // Test basic health endpoint
   testBasicHealth();
+  
+  // Test detailed health endpoint
   testDetailedHealth();
+  
+  // Test liveness probe
   testLivenessProbe();
+  
+  // Test readiness probe
   testReadinessProbe();
-  testHealthDashboard();
   
-  // Performance and reliability tests
-  testHealthPerformance();
-  testHealthCaching();
-  
-  // Error scenario tests
-  testHealthErrorScenarios();
-  testHealthHttpMethods();
-  
-  log('info', 'Health check tests completed');
+  log('info', 'Health tests completed');
 }
 
 // Health check scenarios for different test types

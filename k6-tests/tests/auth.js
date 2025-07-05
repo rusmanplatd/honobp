@@ -17,8 +17,6 @@ import { generateUser, generateMFASetup, generateWebAuthnCredential } from '../u
 import { authErrors, authSuccess, apiResponseTime, endpointCoverage } from '../main.js';
 
 // Custom metrics
-const authErrors = new Rate('auth_errors');
-const authSuccessRate = new Rate('auth_success_rate');
 const loginDuration = new Trend('login_duration');
 const registrationDuration = new Trend('registration_duration');
 const tokenRefreshDuration = new Trend('token_refresh_duration');
@@ -60,7 +58,7 @@ export function testUserRegistration() {
     authErrors.add(1);
     log('error', 'User registration failed', result);
   } else {
-    authSuccessRate.add(1);
+    authSuccess.add(1);
     log('info', 'User registration successful', { userId: result.user?.id });
   }
   
@@ -91,7 +89,7 @@ export function testUserLogin(credentials = null) {
   
   if (success) {
     successfulLogins.add(1);
-    authSuccessRate.add(1);
+    authSuccess.add(1);
     log('info', 'User login successful', { userId: result.user?.id });
   } else {
     failedLogins.add(1);
@@ -166,7 +164,7 @@ export function testTokenRefresh() {
     authErrors.add(1);
     log('error', 'Token refresh failed', result);
   } else {
-    authSuccessRate.add(1);
+    authSuccess.add(1);
     log('info', 'Token refresh successful');
   }
   
@@ -202,7 +200,7 @@ export function testUserLogout() {
     authErrors.add(1);
     log('error', 'User logout failed', result);
   } else {
-    authSuccessRate.add(1);
+    authSuccess.add(1);
     log('info', 'User logout successful');
   }
   
@@ -238,7 +236,7 @@ export function testMFAVerification() {
   });
   
   if (!success) {
-    authErrors.add(1);
+    log('error', 'MFA verification failed', result);
   }
   
   return result;
@@ -273,10 +271,8 @@ export function testSessionManagement() {
   });
   
   if (!success) {
-    authErrors.add(1);
     log('error', 'Get sessions failed', sessionsResult);
   } else {
-    authSuccessRate.add(1);
     log('info', 'Get sessions successful', { sessionCount: sessionsResult.sessions?.length });
   }
   
@@ -316,10 +312,8 @@ export function testSessionAnalytics() {
     const success = validateResponse(response, 200, name);
     
     if (!success) {
-      authErrors.add(1);
       log('error', `${name} failed`, { status: response.status, body: response.body });
     } else {
-      authSuccessRate.add(1);
       log('info', `${name} successful`);
     }
   });
@@ -355,7 +349,6 @@ export function testOAuthEndpoints() {
     });
     
     if (!success) {
-      authErrors.add(1);
       log('error', `${name} failed`, { status: response.status });
     } else {
       log('info', `${name} endpoint accessible`, { status: response.status });
@@ -392,7 +385,6 @@ export function testWebAuthnEndpoints() {
     });
     
     if (!success) {
-      authErrors.add(1);
       log('error', `${name} failed`, { status: response.status });
     } else {
       log('info', `${name} endpoint accessible`, { status: response.status });

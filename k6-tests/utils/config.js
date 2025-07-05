@@ -235,19 +235,15 @@ export const config = {
 
 // Helper function to get API endpoint URL
 export function getApiUrl(endpoint) {
-  return `${config.baseUrl}/api${endpoint}`;
+  return `${config.baseUrl}${endpoint}`;
 }
 
-// Helper function to get headers with authentication
-export function getAuthHeaders(token) {
+// Helper function to get basic headers
+export function getBasicHeaders() {
   const headers = {
     'Content-Type': 'application/json',
     'Accept': 'application/json'
   };
-  
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
   
   if (config.tenant.defaultId) {
     headers['X-Tenant-ID'] = config.tenant.defaultId;
@@ -255,6 +251,17 @@ export function getAuthHeaders(token) {
   
   if (config.security.apiKey) {
     headers['X-API-Key'] = config.security.apiKey;
+  }
+  
+  return headers;
+}
+
+// Helper function to get headers with authentication
+export function getAuthHeaders(token) {
+  const headers = getBasicHeaders();
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
   
   // Add custom headers
@@ -275,14 +282,37 @@ export function getRequestOptions(token, additionalOptions = {}) {
 }
 
 // Helper function to log debug information
-export function debugLog(message, data = null) {
-  if (config.debug.enabled) {
+export function log(level, message, data = null) {
+  const timestamp = new Date().toISOString();
+  const logMessage = `[${timestamp}] [${level.toUpperCase()}] ${message}`;
+  
+  if (config.debug.enabled || level === 'error') {
     if (data) {
-      console.log(`[DEBUG] ${message}:`, JSON.stringify(data, null, 2));
+      console.log(logMessage, JSON.stringify(data, null, 2));
     } else {
-      console.log(`[DEBUG] ${message}`);
+      console.log(logMessage);
     }
   }
+}
+
+// Alias for backward compatibility
+export function debugLog(message, data = null) {
+  log('debug', message, data);
+}
+
+// Helper function to validate response
+export function validateResponse(response, expectedStatus = 200, context = 'Request') {
+  const isValid = response.status === expectedStatus;
+  
+  if (!isValid) {
+    log('error', `${context} validation failed`, {
+      expected: expectedStatus,
+      actual: response.status,
+      body: response.body
+    });
+  }
+  
+  return isValid;
 }
 
 // Helper function to get think time
@@ -291,6 +321,93 @@ export function getThinkTime() {
   const max = config.advanced.thinkTime.max;
   return Math.random() * (max - min) + min;
 }
+
+// API endpoints configuration
+export const endpoints = {
+  auth: {
+    register: '/api/auth/register',
+    login: '/api/auth/login',
+    logout: '/api/auth/logout',
+    refresh: '/api/auth/refresh-token',
+    mfa: '/api/auth/mfa/verify',
+    sessions: '/api/auth/sessions',
+    analytics: '/api/auth/analytics',
+    sessionsAnalytics: '/api/auth/sessions/analytics',
+    sessionsActive: '/api/auth/sessions/active',
+    sessionsTerminateOthers: '/api/auth/sessions/terminate-others',
+    sessionsSuspicious: '/api/auth/sessions/suspicious'
+  },
+  health: {
+    basic: '/health',
+    detailed: '/health/dashboard', 
+    liveness: '/health/livez',
+    readiness: '/health/readyz'
+  },
+  users: {
+    list: '/api/users',
+    create: '/api/users',
+    get: '/api/users/:id',
+    update: '/api/users/:id',
+    delete: '/api/users/:id',
+    me: '/api/users/me'
+  },
+  tenants: {
+    list: '/api/tenants',
+    create: '/api/tenants',
+    get: '/api/tenants/:id',
+    update: '/api/tenants/:id',
+    delete: '/api/tenants/:id'
+  },
+  projects: {
+    list: '/api/projects',
+    create: '/api/projects',
+    get: '/api/projects/:id',
+    update: '/api/projects/:id',
+    delete: '/api/projects/:id'
+  },
+  services: {
+    list: '/api/services',
+    create: '/api/services',
+    get: '/api/services/:id',
+    update: '/api/services/:id',
+    delete: '/api/services/:id'
+  },
+  notifications: {
+    list: '/api/notifications',
+    create: '/api/notifications',
+    get: '/api/notifications/:id',
+    markRead: '/api/notifications/:id/read'
+  },
+  files: {
+    upload: '/api/files/upload',
+    download: '/api/files/:id/download',
+    list: '/api/files',
+    get: '/api/files/:id',
+    delete: '/api/files/:id'
+  },
+  cache: {
+    get: '/api/cache/:key',
+    set: '/api/cache/:key',
+    delete: '/api/cache/:key',
+    clear: '/api/cache/clear',
+    stats: '/api/cache/stats'
+  },
+  jobs: {
+    list: '/api/jobs',
+    create: '/api/jobs',
+    get: '/api/jobs/:id',
+    cancel: '/api/jobs/:id/cancel'
+  },
+  metrics: {
+    prometheus: '/metrics',
+    custom: '/api/metrics/custom'
+  },
+  observability: {
+    health: '/api/observability/health',
+    metrics: '/api/observability/metrics',
+    traces: '/api/observability/traces'
+  }
+};
 
 // Export configuration for use in tests
 export default config; 

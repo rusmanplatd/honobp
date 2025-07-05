@@ -33,25 +33,25 @@
   "author": "HonoBP Team",
   "license": "MIT",
   "devDependencies": {
-    "k6": "^0.47.0",
+    "k6": "^1",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5"
   },
   "engines": {
-    "k6": ">=0.47.0"
+    "k6": ">=1"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-org/honobp.git",
+    "url": "https://github.com/rusmanplatd/honobp.git",
     "directory": "k6-tests"
   },
   "bugs": {
-    "url": "https://github.com/your-org/honobp/issues"
+    "url": "https://github.com/rusmanplatd/honobp/issues"
   },
-  "homepage": "https://github.com/your-org/honobp#readme",
+  "homepage": "https://github.com/rusmanplatd/honobp#readme",
   "config": {
     "k6": {
-      "version": "^0.48.0"
+      "version": "^1"
     }
   },
   "directories": {

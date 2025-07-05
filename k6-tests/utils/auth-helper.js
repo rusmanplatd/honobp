@@ -1,7 +1,7 @@
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check, sleep, group } from 'k6';
 import { config, endpoints, getApiUrl, getBasicHeaders, getAuthHeaders, log, validateResponse } from './config.js';
-import { generateTestData } from './test-data.js';
+import { generateUser } from './test-data.js';
 
 /**
  * Authentication helper functions for k6 tests
@@ -36,9 +36,9 @@ class AuthHelper {
 
   // Register a new test user
   registerUser(userData = null) {
-    const user = userData || generateTestData.user();
+    const user = userData || generateUser();
     
-    const registerUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.REGISTER);
+    const registerUrl = getApiUrl(endpoints.auth.register);
     const payload = {
       name: user.name,
       email: user.email,
@@ -46,8 +46,8 @@ class AuthHelper {
     };
 
     const response = http.post(registerUrl, JSON.stringify(payload), {
-      headers: config.getAuthHeaders(),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getBasicHeaders(),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -75,10 +75,10 @@ class AuthHelper {
         this.tokens.set(user.email, registeredUser.token);
       }
       
-      config.log('info', `User registered successfully: ${user.email}`);
+      log('info', `User registered successfully: ${user.email}`);
       return registeredUser;
     } else {
-      config.log('error', `User registration failed: ${user.email}`, {
+      log('error', `User registration failed: ${user.email}`, {
         status: response.status,
         body: response.body
       });
@@ -88,7 +88,7 @@ class AuthHelper {
 
   // Login user
   login(email, password, rememberDevice = false) {
-    const loginUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.LOGIN);
+    const loginUrl = getApiUrl(endpoints.auth.login);
     const payload = {
       email,
       password,
@@ -96,8 +96,8 @@ class AuthHelper {
     };
 
     const response = http.post(loginUrl, JSON.stringify(payload), {
-      headers: config.getAuthHeaders(),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getBasicHeaders(),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -122,7 +122,7 @@ class AuthHelper {
         this.refreshTokens.set(email, refreshToken);
       }
       
-      config.log('info', `User logged in successfully: ${email}`);
+      log('info', `User logged in successfully: ${email}`);
       return {
         success: true,
         token,
@@ -133,7 +133,7 @@ class AuthHelper {
         mfaMethods: responseData.mfaMethods || []
       };
     } else {
-      config.log('error', `Login failed for user: ${email}`, {
+      log('error', `Login failed for user: ${email}`, {
         status: response.status,
         body: response.body
       });
@@ -145,16 +145,16 @@ class AuthHelper {
   refreshToken(email) {
     const refreshToken = this.refreshTokens.get(email);
     if (!refreshToken) {
-      config.log('error', `No refresh token found for user: ${email}`);
+      log('error', `No refresh token found for user: ${email}`);
       return { success: false, error: 'No refresh token' };
     }
 
-    const refreshUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.REFRESH_TOKEN);
+    const refreshUrl = getApiUrl(endpoints.auth.refresh);
     const payload = { refreshToken };
 
     const response = http.post(refreshUrl, JSON.stringify(payload), {
-      headers: config.getAuthHeaders(),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getBasicHeaders(),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -179,10 +179,10 @@ class AuthHelper {
         this.refreshTokens.set(email, newRefreshToken);
       }
       
-      config.log('info', `Token refreshed successfully for user: ${email}`);
+      log('info', `Token refreshed successfully for user: ${email}`);
       return { success: true, token: newToken, refreshToken: newRefreshToken };
     } else {
-      config.log('error', `Token refresh failed for user: ${email}`, {
+      log('error', `Token refresh failed for user: ${email}`, {
         status: response.status,
         body: response.body
       });
@@ -194,27 +194,27 @@ class AuthHelper {
   logout(email) {
     const token = this.tokens.get(email);
     if (!token) {
-      config.log('warn', `No token found for user logout: ${email}`);
+      log('warn', `No token found for user logout: ${email}`);
       return { success: false, error: 'No token found' };
     }
 
-    const logoutUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.LOGOUT);
-    const response = http.post(logoutUrl, '{}', {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+    const logoutUrl = getApiUrl(endpoints.auth.logout);
+    const response = http.post(logoutUrl, '', {
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
-      'logout successful': (r) => r.status === 200
+      'logout successful': (r) => r.status === 200,
     });
 
     if (isSuccess) {
       this.tokens.delete(email);
       this.refreshTokens.delete(email);
-      config.log('info', `User logged out successfully: ${email}`);
+      log('info', `User logged out successfully: ${email}`);
       return { success: true };
     } else {
-      config.log('error', `Logout failed for user: ${email}`, {
+      log('error', `Logout failed for user: ${email}`, {
         status: response.status,
         body: response.body
       });
@@ -235,7 +235,7 @@ class AuthHelper {
   // Get authenticated headers for a user
   getAuthHeaders(email) {
     const token = this.getToken(email);
-    return config.getAuthHeaders(token);
+    return getAuthHeaders(token);
   }
 
   // Verify token is still valid
@@ -245,10 +245,10 @@ class AuthHelper {
       return false;
     }
 
-    const meUrl = config.getEndpointUrl(config.ENDPOINTS.USERS.ME);
+    const meUrl = getApiUrl(endpoints.users.me);
     const response = http.get(meUrl, {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isValid = check(response, {
@@ -270,9 +270,9 @@ class AuthHelper {
     
     // Setup default test user
     const defaultUser = {
-      name: config.AUTH_CONFIG.DEFAULT_USER.name,
-      email: config.AUTH_CONFIG.DEFAULT_USER.email,
-      password: config.AUTH_CONFIG.DEFAULT_USER.password
+      name: config.auth.testUser.name,
+      email: config.auth.testUser.email,
+      password: config.auth.testUser.password
     };
     
     const registeredUser = this.registerUser(defaultUser);
@@ -281,11 +281,11 @@ class AuthHelper {
     }
 
     // Setup admin user if different from default
-    if (config.AUTH_CONFIG.ADMIN_USER.email !== config.AUTH_CONFIG.DEFAULT_USER.email) {
+    if (config.auth.adminUser.email !== config.auth.testUser.email) {
       const adminUser = {
-        name: config.AUTH_CONFIG.ADMIN_USER.name,
-        email: config.AUTH_CONFIG.ADMIN_USER.email,
-        password: config.AUTH_CONFIG.ADMIN_USER.password
+        name: config.auth.adminUser.name,
+        email: config.auth.adminUser.email,
+        password: config.auth.adminUser.password
       };
       
       const registeredAdmin = this.registerUser(adminUser);
@@ -296,7 +296,9 @@ class AuthHelper {
 
     // Setup additional test users for load testing
     for (let i = 1; i <= 5; i++) {
-      const testUser = generateTestData.user(`testuser${i}`);
+      const testUser = generateUser();
+      testUser.name = `Test User ${i}`;
+      testUser.email = `testuser${i}@example.com`;
       const registeredTestUser = this.registerUser(testUser);
       if (registeredTestUser) {
         users.push(registeredTestUser);
@@ -322,7 +324,7 @@ class AuthHelper {
       this.refreshTokens.delete(email);
     }
     
-    config.log('info', `Cleaned up ${emails.length} test users`);
+    log('info', `Cleaned up ${emails.length} test users`);
   }
 
   // Get all registered users
@@ -344,7 +346,7 @@ class AuthHelper {
     const user = email && password ? { email, password } : this.getRandomUser();
     
     if (!user) {
-      config.log('error', 'No user available for auth flow');
+      log('error', 'No user available for auth flow');
       return { success: false, error: 'No user available' };
     }
 
@@ -369,10 +371,10 @@ class AuthHelper {
       return { success: false, error: 'No token found' };
     }
 
-    const analyticsUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.SESSIONS_ANALYTICS);
+    const analyticsUrl = getApiUrl(endpoints.auth.sessionsAnalytics);
     const response = http.get(analyticsUrl, {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -393,10 +395,10 @@ class AuthHelper {
       return { success: false, error: 'No token found' };
     }
 
-    const sessionsUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.SESSIONS_ACTIVE);
+    const sessionsUrl = getApiUrl(endpoints.auth.sessionsActive);
     const response = http.get(sessionsUrl, {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -417,10 +419,10 @@ class AuthHelper {
       return { success: false, error: 'No token found' };
     }
 
-    const terminateUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.SESSIONS_TERMINATE_OTHERS);
+    const terminateUrl = getApiUrl(endpoints.auth.sessionsTerminateOthers);
     const response = http.del(terminateUrl, null, {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -441,10 +443,10 @@ class AuthHelper {
       return { success: false, error: 'No token found' };
     }
 
-    const suspiciousUrl = config.getEndpointUrl(config.ENDPOINTS.AUTH.SESSIONS_SUSPICIOUS);
+    const suspiciousUrl = getApiUrl(endpoints.auth.sessionsSuspicious);
     const response = http.get(suspiciousUrl, {
-      headers: config.getAuthHeaders(token),
-      timeout: config.TEST_CONFIG.TIMEOUT
+      headers: getAuthHeaders(token),
+      timeout: `${config.advanced.requestTimeout}s`
     });
 
     const isSuccess = check(response, {
@@ -481,8 +483,14 @@ export function registerUser(userData) {
   
   const success = validateResponse(response, 201, 'User registration');
   
-  if (success && response.json()) {
-    const data = response.json();
+  let data = null;
+  try {
+    data = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse registration response JSON', { error: e.message, body: response.body });
+  }
+  
+  if (success && data) {
     log('info', `User registered successfully: ${userData.email}`);
     return {
       success: true,
@@ -490,8 +498,8 @@ export function registerUser(userData) {
       token: data.token || data.accessToken || data.data?.token
     };
   } else {
-    log('error', `User registration failed: ${userData.email}`, response.json());
-    return { success: false, error: response.json() };
+    log('error', `User registration failed: ${userData.email}`, data);
+    return { success: false, error: data };
   }
 }
 
@@ -514,9 +522,14 @@ export function loginUser(credentials) {
   
   const success = validateResponse(response, 200, 'User login');
   
-  if (success && response.json()) {
-    const data = response.json();
-    
+  let data = null;
+  try {
+    data = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse login response JSON', { error: e.message, body: response.body });
+  }
+  
+  if (success && data) {
     // Handle MFA requirement
     if (data.requireMFA) {
       log('info', `MFA required for user: ${credentials.email}`);
@@ -540,8 +553,8 @@ export function loginUser(credentials) {
       refreshToken: refreshToken
     };
   } else {
-    log('error', `User login failed: ${credentials.email}`, response.json());
-    return { success: false, error: response.json() };
+    log('error', `User login failed: ${credentials.email}`, data);
+    return { success: false, error: data };
   }
 }
 
@@ -562,8 +575,14 @@ export function refreshAuthToken(refreshToken) {
   
   const success = validateResponse(response, 200, 'Token refresh');
   
-  if (success && response.json()) {
-    const data = response.json();
+  let data = null;
+  try {
+    data = response.json();
+  } catch (e) {
+    log('error', 'Failed to parse token refresh response JSON', { error: e.message, body: response.body });
+  }
+  
+  if (success && data) {
     log('info', 'Token refreshed successfully');
     return {
       success: true,
@@ -571,8 +590,8 @@ export function refreshAuthToken(refreshToken) {
       refreshToken: data.refreshToken || data.data?.refreshToken
     };
   } else {
-    log('error', 'Token refresh failed', response.json());
-    return { success: false, error: response.json() };
+    log('error', 'Token refresh failed', data);
+    return { success: false, error: data };
   }
 }
 
@@ -594,8 +613,14 @@ export function logoutUser(token) {
     log('info', 'User logged out successfully');
     return { success: true };
   } else {
-    log('error', 'User logout failed', response.json());
-    return { success: false, error: response.json() };
+    let data = null;
+    try {
+      data = response.json();
+    } catch (e) {
+      log('error', 'Failed to parse logout response JSON', { error: e.message, body: response.body });
+    }
+    log('error', 'User logout failed', data);
+    return { success: false, error: data };
   }
 }
 
@@ -1006,32 +1031,32 @@ export function testAuthenticationFlow() {
 
 // Export setup and teardown functions for k6
 export function setupAuth() {
-  config.log('info', 'Setting up authentication for tests');
+  log('info', 'Setting up authentication for tests');
   
-  return group('Authentication Setup', () => {
-    const users = authHelper.setupTestUsers();
-    
-    // Login all users to get tokens
-    for (const user of users) {
-      authHelper.login(user.email, user.password);
-    }
-    
-    return {
-      users,
-      defaultUser: authHelper.getUser(config.AUTH_CONFIG.DEFAULT_USER.email),
-      adminUser: authHelper.getUser(config.AUTH_CONFIG.ADMIN_USER.email),
-      helper: authHelper
-    };
-  });
+  const users = authHelper.setupTestUsers();
+  
+  // Login all users to get tokens
+  for (const user of users) {
+    authHelper.login(user.email, user.password);
+  }
+  
+  return {
+    users,
+    defaultUser: authHelper.getUser(config.auth.testUser.email),
+    adminUser: authHelper.getUser(config.auth.adminUser.email),
+    helper: authHelper
+  };
 }
 
 export function teardownAuth(authData) {
-  config.log('info', 'Tearing down authentication');
+  log('info', 'Tearing down authentication');
   
   if (authData && authData.helper) {
     authData.helper.cleanupTestUsers();
-  } else {
+  } else if (authHelper && typeof authHelper.cleanupTestUsers === 'function') {
     authHelper.cleanupTestUsers();
+  } else {
+    log('info', 'No cleanup method available - skipping cleanup');
   }
 }
 
@@ -1041,7 +1066,7 @@ export { authHelper };
 export function getAuthenticatedHeaders(email = null) {
   const user = email ? authHelper.getUser(email) : authHelper.getRandomUser();
   if (!user) {
-    return config.getAuthHeaders();
+    return getAuthHeaders();
   }
   return authHelper.getAuthHeaders(user.email);
 }
