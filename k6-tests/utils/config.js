@@ -36,12 +36,12 @@ export const config = {
   auth: {
     testUser: {
       email: getEnv('TEST_USER_EMAIL', 'test@example.com'),
-      password: getEnv('TEST_USER_PASSWORD', 'testpassword123'),
+      password: getEnv('TEST_USER_PASSWORD', 'TestPassword123!'),
       name: getEnv('TEST_USER_NAME', 'Test User')
     },
     adminUser: {
       email: getEnv('ADMIN_USER_EMAIL', 'admin@example.com'),
-      password: getEnv('ADMIN_USER_PASSWORD', 'adminpassword123'),
+      password: getEnv('ADMIN_USER_PASSWORD', 'AdminPassword123!'),
       name: getEnv('ADMIN_USER_NAME', 'Admin User')
     },
     jwtSecret: getEnv('JWT_SECRET', 'your-jwt-secret-key-here-at-least-32-characters')
@@ -339,9 +339,10 @@ export const endpoints = {
   },
   health: {
     basic: '/health',
-    detailed: '/health/dashboard', 
-    liveness: '/health/livez',
-    readiness: '/health/readyz'
+    detailed: '/api/health', 
+    liveness: '/api/health/livez',
+    readiness: '/api/health/readyz',
+    dashboard: '/api/health/dashboard'
   },
   users: {
     list: '/api/users',

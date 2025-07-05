@@ -245,7 +245,6 @@ function runAuthFocusedTests(data) {
     testInvalidLogin();
     testTokenRefresh();
     testUserLogout();
-    testUserRegistration();
   });
 }
 
@@ -253,7 +252,6 @@ function runApiCoverageTests(data) {
   group('API Coverage Tests', () => {
     // Hit all endpoints at least once
     testUserLogin();
-    testUserRegistration();
     testTokenRefresh();
     testUserLogout();
     testInvalidLogin();

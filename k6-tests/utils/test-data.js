@@ -94,7 +94,7 @@ export function generateUser(overrides = {}) {
     id: id,
     name: name,
     email: email,
-    password: 'TestPassword123!',
+    password: 'StrongPassword123!',
     phone: generatePhoneNumber(),
     address: generateAddress(),
     isActive: true,

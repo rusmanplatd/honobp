@@ -8,18 +8,18 @@
         "groups": [],
         "checks": [
             {
-              "fails": 7,
               "name": "user registration successful",
               "path": "::setup::user registration successful",
               "id": "41807f2c9170502c00aae7be425f78e4",
-              "passes": 0
+              "passes": 0,
+              "fails": 7
             },
             {
-              "name": "response has user data",
               "path": "::setup::response has user data",
               "id": "ae2ec4836ca9ab32c571c342db61f63b",
               "passes": 0,
-              "fails": 7
+              "fails": 7,
+              "name": "response has user data"
             }
           ],
         "name": "setup",
@@ -32,109 +32,112 @@
         "id": "4108835e425514218bdc5f1a8acf9caa",
         "groups": [
           {
+            "name": "Health Checks",
+            "path": "::API Test Suite::Health Checks",
+            "id": "dd6c06dce7b95308683621ba53eb2a96",
             "groups": [],
             "checks": [
                 {
-                  "fails": 0,
                   "name": "Basic health status is 200",
                   "path": "::API Test Suite::Health Checks::Basic health status is 200",
                   "id": "fdba0e8a68a9865011d245be600519f6",
-                  "passes": 102
+                  "passes": 2,
+                  "fails": 0
                 },
                 {
+                  "name": "Basic health returns status",
                   "path": "::API Test Suite::Health Checks::Basic health returns status",
                   "id": "7a721cd22aae791a990c91f6b89c8b57",
-                  "passes": 102,
-                  "fails": 0,
-                  "name": "Basic health returns status"
-                },
-                {
-                  "name": "Basic health returns timestamp",
-                  "path": "::API Test Suite::Health Checks::Basic health returns timestamp",
-                  "id": "8abfa037b7bed169d33cd075dafec89d",
-                  "passes": 102,
+                  "passes": 2,
                   "fails": 0
                 },
                 {
-                  "name": "Basic health returns uptime",
+                  "id": "8abfa037b7bed169d33cd075dafec89d",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Basic health returns timestamp",
+                  "path": "::API Test Suite::Health Checks::Basic health returns timestamp"
+                },
+                {
                   "path": "::API Test Suite::Health Checks::Basic health returns uptime",
                   "id": "874f247bdb7b869f3f91abf88ed3ac7c",
-                  "passes": 102,
-                  "fails": 0
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Basic health returns uptime"
                 },
                 {
-                  "name": "Basic health response time < 1s",
-                  "path": "::API Test Suite::Health Checks::Basic health response time < 1s",
                   "id": "1323975d78783df81f2c566cb8bb25e6",
-                  "passes": 102,
-                  "fails": 0
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Basic health response time < 1s",
+                  "path": "::API Test Suite::Health Checks::Basic health response time < 1s"
                 },
                 {
-                  "fails": 102,
                   "name": "Detailed health status is 200 or 503",
                   "path": "::API Test Suite::Health Checks::Detailed health status is 200 or 503",
                   "id": "b16afdcd1de98035b0fcf967a4ff310e",
-                  "passes": 0
+                  "passes": 0,
+                  "fails": 2
                 },
                 {
                   "name": "Detailed health returns status",
                   "path": "::API Test Suite::Health Checks::Detailed health returns status",
                   "id": "1955fce265dbb18789ce3aa95260498f",
                   "passes": 0,
-                  "fails": 102
+                  "fails": 2
                 },
                 {
                   "name": "Detailed health returns components",
                   "path": "::API Test Suite::Health Checks::Detailed health returns components",
                   "id": "de1e2451480b2fd5ea5d1c36722fa9c6",
                   "passes": 0,
-                  "fails": 102
+                  "fails": 2
                 },
                 {
+                  "passes": 0,
+                  "fails": 2,
                   "name": "Detailed health returns version",
                   "path": "::API Test Suite::Health Checks::Detailed health returns version",
-                  "id": "63f1d1a5216bc4335023d449c11f0d14",
-                  "passes": 0,
-                  "fails": 102
+                  "id": "63f1d1a5216bc4335023d449c11f0d14"
                 },
                 {
                   "name": "Detailed health returns environment",
                   "path": "::API Test Suite::Health Checks::Detailed health returns environment",
                   "id": "7bb9b409f4c5755e3464e185db8c3f92",
                   "passes": 0,
-                  "fails": 102
+                  "fails": 2
                 },
                 {
                   "name": "Detailed health response time < 2s",
                   "path": "::API Test Suite::Health Checks::Detailed health response time < 2s",
                   "id": "40946c7015aa22a1bc590ffafe6df63c",
-                  "passes": 102,
+                  "passes": 2,
                   "fails": 0
                 },
                 {
-                  "passes": 0,
-                  "fails": 102,
-                  "name": "Liveness probe status is 200",
                   "path": "::API Test Suite::Health Checks::Liveness probe status is 200",
-                  "id": "642b69487617c5b2bedb3ff664de47b4"
+                  "id": "642b69487617c5b2bedb3ff664de47b4",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Liveness probe status is 200"
                 },
                 {
-                  "passes": 0,
-                  "fails": 102,
+                  "fails": 2,
                   "name": "Liveness probe returns status",
                   "path": "::API Test Suite::Health Checks::Liveness probe returns status",
-                  "id": "c2595d6ed68a2c6ca1e5f0f5fbcdb07e"
+                  "id": "c2595d6ed68a2c6ca1e5f0f5fbcdb07e",
+                  "passes": 0
                 },
                 {
+                  "name": "Liveness probe returns uptime",
+                  "path": "::API Test Suite::Health Checks::Liveness probe returns uptime",
                   "id": "a7be1f5a20d9a34f7db38d8a28ef68f2",
                   "passes": 0,
-                  "fails": 102,
-                  "name": "Liveness probe returns uptime",
-                  "path": "::API Test Suite::Health Checks::Liveness probe returns uptime"
+                  "fails": 2
                 },
                 {
                   "id": "79d9bbaaf3fea503719c4cc35d9d33fa",
-                  "passes": 102,
+                  "passes": 2,
                   "fails": 0,
                   "name": "Liveness probe response time < 500ms",
                   "path": "::API Test Suite::Health Checks::Liveness probe response time < 500ms"
@@ -143,34 +146,306 @@
                   "name": "Readiness probe status is 200 or 503",
                   "path": "::API Test Suite::Health Checks::Readiness probe status is 200 or 503",
                   "id": "618cf9fb6bbedfddbb8417be516cfe83",
-                  "passes": 0,
-                  "fails": 102
+                  "passes": 2,
+                  "fails": 0
                 },
                 {
-                  "path": "::API Test Suite::Health Checks::Readiness probe returns status",
                   "id": "2b58d62ddd82f12574d53f48ce752cb3",
                   "passes": 0,
-                  "fails": 102,
-                  "name": "Readiness probe returns status"
+                  "fails": 2,
+                  "name": "Readiness probe returns status",
+                  "path": "::API Test Suite::Health Checks::Readiness probe returns status"
                 },
                 {
                   "name": "Readiness probe returns checks",
                   "path": "::API Test Suite::Health Checks::Readiness probe returns checks",
                   "id": "03f08f57819033a90a77d1026f543fb1",
                   "passes": 0,
-                  "fails": 102
+                  "fails": 2
                 },
                 {
-                  "passes": 102,
-                  "fails": 0,
                   "name": "Readiness probe response time < 2s",
                   "path": "::API Test Suite::Health Checks::Readiness probe response time < 2s",
-                  "id": "2af360a11f4326e755445655ae94fdb5"
+                  "id": "2af360a11f4326e755445655ae94fdb5",
+                  "passes": 2,
+                  "fails": 0
                 }
-              ],
-            "name": "Health Checks",
-            "path": "::API Test Suite::Health Checks",
-            "id": "dd6c06dce7b95308683621ba53eb2a96"
+              ]
+          },
+          {
+            "name": "Authentication",
+            "path": "::API Test Suite::Authentication",
+            "id": "cf9fde34c1e9493ceaf9469db6e17f4c",
+            "groups": [],
+            "checks": [
+                {
+                  "id": "ce9d92161ec0f19e514462e7bd94261d",
+                  "passes": 0,
+                  "fails": 6,
+                  "name": "User login successful",
+                  "path": "::API Test Suite::Authentication::User login successful"
+                },
+                {
+                  "name": "Login returns user data",
+                  "path": "::API Test Suite::Authentication::Login returns user data",
+                  "id": "3e8e2e942a7309b21c5fe8be56b358e5",
+                  "passes": 0,
+                  "fails": 6
+                },
+                {
+                  "fails": 6,
+                  "name": "Login returns token",
+                  "path": "::API Test Suite::Authentication::Login returns token",
+                  "id": "42f759596c06b3ede32d1e87ec3f16d3",
+                  "passes": 0
+                },
+                {
+                  "path": "::API Test Suite::Authentication::Login response time < 2s",
+                  "id": "847d149db688b9ce53aaa971892df70d",
+                  "passes": 6,
+                  "fails": 0,
+                  "name": "Login response time < 2s"
+                },
+                {
+                  "name": "Invalid login 1 should fail",
+                  "path": "::API Test Suite::Authentication::Invalid login 1 should fail",
+                  "id": "f2ea88c77540bdb43c5dabe0a2fd80e0",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Invalid login 1 should return error",
+                  "path": "::API Test Suite::Authentication::Invalid login 1 should return error",
+                  "id": "c79ceb73dd40ae34c414a1d3b145eeee",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "id": "28f4d6692bb7d869ed60a260aaa1a058",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Invalid login 2 should fail",
+                  "path": "::API Test Suite::Authentication::Invalid login 2 should fail"
+                },
+                {
+                  "name": "Invalid login 2 should return error",
+                  "path": "::API Test Suite::Authentication::Invalid login 2 should return error",
+                  "id": "5854eafe42872ca979976fcef214639b",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "path": "::API Test Suite::Authentication::Invalid login 3 should fail",
+                  "id": "23a19affe5626de162280c089e04f6f0",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Invalid login 3 should fail"
+                },
+                {
+                  "name": "Invalid login 3 should return error",
+                  "path": "::API Test Suite::Authentication::Invalid login 3 should return error",
+                  "id": "e4bf18796393fbc76684e8e83988453c",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Invalid login 4 should fail",
+                  "path": "::API Test Suite::Authentication::Invalid login 4 should fail",
+                  "id": "0f2745b0792aff12d8d299ae49df122a",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Invalid login 4 should return error",
+                  "path": "::API Test Suite::Authentication::Invalid login 4 should return error",
+                  "id": "12e4e3e67d86c91852aeb249525e8db1",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "path": "::API Test Suite::Authentication::Invalid login 5 should fail",
+                  "id": "f558a0316a8c50a64da3a99d92f4c701",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Invalid login 5 should fail"
+                },
+                {
+                  "id": "13b7a697586e0d2fe28af0977cf15662",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Invalid login 5 should return error",
+                  "path": "::API Test Suite::Authentication::Invalid login 5 should return error"
+                }
+              ]
+          },
+          {
+            "name": "Default Tests",
+            "path": "::API Test Suite::Default Tests",
+            "id": "0ad5083760bf54caa92141ce87f924b4",
+            "groups": [],
+            "checks": [
+                {
+                  "passes": 0,
+                  "fails": 2,
+                  "name": "User login successful",
+                  "path": "::API Test Suite::Default Tests::User login successful",
+                  "id": "84d23b5b7be4c46387c9df2c71debf5e"
+                },
+                {
+                  "id": "871de1afcf21d6b64817220b891f9690",
+                  "passes": 0,
+                  "fails": 2,
+                  "name": "Login returns user data",
+                  "path": "::API Test Suite::Default Tests::Login returns user data"
+                },
+                {
+                  "name": "Login returns token",
+                  "path": "::API Test Suite::Default Tests::Login returns token",
+                  "id": "20071c9552475e29271f2f057cf105cb",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "path": "::API Test Suite::Default Tests::Login response time < 2s",
+                  "id": "713b3cc867577b4e470110ed7328257d",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Login response time < 2s"
+                },
+                {
+                  "name": "Basic health status is 200",
+                  "path": "::API Test Suite::Default Tests::Basic health status is 200",
+                  "id": "4a9688a8c023e8291909901d1ba52b6e",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Basic health returns status",
+                  "path": "::API Test Suite::Default Tests::Basic health returns status",
+                  "id": "c29302c14242fc371c3f0868d4153aaf",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Basic health returns timestamp",
+                  "path": "::API Test Suite::Default Tests::Basic health returns timestamp",
+                  "id": "d391ec9915471e8a09420b25434f24db"
+                },
+                {
+                  "id": "829c40af26768f63c68b9499d320c84b",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Basic health returns uptime",
+                  "path": "::API Test Suite::Default Tests::Basic health returns uptime"
+                },
+                {
+                  "name": "Basic health response time < 1s",
+                  "path": "::API Test Suite::Default Tests::Basic health response time < 1s",
+                  "id": "0aa4710238e30e71e5a661bf2a7561a1",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "path": "::API Test Suite::Default Tests::Detailed health status is 200 or 503",
+                  "id": "897a75b40de7e7231abc53d985ae0213",
+                  "passes": 0,
+                  "fails": 2,
+                  "name": "Detailed health status is 200 or 503"
+                },
+                {
+                  "id": "ba883a1ec50f1c9b69f5d19556b494ad",
+                  "passes": 0,
+                  "fails": 2,
+                  "name": "Detailed health returns status",
+                  "path": "::API Test Suite::Default Tests::Detailed health returns status"
+                },
+                {
+                  "name": "Detailed health returns components",
+                  "path": "::API Test Suite::Default Tests::Detailed health returns components",
+                  "id": "c0b7657ace73e5e0b132e52bd954c488",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "name": "Detailed health returns version",
+                  "path": "::API Test Suite::Default Tests::Detailed health returns version",
+                  "id": "5abee21f4637d0721f7279cc81ddb64a",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "fails": 2,
+                  "name": "Detailed health returns environment",
+                  "path": "::API Test Suite::Default Tests::Detailed health returns environment",
+                  "id": "25814bd39dd73daaa9af743bbe91e5ce",
+                  "passes": 0
+                },
+                {
+                  "path": "::API Test Suite::Default Tests::Detailed health response time < 2s",
+                  "id": "aee59ee9d3d1e82261d4f57ddad39b57",
+                  "passes": 2,
+                  "fails": 0,
+                  "name": "Detailed health response time < 2s"
+                },
+                {
+                  "fails": 0,
+                  "name": "Liveness probe status is 200",
+                  "path": "::API Test Suite::Default Tests::Liveness probe status is 200",
+                  "id": "92cd86521fffda1e37ce747e58be6205",
+                  "passes": 2
+                },
+                {
+                  "passes": 0,
+                  "fails": 2,
+                  "name": "Liveness probe returns status",
+                  "path": "::API Test Suite::Default Tests::Liveness probe returns status",
+                  "id": "5e36ff16922dda57b585812105b6ea11"
+                },
+                {
+                  "name": "Liveness probe returns uptime",
+                  "path": "::API Test Suite::Default Tests::Liveness probe returns uptime",
+                  "id": "35eb26142e3647456c5f55cd51761d4e",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "name": "Liveness probe response time < 500ms",
+                  "path": "::API Test Suite::Default Tests::Liveness probe response time < 500ms",
+                  "id": "7d82638f54a8bbe33038bb2312da85c7",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Readiness probe status is 200 or 503",
+                  "path": "::API Test Suite::Default Tests::Readiness probe status is 200 or 503",
+                  "id": "28cc622e5adc0130fdd79552d0a536f5",
+                  "passes": 2,
+                  "fails": 0
+                },
+                {
+                  "name": "Readiness probe returns status",
+                  "path": "::API Test Suite::Default Tests::Readiness probe returns status",
+                  "id": "4effdf5f160b3893b2a516ec2318efdf",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "name": "Readiness probe returns checks",
+                  "path": "::API Test Suite::Default Tests::Readiness probe returns checks",
+                  "id": "9c0b883b3501889d2a630ebb4f02df29",
+                  "passes": 0,
+                  "fails": 2
+                },
+                {
+                  "name": "Readiness probe response time < 2s",
+                  "path": "::API Test Suite::Default Tests::Readiness probe response time < 2s",
+                  "id": "5f1ef107e55fbd2ed9adf6a0f3731fc6",
+                  "passes": 2,
+                  "fails": 0
+                }
+              ]
           }
         ],
         "checks": []
@@ -179,6 +454,8 @@
     "checks": []
   },
   "options": {
+    "summaryTimeUnit": "",
+    "noColor": false,
     "summaryTrendStats": [
       "avg",
       "min",
@@ -186,35 +463,144 @@
       "max",
       "p(90)",
       "p(95)"
-    ],
-    "summaryTimeUnit": "",
-    "noColor": false
+    ]
   },
   "state": {
     "isStdOutTTY": true,
     "isStdErrTTY": true,
-    "testRunDurationMs": 11249.822887
+    "testRunDurationMs": 8968.793299
   },
   "metrics": {
+    "health_check_operations_total": {
+      "values": {
+        "count": 16,
+        "rate": 1.7839635128823812
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "api_response_time": {
+      "type": "trend",
+      "contains": "default",
+      "values": {
+        "p(90)": 7,
+        "p(95)": 7.25,
+        "avg": 5,
+        "min": 3,
+        "med": 4.5,
+        "max": 8
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 0.092509,
+        "avg": 0.03492746341463416,
+        "min": 0.010014,
+        "med": 0.028093,
+        "max": 0.16974,
+        "p(90)": 0.049311
+      }
+    },
+    "healthy_services_total": {
+      "contains": "default",
+      "values": {
+        "count": 4,
+        "rate": 0.4459908782205953
+      },
+      "type": "counter"
+    },
+    "data_received": {
+      "contains": "data",
+      "values": {
+        "count": 59716,
+        "rate": 6658.197820955267
+      },
+      "type": "counter"
+    },
+    "auth_operations_total": {
+      "values": {
+        "count": 18,
+        "rate": 2.006958951992679
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "health_check_success_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "passes": 4,
+        "fails": 0,
+        "rate": 1
+      }
+    },
+    "iterations": {
+      "values": {
+        "count": 2,
+        "rate": 0.22299543911029765
+      },
+      "type": "counter",
+      "contains": "default"
+    },
     "iteration_duration": {
       "type": "trend",
       "contains": "time",
       "values": {
-        "p(90)": 227.36152140000004,
-        "p(95)": 280.91503134999994,
-        "avg": 98.23700019607845,
-        "min": 17.096371,
-        "med": 34.659632,
-        "max": 766.341381
+        "med": 3934.2754765,
+        "max": 4075.197308,
+        "p(90)": 4047.0129417,
+        "p(95)": 4061.10512485,
+        "avg": 3934.2754765,
+        "min": 3793.353645
+      }
+    },
+    "vus_max": {
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 1
+      },
+      "type": "gauge"
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 0,
+        "max": 1
+      }
+    },
+    "health_check_duration": {
+      "contains": "default",
+      "values": {
+        "max": 8,
+        "p(90)": 7,
+        "p(95)": 7.25,
+        "avg": 5,
+        "min": 3,
+        "med": 4.5
+      },
+      "type": "trend"
+    },
+    "endpoint_coverage": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 16,
+        "rate": 1.7839635128823812
       }
     },
     "http_req_failed": {
       "type": "rate",
       "contains": "default",
       "values": {
-        "fails": 102,
-        "rate": 0.7542168674698795,
-        "passes": 313
+        "rate": 0.7073170731707317,
+        "passes": 29,
+        "fails": 12
       },
       "thresholds": {
         "rate<0.1": {
@@ -222,283 +608,208 @@
         }
       }
     },
-    "http_req_connecting": {
-      "values": {
-        "avg": 0.0011303807228915663,
-        "min": 0,
-        "med": 0,
-        "max": 0.259371,
-        "p(90)": 0,
-        "p(95)": 0
-      },
+    "http_req_tls_handshaking": {
       "type": "trend",
-      "contains": "time"
-    },
-    "health_check_duration": {
-      "type": "trend",
-      "contains": "default",
-      "values": {
-        "avg": 24.15686274509804,
-        "min": 3,
-        "med": 7,
-        "max": 251,
-        "p(90)": 76.30000000000001,
-        "p(95)": 99.29999999999995
-      }
-    },
-    "http_req_sending": {
       "contains": "time",
       "values": {
-        "min": 0.007046,
-        "med": 0.028122,
-        "max": 0.14972,
-        "p(90)": 0.0419714,
-        "p(95)": 0.050928399999999915,
-        "avg": 0.030137373493975914
+        "p(95)": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "max": 0,
+        "p(90)": 0
+      }
+    },
+    "http_req_receiving": {
+      "contains": "time",
+      "values": {
+        "avg": 0.10022224390243901,
+        "min": 0.043881,
+        "med": 0.087974,
+        "max": 0.343973,
+        "p(90)": 0.1326,
+        "p(95)": 0.161752
       },
       "type": "trend"
     },
-    "http_req_receiving": {
+    "group_duration": {
       "type": "trend",
       "contains": "time",
       "values": {
-        "p(95)": 0.1863399999999998,
-        "avg": 0.12557493734939762,
-        "min": 0.035428,
-        "med": 0.121173,
-        "max": 0.666107,
-        "p(90)": 0.17291800000000002
-      }
-    },
-    "vus_max": {
-      "values": {
-        "value": 1,
-        "min": 1,
-        "max": 1
-      },
-      "type": "gauge",
-      "contains": "default"
-    },
-    "data_sent": {
-      "type": "counter",
-      "contains": "data",
-      "values": {
-        "count": 74620,
-        "rate": 6632.993314608438
+        "max": 2678.223909,
+        "p(90)": 2672.7942134,
+        "p(95)": 2675.5090612,
+        "avg": 1337.1370197499998,
+        "min": 23.828197,
+        "med": 1321.3689605
       }
     },
     "http_reqs": {
       "type": "counter",
       "contains": "default",
       "values": {
-        "rate": 36.88946965374567,
-        "count": 415
-      }
-    },
-    "api_response_time": {
-      "type": "trend",
-      "contains": "default",
-      "values": {
-        "p(90)": 76.30000000000001,
-        "p(95)": 99.29999999999995,
-        "avg": 24.15686274509804,
-        "min": 3,
-        "med": 7,
-        "max": 251
-      }
-    },
-    "http_req_duration": {
-      "thresholds": {
-        "p(95)<2000": {
-          "ok": true
-        }
-      },
-      "type": "trend",
-      "contains": "time",
-      "values": {
-        "min": 3.297114,
-        "med": 7.027864,
-        "max": 349.627767,
-        "p(90)": 77.0803932,
-        "p(95)": 111.55137939999972,
-        "avg": 26.463280992771065
+        "count": 41,
+        "rate": 4.571406501761102
       }
     },
     "http_req_duration{expected_response:true}": {
       "type": "trend",
       "contains": "time",
       "values": {
-        "max": 251.080241,
-        "p(90)": 79.47100940000003,
-        "p(95)": 100.32382869999996,
-        "avg": 23.636294333333332,
-        "min": 3.450608,
-        "med": 6.809183
-      }
-    },
-    "iterations": {
-      "type": "counter",
-      "contains": "default",
-      "values": {
-        "count": 102,
-        "rate": 9.066809408872428
-      }
-    },
-    "http_req_tls_handshaking": {
-      "type": "trend",
-      "contains": "time",
-      "values": {
-        "avg": 0,
-        "min": 0,
-        "med": 0,
-        "max": 0,
-        "p(90)": 0,
-        "p(95)": 0
-      }
-    },
-    "health_check_success_rate": {
-      "contains": "default",
-      "values": {
-        "rate": 1,
-        "passes": 102,
-        "fails": 0
-      },
-      "type": "rate"
-    },
-    "healthy_services_total": {
-      "type": "counter",
-      "contains": "default",
-      "values": {
-        "count": 102,
-        "rate": 9.066809408872428
-      }
-    },
-    "unhealthy_services_total": {
-      "type": "counter",
-      "contains": "default",
-      "values": {
-        "count": 306,
-        "rate": 27.200428226617287
+        "max": 7.663104,
+        "p(90)": 7.3218566,
+        "p(95)": 7.53690485,
+        "avg": 4.999725416666666,
+        "min": 3.165257,
+        "med": 4.52289
       }
     },
     "checks": {
-      "type": "rate",
       "contains": "default",
       "values": {
-        "rate": 0.4180327868852459,
-        "passes": 816,
-        "fails": 1136
+        "fails": 74,
+        "rate": 0.4788732394366197,
+        "passes": 68
       },
       "thresholds": {
         "rate>0.9": {
           "ok": false
         }
-      }
-    },
-    "http_req_waiting": {
-      "type": "trend",
-      "contains": "time",
-      "values": {
-        "avg": 26.307568681927705,
-        "min": 3.233465,
-        "med": 6.841783,
-        "max": 349.500419,
-        "p(90)": 76.9544728,
-        "p(95)": 111.42381749999971
-      }
-    },
-    "vus": {
-      "type": "gauge",
-      "contains": "default",
-      "values": {
-        "min": 0,
-        "max": 1,
-        "value": 1
-      }
-    },
-    "data_received": {
-      "contains": "data",
-      "values": {
-        "count": 528786,
-        "rate": 47003.940000784474
       },
-      "type": "counter"
-    },
-    "http_req_blocked": {
-      "type": "trend",
-      "contains": "time",
-      "values": {
-        "avg": 0.010256031325301214,
-        "min": 0.002018,
-        "med": 0.008172,
-        "max": 0.440793,
-        "p(90)": 0.0121198,
-        "p(95)": 0.014192899999999979
-      }
-    },
-    "endpoint_coverage": {
-      "type": "counter",
-      "contains": "default",
-      "values": {
-        "rate": 36.267237635489714,
-        "count": 408
-      }
-    },
-    "health_check_operations_total": {
-      "type": "counter",
-      "contains": "default",
-      "values": {
-        "count": 408,
-        "rate": 36.267237635489714
-      }
-    },
-    "auth_success_rate": {
-      "type": "rate",
-      "contains": "default",
-      "values": {
-        "passes": 0,
-        "fails": 0,
-        "rate": 0
-      },
-      "thresholds": {
-        "rate>0.9": {
-          "ok": true
-        }
-      }
+      "type": "rate"
     },
     "health_check_errors": {
       "type": "rate",
       "contains": "default",
       "values": {
         "rate": 1,
-        "passes": 306,
+        "passes": 12,
         "fails": 0
       }
     },
-    "group_duration": {
-      "values": {
-        "avg": 98.17728359803925,
-        "min": 17.063905,
-        "med": 34.606159500000004,
-        "max": 766.290025,
-        "p(90)": 227.9523896,
-        "p(95)": 281.18466805
-      },
+    "login_duration": {
       "type": "trend",
-      "contains": "time"
+      "contains": "default",
+      "values": {
+        "p(95)": 18.549999999999997,
+        "avg": 14.125,
+        "min": 11,
+        "med": 14,
+        "max": 21,
+        "p(90)": 16.099999999999998
+      }
+    },
+    "auth_errors": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 8,
+        "rate": 0.8919817564411906
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 9810,
+        "rate": 1093.79262883601
+      }
+    },
+    "failed_logins_total": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 18,
+        "rate": 2.006958951992679
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 0,
+        "max": 0.349487,
+        "p(90)": 0,
+        "p(95)": 0,
+        "avg": 0.014615658536585367,
+        "min": 0
+      }
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 156.169127,
+        "avg": 34.41887268292683,
+        "min": 3.084426,
+        "med": 10.677252,
+        "max": 177.54596,
+        "p(90)": 150.073581
+      }
+    },
+    "auth_success_rate": {
+      "thresholds": {
+        "rate>0.9": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 0
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.030691780487804875,
+        "min": 0.00281,
+        "med": 0.008108,
+        "max": 0.476598,
+        "p(90)": 0.015533,
+        "p(95)": 0.058616
+      }
+    },
+    "unhealthy_services_total": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 12,
+        "rate": 1.337972634661786
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 3.165257,
+        "med": 10.757488,
+        "max": 177.675038,
+        "p(90)": 150.17166,
+        "p(95)": 156.249721,
+        "avg": 34.55402239024391
+      },
+      "thresholds": {
+        "p(95)<2000": {
+          "ok": true
+        }
+      }
     }
   },
   "setup_data": {
     "authData": {
+      "users": [],
       "adminUser": null,
       "defaultUser": null,
       "helper": {
-        "refreshTokens": [],
-        "tokens": [],
-        "users": []
-      },
-      "users": []
+          "refreshTokens": [],
+          "tokens": [],
+          "users": []
+        }
     },
-    "startTime": 1751750608265
+    "startTime": 1751751138945
   }
 }
