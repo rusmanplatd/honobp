@@ -1424,12 +1424,7 @@ export class UserService {
             status: options.status || existingUserTenant[0].status,
             updatedAt: new Date(),
           })
-          .where(
-            and(
-              eq(userTenants.userId, userId),
-              eq(userTenants.tenantId, tenantId),
-            ),
-          );
+          .where(eq(userTenants.id, existingUserTenant[0]!.id));
 
         return true;
       }
@@ -1525,12 +1520,7 @@ export class UserService {
           attributes: updatedAttributes,
           updatedAt: new Date(),
         })
-        .where(
-          and(
-            eq(userTenants.userId, userId),
-            eq(userTenants.tenantId, tenantId),
-          ),
-        );
+        .where(eq(userTenants.id, existingUserTenant[0]!.id));
 
       return true;
     } catch (error) {
@@ -1613,12 +1603,7 @@ export class UserService {
           status,
           updatedAt: new Date(),
         })
-        .where(
-          and(
-            eq(userTenants.userId, userId),
-            eq(userTenants.tenantId, tenantId),
-          ),
-        );
+        .where(eq(userTenants.id, existingUserTenant[0]!.id));
 
       return true;
     } catch (error) {
@@ -2545,14 +2530,26 @@ export class UserService {
 
     for (const tenantId of tenantIds) {
       try {
-        const removed = await db
-          .delete(userTenants)
+        // First get the user-tenant record to delete
+        const userTenantRecord = await db
+          .select()
+          .from(userTenants)
           .where(
             and(
               eq(userTenants.userId, userId),
               eq(userTenants.tenantId, tenantId),
             ),
           )
+          .limit(1);
+
+        if (userTenantRecord.length === 0) {
+          failed.push({ tenantId, reason: "User not found in tenant" });
+          continue;
+        }
+
+        const removed = await db
+          .delete(userTenants)
+          .where(eq(userTenants.id, userTenantRecord[0]!.id))
           .returning();
 
         if (removed.length > 0) {

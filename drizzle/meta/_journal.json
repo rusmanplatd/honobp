@@ -8,6 +8,13 @@
       "when": 1751742159485,
       "tag": "0000_steep_flatman",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1751742454358,
+      "tag": "0001_nappy_paladin",
+      "breakpoints": true
     }
   ]
 }

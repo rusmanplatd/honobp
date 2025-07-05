@@ -452,11 +452,12 @@ export async function removeUserFromTenant(
   tenantId: string,
 ): Promise<boolean> {
   try {
-    await db
+    const result = await db
       .delete(userTenants)
-      .where(and(eq(userTenants.userId, userId), eq(userTenants.tenantId, tenantId)));
+      .where(and(eq(userTenants.userId, userId), eq(userTenants.tenantId, tenantId)))
+      .returning();
 
-    return true;
+    return result.length > 0;
   } catch (error) {
     logger.error("Error removing user from tenant:", {
       error: error instanceof Error ? error.message : "Unknown error",

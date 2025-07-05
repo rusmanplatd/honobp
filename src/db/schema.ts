@@ -183,6 +183,7 @@ export type NewUser = typeof users.$inferInsert;
 export const userTenants = pgTable(
   "user_tenants",
   {
+    id: char("id", { length: 26 }).primaryKey().$defaultFn(generateUlid),
     tenantId: char("tenant_id", { length: 26 })
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
@@ -201,11 +202,8 @@ export const userTenants = pgTable(
   },
   (table) => {
     return {
-      pk: primaryKey({
-        name: "user_tenants_pkey",
-        columns: [table.tenantId, table.userId],
-      }),
       isPrimaryIdx: index("ut_primary_idx").on(table.isPrimary),
+      userTenantUnq: uniqueIndex("ut_user_tenant_unq").on(table.userId, table.tenantId),
     };
   },
 );
