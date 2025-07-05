@@ -10,44 +10,45 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
-import { Eye, EyeOff, Mail, Lock, AlertCircle, Github, Chrome } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, AlertCircle, Github, Chrome, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   
-  const { login } = useAuth();
+  const { login, isAuthenticated, loading } = useAuth();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError('');
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const response = await login(email, password);
       
-      // Mock successful login
-      if (email === 'admin@example.com' && password === 'password') {
-        login('mock-jwt-token');
+      if (response) {
+        // Redirect to dashboard
         router.push('/dashboard');
       } else {
         setError('Invalid email or password');
       }
-    } catch (err) {
-      setError('An error occurred. Please try again.');
-    } finally {
-      setLoading(false);
+    } catch (err: any) {
+      console.error('Login error:', err);
+      if (err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (err.message) {
+        setError(err.message);
+      } else {
+        setError('An error occurred. Please try again.');
+      }
     }
   };
 
   const handleSSOLogin = (provider: string) => {
-    // Mock SSO login
+    // TODO: Implement SSO login with real endpoints
     console.log(`Logging in with ${provider}`);
     // In real app, redirect to SSO provider
   };
@@ -82,6 +83,7 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -98,6 +100,7 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10"
                   required
+                  disabled={loading}
                 />
                 <Button
                   type="button"
@@ -105,6 +108,7 @@ export default function LoginPage() {
                   size="sm"
                   className="absolute right-1 top-1 h-8 w-8 p-0"
                   onClick={() => setShowPassword(!showPassword)}
+                  disabled={loading}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -123,6 +127,7 @@ export default function LoginPage() {
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 rounded border-gray-300"
+                  disabled={loading}
                 />
                 <Label htmlFor="remember" className="text-sm">
                   Remember me
@@ -137,7 +142,14 @@ export default function LoginPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign in'}
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                'Sign in'
+              )}
             </Button>
           </form>
 
@@ -157,6 +169,7 @@ export default function LoginPage() {
               variant="outline"
               onClick={() => handleSSOLogin('google')}
               className="w-full"
+              disabled={loading}
             >
               <Chrome className="mr-2 h-4 w-4" />
               Google
@@ -165,6 +178,7 @@ export default function LoginPage() {
               variant="outline"
               onClick={() => handleSSOLogin('github')}
               className="w-full"
+              disabled={loading}
             >
               <Github className="mr-2 h-4 w-4" />
               GitHub
@@ -178,12 +192,11 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          {/* Demo credentials */}
+          {/* Demo credentials - remove in production */}
           <div className="mt-6 p-4 bg-muted rounded-lg">
             <h4 className="text-sm font-medium mb-2">Demo Credentials</h4>
             <div className="text-sm text-muted-foreground space-y-1">
-              <p>Email: admin@example.com</p>
-              <p>Password: password</p>
+              <p>Try creating an account or use your existing credentials</p>
             </div>
           </div>
         </CardContent>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,83 +50,14 @@ import {
   Globe,
   Mail,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from 'lucide-react';
 
-// Mock data - replace with actual API calls
-const mockRoles = [
-  {
-    id: '1',
-    name: 'Super Admin',
-    description: 'Full system access with all permissions',
-    type: 'system',
-    userCount: 2,
-    permissions: [
-      'users.create', 'users.read', 'users.update', 'users.delete',
-      'tenants.create', 'tenants.read', 'tenants.update', 'tenants.delete',
-      'roles.create', 'roles.read', 'roles.update', 'roles.delete',
-      'system.settings', 'system.logs', 'system.metrics'
-    ],
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-15T10:30:00Z',
-  },
-  {
-    id: '2',
-    name: 'Tenant Admin',
-    description: 'Full access within tenant scope',
-    type: 'tenant',
-    userCount: 8,
-    permissions: [
-      'users.create', 'users.read', 'users.update', 'users.delete',
-      'projects.create', 'projects.read', 'projects.update', 'projects.delete',
-      'services.create', 'services.read', 'services.update', 'services.delete',
-      'tenant.settings'
-    ],
-    createdAt: '2024-01-02T00:00:00Z',
-    updatedAt: '2024-01-14T15:45:00Z',
-  },
-  {
-    id: '3',
-    name: 'Project Manager',
-    description: 'Manage projects and team members',
-    type: 'custom',
-    userCount: 15,
-    permissions: [
-      'projects.create', 'projects.read', 'projects.update',
-      'users.read', 'users.update',
-      'services.read', 'services.update'
-    ],
-    createdAt: '2024-01-03T00:00:00Z',
-    updatedAt: '2024-01-12T09:15:00Z',
-  },
-  {
-    id: '4',
-    name: 'Developer',
-    description: 'Access to development resources and tools',
-    type: 'custom',
-    userCount: 32,
-    permissions: [
-      'projects.read', 'projects.update',
-      'services.read', 'services.update',
-      'files.create', 'files.read', 'files.update'
-    ],
-    createdAt: '2024-01-04T00:00:00Z',
-    updatedAt: '2024-01-10T11:20:00Z',
-  },
-  {
-    id: '5',
-    name: 'Viewer',
-    description: 'Read-only access to resources',
-    type: 'custom',
-    userCount: 45,
-    permissions: [
-      'users.read', 'projects.read', 'services.read', 'files.read'
-    ],
-    createdAt: '2024-01-05T00:00:00Z',
-    updatedAt: '2024-01-08T14:30:00Z',
-  },
-];
+// Import API hooks
+import { useRoles } from '@/lib/api/hooks';
 
+// Mock data for permissions and user roles (these might not have API endpoints yet)
 const mockPermissions = [
   { id: 'users.create', name: 'Create Users', category: 'User Management', description: 'Create new user accounts' },
   { id: 'users.read', name: 'View Users', category: 'User Management', description: 'View user information' },
@@ -173,9 +104,24 @@ export default function RolesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [activeTab, setActiveTab] = useState('roles');
 
-  const filteredRoles = mockRoles.filter(role => {
+  // Fetch roles data
+  const { data: rolesData, loading: rolesLoading, error: rolesError, refetch } = useRoles();
+
+  const roles = rolesData?.status === 200 ? rolesData.data.roles || [] : [];
+
+  // Refetch when filters change
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [searchQuery, selectedType]);
+
+  useEffect(() => {
+    refetch();
+  }, [currentPage, pageSize, searchQuery, refetch]);
+
+  // Filter roles (client-side filtering)
+  const filteredRoles = roles.filter((role: any) => {
     const matchesSearch = role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         role.description.toLowerCase().includes(searchQuery.toLowerCase());
+                         (role.description && role.description.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesType = selectedType === 'all' || role.type === selectedType;
     
     return matchesSearch && matchesType;
@@ -194,7 +140,7 @@ export default function RolesPage() {
       case 'custom':
         return <Badge className="bg-green-100 text-green-800">Custom</Badge>;
       default:
-        return <Badge variant="outline">{type}</Badge>;
+        return <Badge variant="outline">{type || 'Custom'}</Badge>;
     }
   };
 
@@ -206,10 +152,11 @@ export default function RolesPage() {
     });
   };
 
-  const totalRoles = mockRoles.length;
-  const systemRoles = mockRoles.filter(r => r.type === 'system').length;
-  const customRoles = mockRoles.filter(r => r.type === 'custom').length;
-  const totalUsers = mockRoles.reduce((sum, role) => sum + role.userCount, 0);
+  // Calculate stats from real data
+  const totalRoles = roles.length;
+  const systemRoles = roles.filter((r: any) => r.type === 'system').length;
+  const customRoles = roles.filter((r: any) => r.type === 'custom').length;
+  const totalUsers = roles.reduce((sum: number, role: any) => sum + (role.userCount || 0), 0);
 
   const permissionCategories = [...new Set(mockPermissions.map(p => p.category))];
 
@@ -239,10 +186,19 @@ export default function RolesPage() {
             <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalRoles}</div>
-            <p className="text-xs text-muted-foreground">
-              {systemRoles} system, {customRoles} custom
-            </p>
+            {rolesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalRoles}</div>
+                <p className="text-xs text-muted-foreground">
+                  {systemRoles} system, {customRoles} custom
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -251,10 +207,19 @@ export default function RolesPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalUsers}</div>
-            <p className="text-xs text-muted-foreground">
-              Users with assigned roles
-            </p>
+            {rolesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalUsers}</div>
+                <p className="text-xs text-muted-foreground">
+                  Users with assigned roles
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -348,73 +313,96 @@ export default function RolesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginatedRoles.map((role) => (
-                    <TableRow key={role.id}>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="font-medium">{role.name}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {role.description}
-                          </div>
+                  {rolesLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-6">
+                        <div className="flex items-center justify-center">
+                          <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                          Loading roles...
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        {getRoleTypeBadge(role.type)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Users className="h-4 w-4 text-muted-foreground" />
-                          <span>{role.userCount}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Key className="h-4 w-4 text-muted-foreground" />
-                          <span>{role.permissions.length}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm text-muted-foreground">
-                          {formatDate(role.createdAt)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm text-muted-foreground">
-                          {formatDate(role.updatedAt)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>
-                              <Eye className="mr-2 h-4 w-4" />
-                              View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit Role
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <UserCheck className="mr-2 h-4 w-4" />
-                              Manage Users
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-red-600">
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete Role
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : rolesError ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-6 text-red-600">
+                        Error loading roles: {rolesError.message}
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredRoles.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                        No roles found
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedRoles.map((role: any) => (
+                      <TableRow key={role.id}>
+                        <TableCell>
+                          <div className="space-y-1">
+                            <div className="font-medium">{role.name}</div>
+                            <div className="text-sm text-muted-foreground">
+                              {role.description || 'No description'}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {getRoleTypeBadge(role.type)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                            <span>{role.userCount || 0}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Key className="h-4 w-4 text-muted-foreground" />
+                            <span>{role.permissions ? role.permissions.length : 0}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-sm text-muted-foreground">
+                            {formatDate(role.createdAt)}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-sm text-muted-foreground">
+                            {formatDate(role.updatedAt)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Open menu</span>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuItem>
+                                <Eye className="mr-2 h-4 w-4" />
+                                View Details
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit Role
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                <UserCheck className="mr-2 h-4 w-4" />
+                                Manage Users
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem className="text-red-600">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete Role
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>

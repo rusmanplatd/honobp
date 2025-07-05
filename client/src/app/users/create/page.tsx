@@ -28,22 +28,12 @@ import {
   ArrowLeft,
   AlertCircle,
   Plus,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
 
-// Mock data - replace with actual API calls
-const mockTenants = [
-  { id: '1', name: 'Acme Corporation', domain: 'acme.com' },
-  { id: '2', name: 'TechStart Inc', domain: 'techstart.io' },
-  { id: '3', name: 'Local Business', domain: 'localbiz.com' },
-];
-
-const mockRoles = [
-  { id: '1', name: 'Admin', description: 'Full system access' },
-  { id: '2', name: 'Manager', description: 'Manage users and projects' },
-  { id: '3', name: 'User', description: 'Basic user access' },
-  { id: '4', name: 'Viewer', description: 'Read-only access' },
-];
+// Import API hooks
+import { useTenants, useRoles, useCreateUser } from '@/lib/api/hooks';
 
 interface FormData {
   name: string;
@@ -77,11 +67,19 @@ export default function CreateUserPage() {
     requirePasswordChange: true,
     active: true,
   });
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [newSkill, setNewSkill] = useState('');
 
   const router = useRouter();
+
+  // Fetch data from API
+  const { data: tenantsData, loading: tenantsLoading } = useTenants();
+  const { data: rolesData, loading: rolesLoading } = useRoles();
+  const { mutate: createUser, loading: createLoading } = useCreateUser();
+
+  // Extract data from API responses
+  const tenants = tenantsData?.status === 200 ? tenantsData.data.data || [] : [];
+  const roles = rolesData?.status === 200 ? rolesData.data.roles || [] : [];
 
   const handleInputChange = (field: keyof FormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -130,7 +128,6 @@ export default function CreateUserPage() {
     if (!formData.email.trim()) return 'Email is required';
     if (formData.tenantIds.length === 0) return 'At least one tenant must be selected';
     if (!formData.primaryTenantId) return 'Primary tenant must be selected';
-    if (formData.roleIds.length === 0) return 'At least one role must be selected';
     
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -148,21 +145,27 @@ export default function CreateUserPage() {
       return;
     }
 
-    setLoading(true);
     setError('');
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      console.log('Creating user:', formData);
+      // Prepare data for API
+      const userData = {
+        name: formData.name,
+        email: formData.email,
+        password: 'TempPassword123!', // TODO: Generate secure password or let user set it
+        tenantIds: formData.tenantIds,
+        primaryTenantId: formData.primaryTenantId,
+        roles: formData.roleIds,
+      };
+
+      await createUser(userData);
       router.push('/users?message=User created successfully');
-    } catch (err) {
-      setError('An error occurred while creating the user. Please try again.');
-    } finally {
-      setLoading(false);
+    } catch (err: any) {
+      setError(err.message || 'An error occurred while creating the user. Please try again.');
     }
   };
+
+  const isLoading = tenantsLoading || rolesLoading;
 
   return (
     <div className="space-y-6">
@@ -321,21 +324,30 @@ export default function CreateUserPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  {mockTenants.map((tenant) => (
-                    <div key={tenant.id} className="flex items-center space-x-2">
-                      <Checkbox
-                        id={`tenant-${tenant.id}`}
-                        checked={formData.tenantIds.includes(tenant.id)}
-                        onCheckedChange={() => handleTenantToggle(tenant.id)}
-                      />
-                      <Label htmlFor={`tenant-${tenant.id}`} className="flex-1">
-                        <div className="font-medium">{tenant.name}</div>
-                        <div className="text-sm text-muted-foreground">{tenant.domain}</div>
-                      </Label>
-                    </div>
-                  ))}
-                </div>
+                {isLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {tenants.map((tenant: any) => (
+                      <div key={tenant.id} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`tenant-${tenant.id}`}
+                          checked={formData.tenantIds.includes(tenant.id)}
+                          onCheckedChange={() => handleTenantToggle(tenant.id)}
+                        />
+                        <Label htmlFor={`tenant-${tenant.id}`} className="flex-1">
+                          <div className="font-medium">{tenant.name}</div>
+                          <div className="text-sm text-muted-foreground">{tenant.domain || 'No domain'}</div>
+                        </Label>
+                      </div>
+                    ))}
+                    {tenants.length === 0 && (
+                      <p className="text-sm text-muted-foreground">No tenants available</p>
+                    )}
+                  </div>
+                )}
 
                 {formData.tenantIds.length > 0 && (
                   <div className="space-y-2">
@@ -348,9 +360,9 @@ export default function CreateUserPage() {
                         <SelectValue placeholder="Select primary tenant" />
                       </SelectTrigger>
                       <SelectContent>
-                        {mockTenants
-                          .filter(tenant => formData.tenantIds.includes(tenant.id))
-                          .map((tenant) => (
+                        {tenants
+                          .filter((tenant: any) => formData.tenantIds.includes(tenant.id))
+                          .map((tenant: any) => (
                             <SelectItem key={tenant.id} value={tenant.id}>
                               {tenant.name}
                             </SelectItem>
@@ -374,21 +386,30 @@ export default function CreateUserPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {mockRoles.map((role) => (
-                    <div key={role.id} className="flex items-center space-x-2">
-                      <Checkbox
-                        id={`role-${role.id}`}
-                        checked={formData.roleIds.includes(role.id)}
-                        onCheckedChange={() => handleRoleToggle(role.id)}
-                      />
-                      <Label htmlFor={`role-${role.id}`} className="flex-1">
-                        <div className="font-medium">{role.name}</div>
-                        <div className="text-sm text-muted-foreground">{role.description}</div>
-                      </Label>
-                    </div>
-                  ))}
-                </div>
+                {isLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {roles.map((role: any) => (
+                      <div key={role.id} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`role-${role.id}`}
+                          checked={formData.roleIds.includes(role.id)}
+                          onCheckedChange={() => handleRoleToggle(role.id)}
+                        />
+                        <Label htmlFor={`role-${role.id}`} className="flex-1">
+                          <div className="font-medium">{role.name}</div>
+                          <div className="text-sm text-muted-foreground">{role.description || 'No description'}</div>
+                        </Label>
+                      </div>
+                    ))}
+                    {roles.length === 0 && (
+                      <p className="text-sm text-muted-foreground">No roles available</p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -437,8 +458,15 @@ export default function CreateUserPage() {
           <Button type="button" variant="outline" asChild>
             <Link href="/users">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? 'Creating User...' : 'Create User'}
+          <Button type="submit" disabled={createLoading || isLoading}>
+            {createLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Creating User...
+              </>
+            ) : (
+              'Create User'
+            )}
           </Button>
         </div>
       </form>

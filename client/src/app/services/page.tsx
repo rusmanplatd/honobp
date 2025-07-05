@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,100 +52,12 @@ import {
   Activity,
   Building2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from 'lucide-react';
 
-// Mock data - replace with actual API calls
-const mockServices = [
-  {
-    id: '1',
-    name: 'User Authentication API',
-    description: 'JWT-based authentication service with multi-factor authentication',
-    category: 'Authentication',
-    status: 'active',
-    version: '2.1.0',
-    health: 'healthy',
-    uptime: 99.9,
-    responseTime: 45, // ms
-    requestsPerMinute: 1250,
-    tenant: { id: '1', name: 'Acme Corporation', logo: '/logos/acme.png' },
-    endpoint: 'https://api.acme.com/auth',
-    lastDeployed: '2024-01-15T10:30:00Z',
-    dependencies: ['Redis Cache', 'PostgreSQL'],
-    tags: ['auth', 'jwt', 'mfa'],
-    resources: {
-      cpu: 35, // percentage
-      memory: 512, // MB
-      storage: 2.1, // GB
-    },
-  },
-  {
-    id: '2',
-    name: 'Payment Processing',
-    description: 'Secure payment processing with multiple payment providers',
-    category: 'Financial',
-    status: 'active',
-    version: '1.8.2',
-    health: 'healthy',
-    uptime: 99.8,
-    responseTime: 120,
-    requestsPerMinute: 850,
-    tenant: { id: '2', name: 'TechStart Inc', logo: '/logos/techstart.png' },
-    endpoint: 'https://api.techstart.io/payments',
-    lastDeployed: '2024-01-14T15:45:00Z',
-    dependencies: ['Stripe API', 'PayPal SDK'],
-    tags: ['payment', 'stripe', 'paypal'],
-    resources: {
-      cpu: 28,
-      memory: 768,
-      storage: 1.5,
-    },
-  },
-  {
-    id: '3',
-    name: 'Email Service',
-    description: 'Transactional email service with template management',
-    category: 'Communication',
-    status: 'maintenance',
-    version: '1.5.1',
-    health: 'warning',
-    uptime: 98.5,
-    responseTime: 200,
-    requestsPerMinute: 320,
-    tenant: { id: '3', name: 'Local Business', logo: '/logos/localbiz.png' },
-    endpoint: 'https://api.localbiz.com/email',
-    lastDeployed: '2024-01-10T09:15:00Z',
-    dependencies: ['SendGrid API', 'Template Engine'],
-    tags: ['email', 'sendgrid', 'templates'],
-    resources: {
-      cpu: 15,
-      memory: 256,
-      storage: 0.8,
-    },
-  },
-  {
-    id: '4',
-    name: 'File Storage API',
-    description: 'Secure file upload and management service',
-    category: 'Storage',
-    status: 'inactive',
-    version: '1.2.0',
-    health: 'critical',
-    uptime: 95.2,
-    responseTime: 0,
-    requestsPerMinute: 0,
-    tenant: { id: '1', name: 'Acme Corporation', logo: '/logos/acme.png' },
-    endpoint: 'https://api.acme.com/files',
-    lastDeployed: '2024-01-05T14:20:00Z',
-    dependencies: ['AWS S3', 'CDN'],
-    tags: ['storage', 'aws', 's3'],
-    resources: {
-      cpu: 0,
-      memory: 0,
-      storage: 15.2,
-    },
-  },
-];
+// Import API hooks
+import { useServices } from '@/lib/api/hooks';
 
 const categories = [
   'All Categories',
@@ -166,10 +78,24 @@ export default function ServicesPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const filteredServices = mockServices.filter(service => {
+  // Fetch services data
+  const { data: servicesData, loading: servicesLoading, error: servicesError, refetch } = useServices();
+
+  const services = servicesData?.status === 200 ? servicesData.data.data || [] : [];
+
+  // Refetch when filters change
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [searchQuery, selectedCategory, selectedStatus, selectedHealth]);
+
+  useEffect(() => {
+    refetch();
+  }, [currentPage, pageSize, searchQuery, refetch]);
+
+  // Filter services (client-side filtering)
+  const filteredServices = services.filter((service: any) => {
     const matchesSearch = service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         service.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         service.tenant.name.toLowerCase().includes(searchQuery.toLowerCase());
+                         (service.description && service.description.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesCategory = selectedCategory === 'All Categories' || service.category === selectedCategory;
     const matchesStatus = selectedStatus === 'all' || service.status === selectedStatus;
     const matchesHealth = selectedHealth === 'all' || service.health === selectedHealth;
@@ -192,7 +118,7 @@ export default function ServicesPage() {
       case 'deploying':
         return <Badge className="bg-blue-100 text-blue-800"><Activity className="w-3 h-3 mr-1" />Deploying</Badge>;
       default:
-        return <Badge variant="secondary">{status}</Badge>;
+        return <Badge variant="secondary">{status || 'Unknown'}</Badge>;
     }
   };
 
@@ -205,7 +131,7 @@ export default function ServicesPage() {
       case 'critical':
         return <Badge className="bg-red-100 text-red-800"><XCircle className="w-3 h-3 mr-1" />Critical</Badge>;
       default:
-        return <Badge variant="outline">{health}</Badge>;
+        return <Badge variant="outline">{health || 'Unknown'}</Badge>;
     }
   };
 
@@ -219,11 +145,13 @@ export default function ServicesPage() {
     });
   };
 
-  const totalServices = mockServices.length;
-  const activeServices = mockServices.filter(s => s.status === 'active').length;
-  const healthyServices = mockServices.filter(s => s.health === 'healthy').length;
-  const avgResponseTime = mockServices.reduce((sum, service) => sum + service.responseTime, 0) / mockServices.length;
-  const totalRequests = mockServices.reduce((sum, service) => sum + service.requestsPerMinute, 0);
+  // Calculate stats from real data
+  const totalServices = services.length;
+  const activeServices = services.filter((s: any) => s.status === 'active').length;
+  const healthyServices = services.filter((s: any) => s.health === 'healthy').length;
+  const avgResponseTime = services.length > 0 ? services.reduce((sum: number, service: any) => sum + (service.responseTime || 0), 0) / services.length : 0;
+  const totalRequests = services.reduce((sum: number, service: any) => sum + (service.requestsPerMinute || 0), 0);
+  const avgUptime = services.length > 0 ? services.reduce((sum: number, service: any) => sum + (service.uptime || 0), 0) / services.length : 0;
 
   return (
     <div className="space-y-6">
@@ -251,10 +179,19 @@ export default function ServicesPage() {
             <Server className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalServices}</div>
-            <p className="text-xs text-muted-foreground">
-              {activeServices} active
-            </p>
+            {servicesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalServices}</div>
+                <p className="text-xs text-muted-foreground">
+                  {activeServices} active
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -263,10 +200,19 @@ export default function ServicesPage() {
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{healthyServices}/{totalServices}</div>
-            <p className="text-xs text-muted-foreground">
-              {Math.round((healthyServices / totalServices) * 100)}% healthy
-            </p>
+            {servicesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{healthyServices}/{totalServices}</div>
+                <p className="text-xs text-muted-foreground">
+                  {totalServices > 0 ? Math.round((healthyServices / totalServices) * 100) : 0}% healthy
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -275,10 +221,19 @@ export default function ServicesPage() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{Math.round(avgResponseTime)}ms</div>
-            <p className="text-xs text-muted-foreground">
-              Average response time
-            </p>
+            {servicesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{Math.round(avgResponseTime)}ms</div>
+                <p className="text-xs text-muted-foreground">
+                  Average response time
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -287,10 +242,19 @@ export default function ServicesPage() {
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalRequests.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">
-              Requests per minute
-            </p>
+            {servicesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalRequests.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground">
+                  Requests per minute
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -299,12 +263,21 @@ export default function ServicesPage() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {(mockServices.reduce((sum, s) => sum + s.uptime, 0) / mockServices.length).toFixed(1)}%
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Average uptime
-            </p>
+            {servicesLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">
+                  {avgUptime.toFixed(1)}%
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Average uptime
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -390,140 +363,165 @@ export default function ServicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedServices.map((service) => (
-                <TableRow key={service.id}>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <div className="font-medium">{service.name}</div>
-                      <div className="text-sm text-muted-foreground line-clamp-2">
-                        {service.description}
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Badge variant="outline" className="text-xs">
-                          {service.category}
-                        </Badge>
-                        <div className="flex flex-wrap gap-1">
-                          {service.tags.map((tag) => (
-                            <Badge key={tag} variant="outline" className="text-xs">
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
+              {servicesLoading ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-6">
+                    <div className="flex items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                      Loading services...
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(service.status)}
-                  </TableCell>
-                  <TableCell>
-                    {getHealthBadge(service.health)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <div className="text-sm">
-                        <span className="font-medium">{service.responseTime}ms</span>
-                        <span className="text-muted-foreground"> avg</span>
-                      </div>
-                      <div className="text-sm">
-                        <span className="font-medium">{service.requestsPerMinute}</span>
-                        <span className="text-muted-foreground"> req/min</span>
-                      </div>
-                      <div className="text-sm">
-                        <span className="font-medium">{service.uptime}%</span>
-                        <span className="text-muted-foreground"> uptime</span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <div className="text-sm">
-                        <span className="text-muted-foreground">CPU:</span> {service.resources.cpu}%
-                      </div>
-                      <div className="text-sm">
-                        <span className="text-muted-foreground">Memory:</span> {service.resources.memory}MB
-                      </div>
-                      <div className="text-sm">
-                        <span className="text-muted-foreground">Storage:</span> {service.resources.storage}GB
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center space-x-2">
-                      <Avatar className="h-6 w-6">
-                        <AvatarImage src={service.tenant.logo} alt={service.tenant.name} />
-                        <AvatarFallback>
-                          <Building2 className="h-3 w-3" />
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm">{service.tenant.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm font-mono">{service.version}</div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm text-muted-foreground">
-                      {formatDate(service.lastDeployed)}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                          <span className="sr-only">Open menu</span>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem>
-                          <Eye className="mr-2 h-4 w-4" />
-                          View Details
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Settings className="mr-2 h-4 w-4" />
-                          Configure
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Activity className="mr-2 h-4 w-4" />
-                          View Logs
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        {service.status === 'active' ? (
-                          <DropdownMenuItem>
-                            <Pause className="mr-2 h-4 w-4" />
-                            Stop Service
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem>
-                            <Play className="mr-2 h-4 w-4" />
-                            Start Service
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-red-600">
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Delete Service
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : servicesError ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-6 text-red-600">
+                    Error loading services: {servicesError.message}
+                  </TableCell>
+                </TableRow>
+              ) : filteredServices.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-6 text-muted-foreground">
+                    No services found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedServices.map((service: any) => (
+                  <TableRow key={service.id}>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <div className="font-medium">{service.name}</div>
+                        <div className="text-sm text-muted-foreground line-clamp-2">
+                          {service.description || 'No description'}
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Badge variant="outline" className="text-xs">
+                            {service.category || 'General'}
+                          </Badge>
+                          <div className="flex flex-wrap gap-1">
+                            {service.tags && service.tags.map((tag: string) => (
+                              <Badge key={tag} variant="outline" className="text-xs">
+                                {tag}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {getStatusBadge(service.status)}
+                    </TableCell>
+                    <TableCell>
+                      {getHealthBadge(service.health)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <div className="text-sm">
+                          <span className="font-medium">{service.responseTime || 0}ms</span>
+                          <span className="text-muted-foreground"> avg</span>
+                        </div>
+                        <div className="text-sm">
+                          <span className="font-medium">{service.requestsPerMinute || 0}</span>
+                          <span className="text-muted-foreground"> req/min</span>
+                        </div>
+                        <div className="text-sm">
+                          <span className="font-medium">{service.uptime || 0}%</span>
+                          <span className="text-muted-foreground"> uptime</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <div className="text-sm">
+                          <span className="text-muted-foreground">CPU:</span> {service.resources?.cpu || 0}%
+                        </div>
+                        <div className="text-sm">
+                          <span className="text-muted-foreground">Memory:</span> {service.resources?.memory || 0}MB
+                        </div>
+                        <div className="text-sm">
+                          <span className="text-muted-foreground">Storage:</span> {service.resources?.storage || 0}GB
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center space-x-2">
+                        <Avatar className="h-6 w-6">
+                          <AvatarImage src={service.tenant?.logoUrl} alt={service.tenant?.name} />
+                          <AvatarFallback>
+                            <Building2 className="h-3 w-3" />
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm">{service.tenant?.name || 'No tenant'}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm font-mono">{service.version || '1.0.0'}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm text-muted-foreground">
+                        {service.lastDeployed ? formatDate(service.lastDeployed) : formatDate(service.updatedAt)}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuItem>
+                            <Eye className="mr-2 h-4 w-4" />
+                            View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Settings className="mr-2 h-4 w-4" />
+                            Configure
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Activity className="mr-2 h-4 w-4" />
+                            View Logs
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {service.status === 'active' ? (
+                            <DropdownMenuItem>
+                              <Pause className="mr-2 h-4 w-4" />
+                              Stop Service
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem>
+                              <Play className="mr-2 h-4 w-4" />
+                              Start Service
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-red-600">
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Service
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
 
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">
             <div className="text-sm text-muted-foreground">
-              Showing {startIndex + 1} to {Math.min(startIndex + pageSize, filteredServices.length)} of {filteredServices.length} services
+              {servicesLoading ? 'Loading...' : (
+                `Showing ${startIndex + 1} to ${Math.min(startIndex + pageSize, filteredServices.length)} of ${filteredServices.length} services`
+              )}
             </div>
             <div className="flex items-center space-x-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
+                disabled={currentPage === 1 || servicesLoading}
               >
                 <ChevronLeft className="h-4 w-4" />
                 Previous
@@ -548,7 +546,7 @@ export default function ServicesPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
+                disabled={currentPage === totalPages || servicesLoading}
               >
                 Next
                 <ChevronRight className="h-4 w-4" />

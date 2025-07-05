@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRegister } from '@/lib/api/hooks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
-import { Eye, EyeOff, Mail, Lock, User, AlertCircle, Github, Chrome, Building2 } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, AlertCircle, Github, Chrome, Building2, Loader2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 
 export default function RegisterPage() {
@@ -23,10 +24,10 @@ export default function RegisterPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [passwordStrength, setPasswordStrength] = useState(0);
   
+  const { register, loading } = useRegister();
   const router = useRouter();
 
   const calculatePasswordStrength = (password: string) => {
@@ -83,24 +84,35 @@ export default function RegisterPage() {
       return;
     }
 
-    setLoading(true);
     setError('');
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // Mock successful registration
-      console.log('Registration data:', formData);
-      router.push('/login?message=Registration successful! Please sign in.');
-    } catch (err) {
-      setError('An error occurred during registration. Please try again.');
-    } finally {
-      setLoading(false);
+      const response = await register({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        tenantName: formData.tenantName
+      });
+
+      if (response) {
+        router.push('/login?message=Registration successful! Please sign in.');
+      } else {
+        setError('Registration failed. Please try again.');
+      }
+    } catch (err: any) {
+      console.error('Registration error:', err);
+      if (err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (err.message) {
+        setError(err.message);
+      } else {
+        setError('An error occurred during registration. Please try again.');
+      }
     }
   };
 
   const handleSSOLogin = (provider: string) => {
+    // TODO: Implement SSO registration with real endpoints
     console.log(`Registering with ${provider}`);
   };
 
@@ -134,6 +146,7 @@ export default function RegisterPage() {
                   onChange={(e) => handleInputChange('name', e.target.value)}
                   className="pl-10"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -150,6 +163,7 @@ export default function RegisterPage() {
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   className="pl-10"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -166,6 +180,7 @@ export default function RegisterPage() {
                   onChange={(e) => handleInputChange('tenantName', e.target.value)}
                   className="pl-10"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -182,6 +197,7 @@ export default function RegisterPage() {
                   onChange={(e) => handleInputChange('password', e.target.value)}
                   className="pl-10 pr-10"
                   required
+                  disabled={loading}
                 />
                 <Button
                   type="button"
@@ -189,6 +205,7 @@ export default function RegisterPage() {
                   size="sm"
                   className="absolute right-1 top-1 h-8 w-8 p-0"
                   onClick={() => setShowPassword(!showPassword)}
+                  disabled={loading}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -227,6 +244,7 @@ export default function RegisterPage() {
                   onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
                   className="pl-10 pr-10"
                   required
+                  disabled={loading}
                 />
                 <Button
                   type="button"
@@ -234,6 +252,7 @@ export default function RegisterPage() {
                   size="sm"
                   className="absolute right-1 top-1 h-8 w-8 p-0"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  disabled={loading}
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -249,6 +268,7 @@ export default function RegisterPage() {
                 id="terms"
                 checked={formData.acceptTerms}
                 onCheckedChange={(checked) => handleInputChange('acceptTerms', checked as boolean)}
+                disabled={loading}
               />
               <Label htmlFor="terms" className="text-sm">
                 I agree to the{' '}
@@ -263,7 +283,14 @@ export default function RegisterPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Creating account...' : 'Create account'}
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating account...
+                </>
+              ) : (
+                'Create account'
+              )}
             </Button>
           </form>
 
@@ -283,6 +310,7 @@ export default function RegisterPage() {
               variant="outline"
               onClick={() => handleSSOLogin('google')}
               className="w-full"
+              disabled={loading}
             >
               <Chrome className="mr-2 h-4 w-4" />
               Google
@@ -291,6 +319,7 @@ export default function RegisterPage() {
               variant="outline"
               onClick={() => handleSSOLogin('github')}
               className="w-full"
+              disabled={loading}
             >
               <Github className="mr-2 h-4 w-4" />
               GitHub

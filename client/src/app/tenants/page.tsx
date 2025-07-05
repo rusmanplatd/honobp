@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,72 +49,14 @@ import {
   TrendingDown,
   ArrowUpRight,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from 'lucide-react';
 
-// Mock data - replace with actual API calls
-const mockTenants = [
-  {
-    id: '1',
-    name: 'Acme Corporation',
-    domain: 'acme.com',
-    logo: '/logos/acme.png',
-    tier: 'Enterprise',
-    status: 'active',
-    userCount: 245,
-    projectCount: 12,
-    storageUsed: 15.2, // GB
-    storageLimit: 100, // GB
-    createdAt: '2024-01-01T00:00:00Z',
-    lastActivity: '2024-01-15T10:30:00Z',
-    features: ['sso', 'advanced_analytics', 'custom_branding'],
-    billing: {
-      plan: 'Enterprise',
-      mrr: 2999,
-      nextBilling: '2024-02-01',
-    },
-  },
-  {
-    id: '2',
-    name: 'TechStart Inc',
-    domain: 'techstart.io',
-    logo: '/logos/techstart.png',
-    tier: 'Professional',
-    status: 'active',
-    userCount: 89,
-    projectCount: 8,
-    storageUsed: 8.7,
-    storageLimit: 50,
-    createdAt: '2024-01-05T00:00:00Z',
-    lastActivity: '2024-01-14T15:45:00Z',
-    features: ['sso', 'api_access'],
-    billing: {
-      plan: 'Professional',
-      mrr: 999,
-      nextBilling: '2024-02-05',
-    },
-  },
-  {
-    id: '3',
-    name: 'Local Business',
-    domain: 'localbiz.com',
-    logo: '/logos/localbiz.png',
-    tier: 'Basic',
-    status: 'trial',
-    userCount: 12,
-    projectCount: 3,
-    storageUsed: 1.2,
-    storageLimit: 10,
-    createdAt: '2024-01-10T00:00:00Z',
-    lastActivity: '2024-01-12T09:15:00Z',
-    features: ['basic_features'],
-    billing: {
-      plan: 'Basic Trial',
-      mrr: 0,
-      nextBilling: '2024-02-10',
-    },
-  },
-];
+// Import API hooks
+import { useTenants } from '@/lib/api/hooks';
+
+
 
 export default function TenantsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -123,18 +65,31 @@ export default function TenantsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const filteredTenants = mockTenants.filter(tenant => {
+  // Fetch tenants data
+  const { data: tenantsData, loading: tenantsLoading, error: tenantsError, refetch } = useTenants();
+
+  const tenants = tenantsData?.status === 200 ? tenantsData.data.data || [] : [];
+
+  // Refetch when search query changes
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when search changes
+  }, [searchQuery, selectedTier, selectedStatus]);
+
+  useEffect(() => {
+    refetch();
+  }, [currentPage, pageSize, searchQuery, refetch]);
+
+  // Filter tenants by tier and status (client-side filtering)
+  const filteredTenants = tenants.filter((tenant: any) => {
     const matchesSearch = tenant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         tenant.domain.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesTier = selectedTier === 'all' || tenant.tier.toLowerCase() === selectedTier;
+                         (tenant.domain && tenant.domain.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesTier = selectedTier === 'all' || 
+                       (tenant.tier && tenant.tier.toLowerCase() === selectedTier) ||
+                       (tenant.plan && tenant.plan.toLowerCase() === selectedTier);
     const matchesStatus = selectedStatus === 'all' || tenant.status === selectedStatus;
     
     return matchesSearch && matchesTier && matchesStatus;
   });
-
-  const totalPages = Math.ceil(filteredTenants.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
-  const paginatedTenants = filteredTenants.slice(startIndex, startIndex + pageSize);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -183,10 +138,11 @@ export default function TenantsPage() {
     return formatDate(dateString);
   };
 
-  const totalRevenue = mockTenants.reduce((sum, tenant) => sum + tenant.billing.mrr, 0);
-  const activeTenants = mockTenants.filter(t => t.status === 'active').length;
-  const trialTenants = mockTenants.filter(t => t.status === 'trial').length;
-  const totalUsers = mockTenants.reduce((sum, tenant) => sum + tenant.userCount, 0);
+  // Calculate stats from real data
+  const totalTenants = tenants.length;
+  const activeTenants = tenants.filter((t: any) => t.status === 'active').length;
+  const trialTenants = tenants.filter((t: any) => t.status === 'trial').length;
+  const totalUsers = tenants.reduce((sum: number, tenant: any) => sum + (tenant.userCount || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -220,7 +176,14 @@ export default function TenantsPage() {
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{mockTenants.length}</div>
+            {tenantsLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <div className="text-2xl font-bold">{totalTenants}</div>
+            )}
             <p className="text-xs text-muted-foreground">
               <TrendingUp className="inline mr-1 h-3 w-3 text-green-500" />
               +2 this month
@@ -233,10 +196,19 @@ export default function TenantsPage() {
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{activeTenants}</div>
-            <p className="text-xs text-muted-foreground">
-              {Math.round((activeTenants / mockTenants.length) * 100)}% of total
-            </p>
+            {tenantsLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{activeTenants}</div>
+                <p className="text-xs text-muted-foreground">
+                  {totalTenants > 0 ? Math.round((activeTenants / totalTenants) * 100) : 0}% of total
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -245,9 +217,9 @@ export default function TenantsPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">$0</div>
             <p className="text-xs text-muted-foreground">
-              +15% from last month
+              Billing data not available
             </p>
           </CardContent>
         </Card>
@@ -257,10 +229,19 @@ export default function TenantsPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalUsers.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">
-              Across all tenants
-            </p>
+            {tenantsLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading...</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalUsers.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground">
+                  Across all tenants
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
