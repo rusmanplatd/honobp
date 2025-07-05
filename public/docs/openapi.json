@@ -9040,7 +9040,7 @@
           "Roles"
         ],
         "summary": "Delete role",
-        "description": "Deletes an existing role",
+        "description": "Deletes a role",
         "security": [
           {
             "bearerAuth": []
@@ -9079,8 +9079,8 @@
               }
             }
           },
-          "404": {
-            "description": "Role not found",
+          "400": {
+            "description": "Cannot delete role",
             "content": {
               "application/json": {
                 "schema": {
@@ -9097,8 +9097,8 @@
               }
             }
           },
-          "500": {
-            "description": "Server error",
+          "404": {
+            "description": "Role not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -9124,7 +9124,7 @@
           "Roles"
         ],
         "summary": "Get role permissions",
-        "description": "Returns all permissions for a specific role",
+        "description": "Returns all permissions for a role",
         "security": [
           {
             "bearerAuth": []
@@ -9142,7 +9142,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Permissions retrieved successfully",
+            "description": "Role permissions retrieved successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -9238,509 +9238,6 @@
         "tags": [
           "Roles"
         ],
-        "summary": "Bulk add permissions to role",
-        "description": "Adds multiple permissions to a role in a single operation",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "permissionIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "permissionIds"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Permissions added successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "created": {
-                      "type": "number"
-                    },
-                    "failed": {
-                      "type": "number"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "created",
-                    "failed"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/template": {
-      "post": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Create role from template",
-        "description": "Creates a new role based on a template",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "templateName": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "roleName": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 50
-                  },
-                  "description": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "templateName",
-                  "roleName"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Role created from template successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "role": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "createdBy": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "updatedBy": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "inheritsFrom": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "role"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or template not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/{id}/inherited-roles": {
-      "get": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Get inherited roles",
-        "description": "Returns roles that this role inherits from",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Inherited roles retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "roles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 100
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "updatedBy": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "permissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "inheritsFrom": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "roles"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/{id}/inheriting-roles": {
-      "get": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Get roles inheriting from this role",
-        "description": "Returns roles that inherit from this role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Inheriting roles retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "roles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 100
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "updatedBy": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "permissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "inheritsFrom": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "roles"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/{id}/permissions/{permissionId}": {
-      "post": {
-        "tags": [
-          "Roles"
-        ],
         "summary": "Add permission to role",
         "description": "Adds a permission to a role",
         "security": [
@@ -9756,19 +9253,28 @@
             "required": true,
             "name": "id",
             "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "permissionId",
-            "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permissionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "permissionId"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Permission added successfully",
+            "description": "Permission added to role successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -9790,7 +9296,7 @@
             }
           },
           "400": {
-            "description": "Invalid input or permission already exists",
+            "description": "Invalid input or permission already assigned",
             "content": {
               "application/json": {
                 "schema": {
@@ -9846,19 +9352,28 @@
             "required": true,
             "name": "id",
             "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "permissionId",
-            "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permissionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "permissionId"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Permission removed successfully",
+            "description": "Permission removed from role successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -9879,338 +9394,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid input or permission not assigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "404": {
             "description": "Role or permission not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/hierarchy": {
-      "get": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Get role hierarchy",
-        "description": "Returns the complete role hierarchy",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role hierarchy retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "hierarchy": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/RoleHierarchy"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "hierarchy"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/hierarchy/diagram": {
-      "get": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Get role hierarchy diagram",
-        "description": "Returns a visual diagram of the role hierarchy",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role hierarchy diagram retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "diagram": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "diagram"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/with-inheritance": {
-      "get": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Get roles with inheritance details",
-        "description": "Returns all roles with their inheritance and permission details",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Roles with inheritance retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "roles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "number"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "directPermissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "inheritedPermissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "allPermissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "inheritsFrom": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "directPermissions",
-                          "inheritedPermissions",
-                          "allPermissions",
-                          "inheritsFrom"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "roles"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/roles/bulk": {
-      "post": {
-        "tags": [
-          "Roles"
-        ],
-        "summary": "Bulk create roles",
-        "description": "Creates multiple roles in a single operation",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "roles": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 50
-                        },
-                        "description": {
-                          "type": "string"
-                        },
-                        "inheritsFrom": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "roles"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Roles created successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "created": {
-                      "type": "number"
-                    },
-                    "failed": {
-                      "type": "number"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "created",
-                    "failed"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
             "content": {
               "application/json": {
                 "schema": {
@@ -14113,487 +13316,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/tenant-role-templates/": {
-      "get": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Get all role templates",
-        "description": "Returns a list of all tenant role templates",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of role templates",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "Id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "permissions": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "isDefault": {
-                            "type": "boolean"
-                          },
-                          "isInheritable": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "Id",
-                          "name",
-                          "description",
-                          "permissions",
-                          "isDefault",
-                          "isInheritable",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Create new role template",
-        "description": "Creates a new role template",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 100
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "permissions": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "isDefault": {
-                    "type": "boolean"
-                  },
-                  "isInheritable": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "name",
-                  "permissions"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Role template created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "Id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "isDefault": {
-                          "type": "boolean"
-                        },
-                        "isInheritable": {
-                          "type": "boolean"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "Id",
-                        "name",
-                        "description",
-                        "permissions",
-                        "isDefault",
-                        "isInheritable",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthorized"
-          }
-        }
-      }
-    },
-    "/api/tenant-role-templates/{id}": {
-      "get": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Get role template by ID",
-        "description": "Returns a single role template by ID",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role template details",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "Id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "isDefault": {
-                          "type": "boolean"
-                        },
-                        "isInheritable": {
-                          "type": "boolean"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "Id",
-                        "name",
-                        "description",
-                        "permissions",
-                        "isDefault",
-                        "isInheritable",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role template not found"
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Update role template",
-        "description": "Updates an existing role template",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 100
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "permissions": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "isDefault": {
-                    "type": "boolean"
-                  },
-                  "isInheritable": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Role template updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "Id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "isDefault": {
-                          "type": "boolean"
-                        },
-                        "isInheritable": {
-                          "type": "boolean"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "Id",
-                        "name",
-                        "description",
-                        "permissions",
-                        "isDefault",
-                        "isInheritable",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role template not found"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Tenant Role Templates"
-        ],
-        "summary": "Delete role template",
-        "description": "Deletes an existing role template",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Role template deleted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Role template not found"
           }
         }
       }
@@ -21261,1082 +19983,6 @@
         }
       }
     },
-    "/api/permission-policies/": {
-      "get": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Get all policies",
-        "description": "Returns all permission policies for the current tenant",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Policies retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "priority": {
-                            "type": "number"
-                          },
-                          "rules": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "resource": {
-                                  "type": "string"
-                                },
-                                "action": {
-                                  "type": "string"
-                                },
-                                "effect": {
-                                  "type": "string",
-                                  "enum": [
-                                    "allow",
-                                    "deny"
-                                  ]
-                                },
-                                "condition": {
-                                  "type": "object",
-                                  "additionalProperties": {
-                                    "nullable": true
-                                  }
-                                }
-                              },
-                              "required": [
-                                "resource",
-                                "action",
-                                "effect"
-                              ]
-                            }
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "tenantId",
-                          "name",
-                          "description",
-                          "active",
-                          "priority",
-                          "rules",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Create policy",
-        "description": "Create a new permission policy",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 100
-                  },
-                  "tenantId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "priority": {
-                    "type": "number"
-                  },
-                  "rules": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "resource": {
-                          "type": "string"
-                        },
-                        "action": {
-                          "type": "string"
-                        },
-                        "effect": {
-                          "type": "string",
-                          "enum": [
-                            "allow",
-                            "deny"
-                          ]
-                        },
-                        "condition": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "nullable": true
-                          }
-                        }
-                      },
-                      "required": [
-                        "resource",
-                        "action",
-                        "effect"
-                      ]
-                    },
-                    "minItems": 1
-                  }
-                },
-                "required": [
-                  "name",
-                  "rules"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Policy created successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "active": {
-                          "type": "boolean"
-                        },
-                        "priority": {
-                          "type": "number"
-                        },
-                        "rules": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "resource": {
-                                "type": "string"
-                              },
-                              "action": {
-                                "type": "string"
-                              },
-                              "effect": {
-                                "type": "string",
-                                "enum": [
-                                  "allow",
-                                  "deny"
-                                ]
-                              },
-                              "condition": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              }
-                            },
-                            "required": [
-                              "resource",
-                              "action",
-                              "effect"
-                            ]
-                          }
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "tenantId",
-                        "name",
-                        "description",
-                        "active",
-                        "priority",
-                        "rules",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/permission-policies/{id}": {
-      "get": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Get policy by ID",
-        "description": "Returns a specific permission policy by its ID",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Policy retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "active": {
-                          "type": "boolean"
-                        },
-                        "priority": {
-                          "type": "number"
-                        },
-                        "rules": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "resource": {
-                                "type": "string"
-                              },
-                              "action": {
-                                "type": "string"
-                              },
-                              "effect": {
-                                "type": "string",
-                                "enum": [
-                                  "allow",
-                                  "deny"
-                                ]
-                              },
-                              "condition": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              }
-                            },
-                            "required": [
-                              "resource",
-                              "action",
-                              "effect"
-                            ]
-                          }
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "tenantId",
-                        "name",
-                        "description",
-                        "active",
-                        "priority",
-                        "rules",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Policy not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Update policy",
-        "description": "Update an existing permission policy",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 100
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "active": {
-                    "type": "boolean"
-                  },
-                  "priority": {
-                    "type": "number"
-                  },
-                  "rules": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "resource": {
-                          "type": "string"
-                        },
-                        "action": {
-                          "type": "string"
-                        },
-                        "effect": {
-                          "type": "string",
-                          "enum": [
-                            "allow",
-                            "deny"
-                          ]
-                        },
-                        "condition": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "nullable": true
-                          }
-                        }
-                      },
-                      "required": [
-                        "resource",
-                        "action",
-                        "effect"
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy updated successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true,
-                          "minLength": 26,
-                          "maxLength": 26
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "active": {
-                          "type": "boolean"
-                        },
-                        "priority": {
-                          "type": "number"
-                        },
-                        "rules": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "resource": {
-                                "type": "string"
-                              },
-                              "action": {
-                                "type": "string"
-                              },
-                              "effect": {
-                                "type": "string",
-                                "enum": [
-                                  "allow",
-                                  "deny"
-                                ]
-                              },
-                              "condition": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              }
-                            },
-                            "required": [
-                              "resource",
-                              "action",
-                              "effect"
-                            ]
-                          }
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "tenantId",
-                        "name",
-                        "description",
-                        "active",
-                        "priority",
-                        "rules",
-                        "createdAt",
-                        "updatedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Policy not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Delete policy",
-        "description": "Delete a permission policy",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Policy deleted successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Policy not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/permission-policies/assign": {
-      "post": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Assign policy to role",
-        "description": "Assign a permission policy to a role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "roleId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26
-                  },
-                  "policyId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26
-                  }
-                },
-                "required": [
-                  "roleId",
-                  "policyId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy assigned successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/permission-policies/remove": {
-      "post": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Remove policy from role",
-        "description": "Remove a permission policy from a role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "roleId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26
-                  },
-                  "policyId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26
-                  }
-                },
-                "required": [
-                  "roleId",
-                  "policyId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy removed successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/permission-policies/role/{roleId}": {
-      "get": {
-        "tags": [
-          "Permission Policies"
-        ],
-        "summary": "Get policies by role ID",
-        "description": "Returns all policies assigned to a specific role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roleId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Policies retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "nullable": true,
-                            "minLength": 26,
-                            "maxLength": 26
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "priority": {
-                            "type": "number"
-                          },
-                          "rules": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "resource": {
-                                  "type": "string"
-                                },
-                                "action": {
-                                  "type": "string"
-                                },
-                                "effect": {
-                                  "type": "string",
-                                  "enum": [
-                                    "allow",
-                                    "deny"
-                                  ]
-                                },
-                                "condition": {
-                                  "type": "object",
-                                  "additionalProperties": {
-                                    "nullable": true
-                                  }
-                                }
-                              },
-                              "required": [
-                                "resource",
-                                "action",
-                                "effect"
-                              ]
-                            }
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "tenantId",
-                          "name",
-                          "description",
-                          "active",
-                          "priority",
-                          "rules",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/webauthn/register/options": {
       "post": {
         "tags": [
@@ -22378,15 +20024,24 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "options": {
-                      "nullable": true
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "options": {
+                          "nullable": true
+                        }
+                      }
                     },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "success"
+                    "success",
+                    "data"
                   ]
                 }
               }
@@ -22402,13 +20057,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22424,13 +20093,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22483,16 +20166,30 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "credential": {
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
                       "type": "string"
                     },
-                    "credential": {
-                      "nullable": true
+                    "requestId": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22508,13 +20205,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22546,15 +20257,24 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "options": {
-                      "nullable": true
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "options": {
+                          "nullable": true
+                        }
+                      }
                     },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "success"
+                    "success",
+                    "data"
                   ]
                 }
               }
@@ -22595,16 +20315,30 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
                       "type": "string"
                     },
-                    "userId": {
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22620,13 +20354,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22658,32 +20406,46 @@
                     "success": {
                       "type": "boolean"
                     },
-                    "credentials": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "Id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string"
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "credentials": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "createdAt"
+                            ]
                           }
-                        },
-                        "required": [
-                          "Id",
-                          "name",
-                          "createdAt"
-                        ]
-                      }
+                        }
+                      },
+                      "required": [
+                        "credentials"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "credentials"
+                    "data"
                   ]
                 }
               }
@@ -22715,13 +20477,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22737,13 +20513,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22795,13 +20585,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -22817,13 +20621,27 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ]
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "success",
-                    "message"
+                    "data"
                   ]
                 }
               }
@@ -26263,651 +24081,6 @@
         }
       }
     },
-    "/api/permission-groups/": {
-      "get": {
-        "tags": [
-          "Permission Groups"
-        ],
-        "summary": "Get all permission groups",
-        "description": "Returns a list of all permission groups",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of permission groups",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "Id": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string",
-                        "nullable": true
-                      },
-                      "tenantId": {
-                        "type": "string",
-                        "nullable": true
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "nullable": true,
-                        "format": "date-time"
-                      }
-                    },
-                    "required": [
-                      "Id",
-                      "name",
-                      "description",
-                      "tenantId",
-                      "createdAt",
-                      "updatedAt"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Permission Groups"
-        ],
-        "summary": "Create permission group",
-        "description": "Creates a new permission group",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 100
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "permissions": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "name"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Permission group created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "group": {
-                      "type": "object",
-                      "properties": {
-                        "Id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "nullable": true,
-                          "format": "date-time"
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "Id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string",
-                                "nullable": true
-                              }
-                            },
-                            "required": [
-                              "Id",
-                              "name",
-                              "description"
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "Id",
-                        "name",
-                        "description",
-                        "tenantId",
-                        "createdAt",
-                        "updatedAt",
-                        "permissions"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message",
-                    "group"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/permission-groups/{id}": {
-      "get": {
-        "tags": [
-          "Permission Groups"
-        ],
-        "summary": "Get permission group by ID",
-        "description": "Returns a specific permission group by ID",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Permission group details",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "Id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "permissions": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "Id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          }
-                        },
-                        "required": [
-                          "Id",
-                          "name",
-                          "description"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "Id",
-                    "name",
-                    "description",
-                    "tenantId",
-                    "createdAt",
-                    "updatedAt",
-                    "permissions"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Permission group not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Permission Groups"
-        ],
-        "summary": "Update permission group",
-        "description": "Updates an existing permission group",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 100
-                  },
-                  "description": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "permissions": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Permission group updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "group": {
-                      "type": "object",
-                      "properties": {
-                        "Id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "tenantId": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "nullable": true,
-                          "format": "date-time"
-                        },
-                        "permissions": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "Id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string",
-                                "nullable": true
-                              }
-                            },
-                            "required": [
-                              "Id",
-                              "name",
-                              "description"
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "Id",
-                        "name",
-                        "description",
-                        "tenantId",
-                        "createdAt",
-                        "updatedAt",
-                        "permissions"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message",
-                    "group"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Permission group not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Permission Groups"
-        ],
-        "summary": "Delete permission group",
-        "description": "Deletes an existing permission group",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Permission group deleted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Permission group not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/projects/": {
       "get": {
         "tags": [
@@ -28353,1141 +25526,6 @@
                       "items": {
                         "type": "string"
                       }
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/conditional-permissions/": {
-      "get": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Get all conditional permissions",
-        "description": "Returns all conditional permissions for the current tenant",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Conditional permissions retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "description": "Indicates if the request was successful"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the conditional permission"
-                          },
-                          "roleId": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the role"
-                          },
-                          "permissionId": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the permission"
-                          },
-                          "condition": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                              },
-                              "field": {
-                                "type": "string",
-                                "description": "Field name for field-based conditions"
-                              },
-                              "operator": {
-                                "type": "string",
-                                "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                              },
-                              "value": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "nullable": true
-                                  },
-                                  {
-                                    "nullable": true
-                                  }
-                                ],
-                                "description": "Value to compare against"
-                              },
-                              "conditions": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": {
-                                    "nullable": true
-                                  }
-                                },
-                                "description": "Nested conditions for logical operators"
-                              }
-                            },
-                            "required": [
-                              "type"
-                            ],
-                            "description": "Condition definition for permission evaluation"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "Description of the conditional permission"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Creation timestamp"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Last update timestamp"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "roleId",
-                          "permissionId",
-                          "condition",
-                          "description",
-                          "createdAt",
-                          "updatedAt"
-                        ],
-                        "description": "Conditional permission object"
-                      },
-                      "description": "Array of conditional permissions"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "description": "Response containing multiple conditional permissions"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Create conditional permission",
-        "description": "Create a new conditional permission",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "roleId": {
-                    "type": "string",
-                    "minLength": 26,
-                    "maxLength": 26,
-                    "description": "ULID of the role"
-                  },
-                  "permissionName": {
-                    "type": "string",
-                    "description": "Name of the permission"
-                  },
-                  "condition": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                      },
-                      "field": {
-                        "type": "string",
-                        "description": "Field name for field-based conditions"
-                      },
-                      "operator": {
-                        "type": "string",
-                        "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                      },
-                      "value": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "nullable": true
-                          },
-                          {
-                            "nullable": true
-                          }
-                        ],
-                        "description": "Value to compare against"
-                      },
-                      "conditions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "nullable": true
-                          }
-                        },
-                        "description": "Nested conditions for logical operators"
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ],
-                    "description": "Condition definition for permission evaluation"
-                  },
-                  "description": {
-                    "type": "string",
-                    "description": "Optional description of the conditional permission"
-                  }
-                },
-                "required": [
-                  "roleId",
-                  "permissionName",
-                  "condition"
-                ],
-                "description": "Schema for creating a conditional permission"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Conditional permission created successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "description": "Indicates if the request was successful"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the conditional permission"
-                        },
-                        "roleId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the role"
-                        },
-                        "permissionId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the permission"
-                        },
-                        "condition": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                            },
-                            "field": {
-                              "type": "string",
-                              "description": "Field name for field-based conditions"
-                            },
-                            "operator": {
-                              "type": "string",
-                              "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                            },
-                            "value": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "boolean"
-                                },
-                                {
-                                  "nullable": true
-                                },
-                                {
-                                  "nullable": true
-                                }
-                              ],
-                              "description": "Value to compare against"
-                            },
-                            "conditions": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              },
-                              "description": "Nested conditions for logical operators"
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ],
-                          "description": "Condition definition for permission evaluation"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Description of the conditional permission"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Creation timestamp"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Last update timestamp"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "roleId",
-                        "permissionId",
-                        "condition",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ],
-                      "description": "Conditional permission object"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "description": "Response containing a single conditional permission"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/conditional-permissions/{id}": {
-      "get": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Get conditional permission by ID",
-        "description": "Returns a specific conditional permission by its ID",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Conditional permission retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "description": "Indicates if the request was successful"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the conditional permission"
-                        },
-                        "roleId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the role"
-                        },
-                        "permissionId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the permission"
-                        },
-                        "condition": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                            },
-                            "field": {
-                              "type": "string",
-                              "description": "Field name for field-based conditions"
-                            },
-                            "operator": {
-                              "type": "string",
-                              "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                            },
-                            "value": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "boolean"
-                                },
-                                {
-                                  "nullable": true
-                                },
-                                {
-                                  "nullable": true
-                                }
-                              ],
-                              "description": "Value to compare against"
-                            },
-                            "conditions": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              },
-                              "description": "Nested conditions for logical operators"
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ],
-                          "description": "Condition definition for permission evaluation"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Description of the conditional permission"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Creation timestamp"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Last update timestamp"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "roleId",
-                        "permissionId",
-                        "condition",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ],
-                      "description": "Conditional permission object"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "description": "Response containing a single conditional permission"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Conditional permission not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Update conditional permission",
-        "description": "Update an existing conditional permission",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "condition": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                      },
-                      "field": {
-                        "type": "string",
-                        "description": "Field name for field-based conditions"
-                      },
-                      "operator": {
-                        "type": "string",
-                        "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                      },
-                      "value": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "nullable": true
-                          },
-                          {
-                            "nullable": true
-                          }
-                        ],
-                        "description": "Value to compare against"
-                      },
-                      "conditions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "nullable": true
-                          }
-                        },
-                        "description": "Nested conditions for logical operators"
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ],
-                    "description": "Condition definition for permission evaluation"
-                  },
-                  "description": {
-                    "type": "string",
-                    "description": "Optional description of the conditional permission"
-                  }
-                },
-                "description": "Schema for updating a conditional permission"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Conditional permission updated successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "description": "Indicates if the request was successful"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the conditional permission"
-                        },
-                        "roleId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the role"
-                        },
-                        "permissionId": {
-                          "type": "string",
-                          "minLength": 26,
-                          "maxLength": 26,
-                          "description": "ULID of the permission"
-                        },
-                        "condition": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                            },
-                            "field": {
-                              "type": "string",
-                              "description": "Field name for field-based conditions"
-                            },
-                            "operator": {
-                              "type": "string",
-                              "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                            },
-                            "value": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "boolean"
-                                },
-                                {
-                                  "nullable": true
-                                },
-                                {
-                                  "nullable": true
-                                }
-                              ],
-                              "description": "Value to compare against"
-                            },
-                            "conditions": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "nullable": true
-                                }
-                              },
-                              "description": "Nested conditions for logical operators"
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ],
-                          "description": "Condition definition for permission evaluation"
-                        },
-                        "description": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Description of the conditional permission"
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Creation timestamp"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Last update timestamp"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "roleId",
-                        "permissionId",
-                        "condition",
-                        "description",
-                        "createdAt",
-                        "updatedAt"
-                      ],
-                      "description": "Conditional permission object"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "description": "Response containing a single conditional permission"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Conditional permission not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Delete conditional permission",
-        "description": "Delete a conditional permission",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Conditional permission deleted successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Conditional permission not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/conditional-permissions/{id}/test": {
-      "post": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Test conditional permission",
-        "description": "Test if a conditional permission evaluates to true for given context",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "context": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    },
-                    "description": "Context data for evaluation"
-                  }
-                },
-                "required": [
-                  "context"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Conditional permission test result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "result": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "result"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Conditional permission not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/conditional-permissions/role/{roleId}": {
-      "get": {
-        "tags": [
-          "Conditional Permissions"
-        ],
-        "summary": "Get conditional permissions by role",
-        "description": "Returns all conditional permissions for a specific role",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roleId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Conditional permissions retrieved successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "description": "Indicates if the request was successful"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the conditional permission"
-                          },
-                          "roleId": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the role"
-                          },
-                          "permissionId": {
-                            "type": "string",
-                            "minLength": 26,
-                            "maxLength": 26,
-                            "description": "ULID of the permission"
-                          },
-                          "condition": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "description": "Type of condition (e.g., \"field\", \"and\", \"or\")"
-                              },
-                              "field": {
-                                "type": "string",
-                                "description": "Field name for field-based conditions"
-                              },
-                              "operator": {
-                                "type": "string",
-                                "description": "Operator for field-based conditions (e.g., \"equals\", \"contains\")"
-                              },
-                              "value": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "nullable": true
-                                  },
-                                  {
-                                    "nullable": true
-                                  }
-                                ],
-                                "description": "Value to compare against"
-                              },
-                              "conditions": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": {
-                                    "nullable": true
-                                  }
-                                },
-                                "description": "Nested conditions for logical operators"
-                              }
-                            },
-                            "required": [
-                              "type"
-                            ],
-                            "description": "Condition definition for permission evaluation"
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "Description of the conditional permission"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Creation timestamp"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Last update timestamp"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "roleId",
-                          "permissionId",
-                          "condition",
-                          "description",
-                          "createdAt",
-                          "updatedAt"
-                        ],
-                        "description": "Conditional permission object"
-                      },
-                      "description": "Array of conditional permissions"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "description": "Response containing multiple conditional permissions"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Role not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "message": {
-                      "type": "string"
                     }
                   },
                   "required": [
@@ -33212,38 +29250,6 @@
           "category",
           "channels",
           "enabled"
-        ]
-      },
-      "RoleHierarchy": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "children": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RoleHierarchy"
-            }
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "description"
         ]
       },
       "TenantHierarchyNode": {
