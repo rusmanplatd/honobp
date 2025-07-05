@@ -1,0 +1,69 @@
+{
+  "name": "honobp-k6-tests",
+  "version": "1.0.0",
+  "description": "Comprehensive k6 test suite for HonoBP API",
+  "main": "main.js",
+  "scripts": {
+    "test": "k6 run main.js",
+    "test:smoke": "k6 run main.js --env TEST_SCENARIO=smoke",
+    "test:load": "k6 run main.js --env TEST_SCENARIO=load",
+    "test:stress": "k6 run main.js --env TEST_SCENARIO=stress",
+    "test:spike": "k6 run main.js --env TEST_SCENARIO=spike",
+    "test:volume": "k6 run main.js --env TEST_SCENARIO=volume",
+    "test:soak": "k6 run main.js --env TEST_SCENARIO=soak",
+    "test:auth": "k6 run main.js --env TEST_SCENARIO=auth_focused",
+    "test:coverage": "k6 run main.js --env TEST_SCENARIO=api_coverage",
+    "test:all": "npm run test:smoke && npm run test:load && npm run test:stress",
+    "test:ci": "k6 run main.js --env TEST_SCENARIO=smoke --quiet",
+    "test:report": "k6 run --out json=results.json --out html=report.html main.js",
+    "setup": "node scripts/setup.js",
+    "cleanup": "node scripts/cleanup.js",
+    "generate-report": "node scripts/generate-report.js",
+    "validate-config": "node scripts/validate-config.js"
+  },
+  "keywords": [
+    "k6",
+    "performance",
+    "testing",
+    "api",
+    "load-testing",
+    "stress-testing",
+    "honobp"
+  ],
+  "author": "HonoBP Team",
+  "license": "MIT",
+  "devDependencies": {
+    "k6": "^0.47.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5"
+  },
+  "engines": {
+    "k6": ">=0.47.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/honobp.git",
+    "directory": "k6-tests"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/honobp/issues"
+  },
+  "homepage": "https://github.com/your-org/honobp#readme",
+  "config": {
+    "k6": {
+      "version": "^0.48.0"
+    }
+  },
+  "directories": {
+    "test": "tests",
+    "lib": "utils"
+  },
+  "files": [
+    "main.js",
+    "utils/",
+    "tests/",
+    "scripts/",
+    ".env.example",
+    "README.md"
+  ]
+} 
