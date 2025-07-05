@@ -18,6 +18,7 @@ async function main() {
   } finally {
     // Close database connection
     await closeDatabase();
+    process.exit(0);
   }
 }
 
