@@ -83,7 +83,7 @@ export default function TenantsPage() {
   const { mutate: updateTenant, loading: updateLoading } = useUpdateTenant();
   const { mutate: deleteTenant, loading: deleteLoading } = useDeleteTenant();
 
-  const tenants = tenantsData?.success ? tenantsData.data || [] : [];
+  const tenants = tenantsData?.status === 200 ? (tenantsData.data?.data || []) as any[] : [];
   const totalTenants = tenants.length;
 
   const handleCreateTenant = async (e: React.FormEvent) => {

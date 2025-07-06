@@ -34,7 +34,7 @@ export default function DashboardPage() {
     },
     {
       title: 'Tenants',
-      value: tenantsData?.success ? tenantsData.data?.length || 0 : 0,
+      value: tenantsData?.status === 200 ? tenantsData.data?.data?.length || 0 : 0,
       icon: Building2,
       loading: tenantsLoading,
       color: 'text-green-600',
@@ -42,7 +42,7 @@ export default function DashboardPage() {
     },
     {
       title: 'Projects',
-      value: projectsData?.success ? projectsData.data?.length || 0 : 0,
+      value: projectsData?.status === 200 ? projectsData.data?.data?.length || 0 : 0,
       icon: FolderOpen,
       loading: projectsLoading,
       color: 'text-purple-600',
@@ -50,7 +50,7 @@ export default function DashboardPage() {
     },
     {
       title: 'Services',
-      value: servicesData?.success ? servicesData.data?.length || 0 : 0,
+      value: servicesData?.status === 200 ? servicesData.data?.data?.length || 0 : 0,
       icon: Settings,
       loading: servicesLoading,
       color: 'text-orange-600',
@@ -231,21 +231,21 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="text-center">
                 <p className="text-2xl font-bold text-gray-900">
-                  {analyticsData?.success ? analyticsData.data.totalUsers || 0 : 0}
+                  {analyticsData?.status === 200 ? (analyticsData.data as any)?.overview?.totalUsers || 0 : 0}
                 </p>
                 <p className="text-sm text-gray-600">Total Users</p>
               </div>
               <div className="text-center">
                 <p className="text-2xl font-bold text-gray-900">
-                  {analyticsData?.success ? analyticsData.data.activeUsers || 0 : 0}
+                  {analyticsData?.status === 200 ? (analyticsData.data as any)?.overview?.activeUsers || 0 : 0}
                 </p>
                 <p className="text-sm text-gray-600">Active Users</p>
               </div>
               <div className="text-center">
                 <p className="text-2xl font-bold text-gray-900">
-                  {analyticsData?.success ? analyticsData.data.newUsers || 0 : 0}
+                  {analyticsData?.status === 200 ? (analyticsData.data as any)?.registrations?.last24Hours || 0 : 0}
                 </p>
-                <p className="text-sm text-gray-600">New Users</p>
+                <p className="text-sm text-gray-600">New Users (24h)</p>
               </div>
             </div>
           </CardContent>

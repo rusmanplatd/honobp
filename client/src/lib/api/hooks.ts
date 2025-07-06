@@ -10,6 +10,9 @@ import {
   getApiRoles,
   getApiUsersAnalytics,
   getApiTenantsCurrent,
+  getApiSystemMetrics,
+  getApiNotifications,
+  getApiHealth,
   postApiUsers,
   postApiAuthLogin,
   postApiAuthRegister
@@ -291,50 +294,9 @@ export function useTenants(params?: {
   search?: string;
   active?: boolean;
 }) {
-  return useApi(() => 
-    // Mock data for tenants
-    Promise.resolve({
-      success: true,
-      data: [
-        { 
-          id: '1', 
-          name: 'Acme Corp', 
-          domain: 'acme.com', 
-          status: 'active',
-          slug: 'acme-corp',
-          description: 'Leading technology company',
-          active: true,
-          _count: { projects: 5, users: 25 },
-          createdAt: '2024-01-10T10:00:00Z',
-          updatedAt: '2024-01-15T12:00:00Z'
-        },
-        { 
-          id: '2', 
-          name: 'Tech Solutions', 
-          domain: 'techsol.com', 
-          status: 'active',
-          slug: 'tech-solutions',
-          description: 'Software solutions provider',
-          active: true,
-          _count: { projects: 3, users: 15 },
-          createdAt: '2024-01-08T14:00:00Z',
-          updatedAt: '2024-01-12T16:00:00Z'
-        },
-        { 
-          id: '3', 
-          name: 'StartupXYZ', 
-          domain: 'startupxyz.com', 
-          status: 'inactive',
-          slug: 'startupxyz',
-          description: 'Innovative startup company',
-          active: false,
-          _count: { projects: 1, users: 5 },
-          createdAt: '2024-01-05T09:00:00Z',
-          updatedAt: '2024-01-10T11:00:00Z'
-        }
-      ]
-    })
-  , [params]);
+  return useApi(() => getApiTenants({
+    headers: getAuthHeaders()
+  }), [params]);
 }
 
 export function useProjects(params?: {
@@ -343,50 +305,9 @@ export function useProjects(params?: {
   search?: string;
   status?: string;
 }) {
-  return useApi(() => 
-    // Mock data for projects
-    Promise.resolve({
-      success: true,
-      data: [
-        { 
-          id: '1', 
-          name: 'Project Alpha', 
-          status: 'active' as const, 
-          description: 'Main platform project',
-          tenantId: 'tenant123',
-          createdAt: '2024-01-10T10:00:00Z',
-          updatedAt: '2024-01-15T12:00:00Z'
-        },
-        { 
-          id: '2', 
-          name: 'Project Beta', 
-          status: 'inactive' as const, 
-          description: 'Mobile app project',
-          tenantId: 'tenant123',
-          createdAt: '2024-01-08T14:00:00Z',
-          updatedAt: '2024-01-12T16:00:00Z'
-        },
-        { 
-          id: '3', 
-          name: 'Project Gamma', 
-          status: 'completed' as const, 
-          description: 'Analytics dashboard',
-          tenantId: 'tenant123',
-          createdAt: '2024-01-05T09:00:00Z',
-          updatedAt: '2024-01-14T11:00:00Z'
-        },
-        { 
-          id: '4', 
-          name: 'Project Delta', 
-          status: 'archived' as const, 
-          description: 'Legacy system migration',
-          tenantId: 'tenant123',
-          createdAt: '2023-12-01T09:00:00Z',
-          updatedAt: '2023-12-31T17:00:00Z'
-        }
-      ]
-    })
-  , [params]);
+  return useApi(() => getApiProjects({
+    headers: getAuthHeaders()
+  }), [params]);
 }
 
 export function useServices(params?: {
@@ -395,64 +316,9 @@ export function useServices(params?: {
   search?: string;
   status?: string;
 }) {
-  return useApi(() => 
-    // Mock data for services
-    Promise.resolve({
-      success: true,
-      data: [
-        { 
-          id: '1', 
-          name: 'Auth Service', 
-          status: 'active' as const, 
-          url: 'https://auth.example.com',
-          description: 'Authentication and authorization service',
-          version: '1.2.3',
-          createdAt: '2024-01-10T10:00:00Z',
-          updatedAt: '2024-01-15T12:00:00Z'
-        },
-        { 
-          id: '2', 
-          name: 'Payment Service', 
-          status: 'active' as const, 
-          url: 'https://payment.example.com',
-          description: 'Payment processing service',
-          version: '2.1.0',
-          createdAt: '2024-01-08T14:00:00Z',
-          updatedAt: '2024-01-12T16:00:00Z'
-        },
-        { 
-          id: '3', 
-          name: 'Email Service', 
-          status: 'maintenance' as const, 
-          url: 'https://email.example.com',
-          description: 'Email notification service',
-          version: '1.5.2',
-          createdAt: '2024-01-05T09:00:00Z',
-          updatedAt: '2024-01-14T11:00:00Z'
-        },
-        { 
-          id: '4', 
-          name: 'Analytics Service', 
-          status: 'inactive' as const, 
-          url: 'https://analytics.example.com',
-          description: 'Data analytics and reporting service',
-          version: '0.9.1',
-          createdAt: '2024-01-01T08:00:00Z',
-          updatedAt: '2024-01-10T10:00:00Z'
-        },
-        { 
-          id: '5', 
-          name: 'Legacy API', 
-          status: 'deprecated' as const, 
-          url: 'https://legacy.example.com',
-          description: 'Legacy API service (deprecated)',
-          version: '0.5.0',
-          createdAt: '2023-12-01T08:00:00Z',
-          updatedAt: '2023-12-31T17:00:00Z'
-        }
-      ]
-    })
-  , [params]);
+  return useApi(() => getApiServices({
+    headers: getAuthHeaders()
+  }), [params]);
 }
 
 export function useRoles() {
@@ -462,18 +328,9 @@ export function useRoles() {
 }
 
 export function useUserAnalytics() {
-  return useApi(() => 
-    // Mock data for analytics
-    Promise.resolve({
-      success: true,
-      data: {
-        totalUsers: 1250,
-        activeUsers: 890,
-        newUsers: 45,
-        userGrowth: 12.5
-      }
-    })
-  , []);
+  return useApi(() => getApiUsersAnalytics({
+    headers: getAuthHeaders()
+  }), []);
 }
 
 // Mutation hooks for common operations
@@ -637,82 +494,9 @@ export function useNotifications(params?: {
   type?: string;
   status?: string;
 }) {
-  return useApi(() => 
-    // Mock data for notifications
-    Promise.resolve({
-      status: 200,
-      data: [
-        {
-          id: '1',
-          title: 'System Maintenance',
-          message: 'Scheduled maintenance will occur tonight',
-          type: 'info' as const,
-          priority: 'medium' as const,
-          status: 'sent' as const,
-          read: true,
-          userId: undefined,
-          tenantId: 'tenant123',
-          createdAt: '2024-01-15T10:00:00Z',
-          updatedAt: '2024-01-15T10:00:00Z'
-        },
-        {
-          id: '2',
-          title: 'Security Alert',
-          message: 'Suspicious login attempt detected',
-          type: 'warning' as const,
-          priority: 'high' as const,
-          status: 'sent' as const,
-          read: false,
-          userId: 'user123456789',
-          tenantId: 'tenant123',
-          createdAt: '2024-01-14T15:30:00Z',
-          updatedAt: '2024-01-14T15:30:00Z'
-        },
-        {
-          id: '3',
-          title: 'Update Available',
-          message: 'A new version of the application is available',
-          type: 'success' as const,
-          priority: 'low' as const,
-          status: 'draft' as const,
-          read: false,
-          userId: undefined,
-          tenantId: 'tenant123',
-          scheduledFor: '2024-01-16T09:00:00Z',
-          createdAt: '2024-01-15T14:00:00Z',
-          updatedAt: '2024-01-15T14:00:00Z'
-        },
-        {
-          id: '4',
-          title: 'Scheduled Maintenance',
-          message: 'System will be down for maintenance this weekend',
-          type: 'warning' as const,
-          priority: 'medium' as const,
-          status: 'scheduled' as const,
-          read: false,
-          userId: undefined,
-          tenantId: 'tenant123',
-          scheduledFor: '2024-01-20T02:00:00Z',
-          createdAt: '2024-01-15T16:00:00Z',
-          updatedAt: '2024-01-15T16:00:00Z'
-        },
-        {
-          id: '5',
-          title: 'Email Delivery Failed',
-          message: 'Failed to send email notification to user',
-          type: 'error' as const,
-          priority: 'urgent' as const,
-          status: 'failed' as const,
-          read: false,
-          userId: 'user987654321',
-          tenantId: 'tenant123',
-          createdAt: '2024-01-15T18:00:00Z',
-          updatedAt: '2024-01-15T18:00:00Z'
-        }
-      ],
-      totalItems: 5
-    })
-  , [params]);
+  return useApi(() => getApiNotifications(undefined, {
+    headers: getAuthHeaders()
+  }), [params]);
 }
 
 export function useCreateNotification() {
@@ -756,62 +540,21 @@ export function useDeleteNotification() {
 
 // System metrics hooks
 export function useSystemMetrics() {
-  return useApi(() => 
-    // Mock data for system metrics
-    Promise.resolve({
-      status: 200,
-      data: {
-        system: {
-          status: 'healthy',
-          uptime: '5 days, 12 hours',
-          activeUsers: 1250,
-          requestsPerMinute: 45
-        },
-        resources: {
-          cpu: 65,
-          memory: 78,
-          disk: 45,
-          network: 23
-        }
-      }
-    })
-  , []);
+  return useApi(() => getApiSystemMetrics({
+    headers: getAuthHeaders()
+  }), []);
 }
 
 export function useHealthCheck() {
-  return useApi(() => 
-    // Mock data for health check
-    Promise.resolve({
-      status: 200,
-      data: {
-        api: { status: 'healthy', responseTime: 120 },
-        database: { status: 'healthy', responseTime: 45 },
-        cache: { status: 'healthy', responseTime: 12 },
-        auth: { status: 'healthy', responseTime: 89 }
-      }
-    })
-  , []);
+  return useApi(() => getApiHealth({
+    headers: getAuthHeaders()
+  }), []);
 }
 
 export function useObservabilityMetrics() {
-  return useApi(() => 
-    // Mock data for observability metrics
-    Promise.resolve({
-      status: 200,
-      data: {
-        performance: {
-          avgResponseTime: 145,
-          errorRate: 0.02,
-          throughput: 1250
-        },
-        database: {
-          connections: 45,
-          queries: 2340,
-          slowQueries: 12
-        }
-      }
-    })
-  , []);
+  return useApi(() => getApiSystemMetrics({
+    headers: getAuthHeaders()
+  }), []);
 }
 
 // Registration hook

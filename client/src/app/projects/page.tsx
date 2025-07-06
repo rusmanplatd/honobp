@@ -78,7 +78,7 @@ export default function ProjectsPage() {
   const { mutate: updateProject, loading: updateLoading } = useUpdateProject();
   const { mutate: deleteProject, loading: deleteLoading } = useDeleteProject();
 
-  const projects = projectsData?.success ? projectsData.data || [] : [];
+  const projects = projectsData?.status === 200 ? (projectsData.data?.data || []) as any[] : [];
   const totalProjects = projects.length;
 
   const handleCreateProject = async (e: React.FormEvent) => {

@@ -111,7 +111,25 @@ export default function NotificationsPage() {
   const { mutate: updateNotification, loading: updateLoading } = useUpdateNotification();
   const { mutate: deleteNotification, loading: deleteLoading } = useDeleteNotification();
 
-  const notifications = notificationsData?.status === 200 ? notificationsData.data || [] : [];
+  const rawNotifications = notificationsData?.status === 200 ? notificationsData.data?.data?.notifications || [] : [];
+  
+  // Transform API response to match UI expectations
+  const notifications = rawNotifications.map(notification => ({
+    id: notification.id,
+    title: notification.title,
+    message: notification.content, // Map content to message
+    type: (notification.type || 'info') as 'info' | 'warning' | 'error' | 'success',
+    priority: (notification.priority || 'medium') as 'low' | 'medium' | 'high' | 'urgent',
+    status: (notification.status || 'sent') as 'draft' | 'sent' | 'scheduled' | 'failed',
+    read: notification.readAt !== null, // Map readAt to boolean read status
+    userId: notification.userId,
+    tenantId: notification.tenantId || undefined,
+    scheduledFor: notification.scheduledAt || undefined,
+    createdAt: notification.createdAt,
+    updatedAt: notification.updatedAt,
+    readAt: notification.readAt || undefined,
+  }));
+  
   const totalNotifications = notifications.length;
 
   const handleCreateNotification = async (e: React.FormEvent) => {

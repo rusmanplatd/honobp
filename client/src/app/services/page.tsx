@@ -87,7 +87,7 @@ export default function ServicesPage() {
   const { mutate: updateService, loading: updateLoading } = useUpdateService();
   const { mutate: deleteService, loading: deleteLoading } = useDeleteService();
 
-  const services = servicesData?.success ? servicesData.data || [] : [];
+  const services = servicesData?.status === 200 ? (servicesData.data?.data || []) as any[] : [];
   const totalServices = services.length;
 
   const handleCreateService = async (e: React.FormEvent) => {

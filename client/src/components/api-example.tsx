@@ -44,8 +44,11 @@ export default function ApiExample() {
       const response = await loginMutation({ email, password });
       
       if (response.status === 200 && response.data.success && response.data.accessToken) {
-        // Store the token and mark as authenticated
-        login(response.data.accessToken);
+        // Store the token manually since we already have it
+        localStorage.setItem('auth_token', response.data.accessToken);
+        if (response.data.refreshToken) {
+          localStorage.setItem('refresh_token', response.data.refreshToken);
+        }
         
         // Refetch users now that we're authenticated
         refetchUsers();

@@ -72,7 +72,7 @@ export default function UsersPage() {
   const { mutate: deleteUser, loading: deleteLoading } = useDeleteUser();
 
   const users = usersData?.status === 200 ? usersData.data.users || [] : [];
-  const totalUsers = usersData?.status === 200 ? usersData.data.pagination?.total || 0 : 0;
+  const totalUsers = usersData?.status === 200 ? usersData.data.pagination?.totalItems || 0 : 0;
   const totalPages = Math.ceil(totalUsers / limit);
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -82,8 +82,8 @@ export default function UsersPage() {
         name: formData.name,
         email: formData.email,
         password: formData.password,
-        active: formData.active
-      });
+        // active: formData.active // Not supported by API
+      } as any);
       toast.success('User created successfully');
       setIsCreateDialogOpen(false);
       setFormData({ name: '', email: '', password: '', active: true });
@@ -102,8 +102,8 @@ export default function UsersPage() {
         id: selectedUser.id,
         name: formData.name,
         email: formData.email,
-        active: formData.active
-      });
+        // active: formData.active // Not supported by API
+      } as any);
       toast.success('User updated successfully');
       setIsEditDialogOpen(false);
       setSelectedUser(null);
