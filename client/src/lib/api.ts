@@ -31,9 +31,13 @@ export interface RegisterData {
 }
 
 export interface AuthResponse {
-  token: string;
+  accessToken?: string;
+  token?: string;
   refreshToken: string;
   user: User;
+  requireMFA?: boolean;
+  mfaMethods?: string[];
+  mfaToken?: string;
 }
 
 export interface User {
@@ -224,7 +228,10 @@ class ApiClient {
     });
     
     if (response.success && response.data) {
-      this.setToken(response.data.token);
+      const token = response.data.accessToken || response.data.token;
+      if (token) {
+        this.setToken(token);
+      }
     }
     
     return response;
@@ -251,7 +258,7 @@ class ApiClient {
 
   async refreshToken(): Promise<ApiResponse<AuthResponse>> {
     const refreshToken = localStorage.getItem('refresh_token');
-    return this.request<AuthResponse>('/auth/refresh', {
+    return this.request<AuthResponse>('/auth/refresh-token', {
       method: 'POST',
       body: JSON.stringify({ refreshToken }),
     });

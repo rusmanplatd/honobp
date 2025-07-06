@@ -39,12 +39,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         const token = localStorage.getItem('auth_token');
         if (token) {
+          // Set token in API client
+          apiClient.setToken(token);
+          
           // Try to refresh token to validate it
           const refreshResult = await refreshToken();
           if (!refreshResult) {
             // Token is invalid, clear it
             localStorage.removeItem('auth_token');
             localStorage.removeItem('refresh_token');
+            document.cookie = 'auth_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
           }
         }
       } catch (error) {
@@ -52,6 +56,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // Clear invalid tokens
         localStorage.removeItem('auth_token');
         localStorage.removeItem('refresh_token');
+        document.cookie = 'auth_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
       } finally {
         setIsLoading(false);
       }
@@ -69,7 +74,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setUser(response.data.user);
         setIsAuthenticated(true);
         
-        // Store refresh token
+        // Store tokens
+        const token = response.data.accessToken || response.data.token;
+        if (token) {
+          localStorage.setItem('auth_token', token);
+          // Also store in cookie for middleware
+          document.cookie = `auth_token=${token}; Path=/; Max-Age=86400; SameSite=Lax`;
+        }
         localStorage.setItem('refresh_token', response.data.refreshToken);
         
         toast.success('Login successful!');
@@ -96,7 +107,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setUser(response.data.user);
         setIsAuthenticated(true);
         
-        // Store refresh token
+        // Store tokens
+        const token = response.data.accessToken || response.data.token;
+        if (token) {
+          localStorage.setItem('auth_token', token);
+          // Also store in cookie for middleware
+          document.cookie = `auth_token=${token}; Path=/; Max-Age=86400; SameSite=Lax`;
+        }
         localStorage.setItem('refresh_token', response.data.refreshToken);
         
         toast.success('Registration successful!');
@@ -125,6 +142,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsAuthenticated(false);
       localStorage.removeItem('auth_token');
       localStorage.removeItem('refresh_token');
+      // Clear cookie
+      document.cookie = 'auth_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
       setIsLoading(false);
       toast.success('Logged out successfully');
     }
@@ -135,12 +154,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const response = await apiClient.refreshToken();
       
       if (response.success && response.data) {
-        setUser(response.data.user);
-        setIsAuthenticated(true);
-        
-        // Store new refresh token
+        // Update tokens
+        const token = response.data.token;
+        if (token) {
+          localStorage.setItem('auth_token', token);
+          apiClient.setToken(token);
+          // Update cookie
+          document.cookie = `auth_token=${token}; Path=/; Max-Age=86400; SameSite=Lax`;
+        }
         localStorage.setItem('refresh_token', response.data.refreshToken);
         
+        setIsAuthenticated(true);
         return true;
       } else {
         return false;

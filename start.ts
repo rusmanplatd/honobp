@@ -7,7 +7,7 @@ import { webSocketManager } from './src/utils/websocket';
 import { jobScheduler } from './src/jobs/scheduler';
 import { verifyToken } from './src/utils/jwt';
 import type { WebSocketData } from './src/utils/websocket';
-import server from './index';
+import server from './src/index';
 import { queueManager } from './src/utils/queue';
 import { initializeAllJobs } from './src/jobs/initialize-jobs';
 

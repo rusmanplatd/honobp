@@ -69,7 +69,7 @@ A modern, responsive dashboard client built with Next.js 15, React 19, and TypeS
    ```
 
 5. **Open your browser**
-   Navigate to [http://localhost:3001](http://localhost:3001)
+   Navigate to [http://localhost:4000](http://localhost:4000)
 
 ## Project Structure
 
