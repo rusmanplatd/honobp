@@ -2,17 +2,10 @@
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
-export interface CustomInstance<T = any> {
-  data: T;
-  status: number;
-  headers: Headers;
-}
-
 export const customInstance = async <T>(
-  config: RequestInit & { url: string }
-): Promise<CustomInstance<T>> => {
-  const { url, ...requestConfig } = config;
-  
+  url: string,
+  options?: RequestInit
+): Promise<T> => {
   // Build the full URL
   const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
   
@@ -37,30 +30,31 @@ export const customInstance = async <T>(
   const headers = {
     'Content-Type': 'application/json',
     ...authHeaders,
-    ...requestConfig.headers,
+    ...options?.headers,
   };
   
   // Make the request
   const response = await fetch(fullUrl, {
-    ...requestConfig,
+    ...options,
     headers,
   });
   
   // Handle response
   const contentType = response.headers.get('content-type');
-  let data: T;
+  let data: any;
   
   if (contentType && contentType.includes('application/json')) {
     data = await response.json();
   } else {
-    data = (await response.text()) as unknown as T;
+    data = await response.text();
   }
   
+  // Return the response in the format expected by the generated types
   return {
     data,
     status: response.status,
     headers: response.headers,
-  };
+  } as T;
 };
 
 export default customInstance;

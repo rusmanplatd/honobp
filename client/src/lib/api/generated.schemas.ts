@@ -2189,7 +2189,7 @@ export type GetApiFilesInfo200 = {
  * The file to upload
  * @nullable
  */
-export type PostApiFilesBodyFile = unknown | null;
+export type PostApiFilesBodyFile = File | null;
 
 /**
  * Additional metadata
