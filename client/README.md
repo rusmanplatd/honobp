@@ -1,36 +1,195 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HonoBP Dashboard Client
+
+A modern, responsive dashboard client built with Next.js 15, React 19, and TypeScript for managing your HonoBP application.
+
+## Features
+
+- 🔐 **Authentication System** - Secure login with JWT tokens
+- 📊 **Real-time Dashboard** - Live system metrics and health monitoring
+- 👥 **User Management** - CRUD operations for user accounts
+- 🛠️ **Service Management** - Monitor and manage your services
+- 📱 **Responsive Design** - Works on desktop, tablet, and mobile
+- 🎨 **Modern UI** - Built with shadcn/ui components and Tailwind CSS
+- 🔄 **Real-time Updates** - Auto-refreshing data with configurable intervals
+- 🌙 **Dark Mode Ready** - Prepared for dark mode support
+- 📈 **System Monitoring** - Real-time system health and performance metrics
+
+## Tech Stack
+
+- **Framework**: Next.js 15 with App Router
+- **UI Library**: React 19
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS
+- **UI Components**: shadcn/ui (Radix UI primitives)
+- **Forms**: React Hook Form with Zod validation
+- **Icons**: Lucide React
+- **Date Handling**: date-fns
+- **Charts**: Recharts
+- **Notifications**: Sonner
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Node.js 18+ or Bun
+- A running HonoBP backend server
+
+### Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd honobp/client
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   # or
+   bun install
+   ```
+
+3. **Set up environment variables**
+   ```bash
+   cp .env.local.example .env.local
+   ```
+   
+   Edit `.env.local` with your configuration:
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:3000/api
+   NEXT_PUBLIC_APP_NAME=HonoBP Dashboard
+   NEXT_PUBLIC_APP_VERSION=1.0.0
+   ```
+
+4. **Start the development server**
+   ```bash
+   npm run dev
+   # or
+   bun dev
+   ```
+
+5. **Open your browser**
+   Navigate to [http://localhost:3001](http://localhost:3001)
+
+## Project Structure
+
+```
+client/
+├── src/
+│   ├── app/                    # Next.js App Router pages
+│   │   ├── dashboard/          # Dashboard pages
+│   │   ├── login/              # Authentication pages
+│   │   ├── layout.tsx          # Root layout
+│   │   └── page.tsx            # Home page
+│   ├── components/             # React components
+│   │   ├── Dashboard/          # Dashboard-specific components
+│   │   ├── Auth/               # Authentication components
+│   │   ├── Layout/             # Layout components
+│   │   └── ui/                 # shadcn/ui components
+│   ├── contexts/               # React contexts
+│   │   └── AuthContext.tsx     # Authentication context
+│   ├── hooks/                  # Custom React hooks
+│   │   └── useApi.ts           # API data fetching hook
+│   ├── lib/                    # Utility libraries
+│   │   ├── api.ts              # API client and types
+│   │   └── utils.ts            # Utility functions
+│   └── styles/                 # Global styles
+├── public/                     # Static assets
+├── .env.local                  # Environment variables
+└── package.json                # Dependencies and scripts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## API Integration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The client connects to your HonoBP backend API and provides interfaces for:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Authentication**: Login, logout, token refresh
+- **User Management**: List, create, update, delete users
+- **Service Management**: Monitor and manage services
+- **System Health**: Real-time system metrics and health status
+- **Notifications**: Real-time notifications and alerts
+- **Cache Management**: View and manage cache statistics
+- **Job Management**: Monitor background jobs and queues
 
-## Learn More
+## Components
 
-To learn more about Next.js, take a look at the following resources:
+### Authentication
+- `LoginForm` - Secure login with form validation
+- `AuthContext` - Global authentication state management
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Dashboard
+- `DashboardOverview` - Main dashboard with metrics and system health
+- `UsersTable` - User management with CRUD operations
+- `ServicesTable` - Service monitoring and management
+- `DashboardLayout` - Responsive layout with navigation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### UI Components
+Built with shadcn/ui for consistency and accessibility:
+- Cards, Tables, Forms, Buttons
+- Dialogs, Dropdowns, Badges
+- Loading states and error handling
 
-## Deploy on Vercel
+## Features in Detail
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Real-time Data
+- Auto-refreshing dashboard metrics (30-second intervals)
+- Live system health monitoring
+- Real-time user and service data updates
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Responsive Design
+- Mobile-first design approach
+- Adaptive navigation (sidebar on desktop, drawer on mobile)
+- Optimized for all screen sizes
+
+### Error Handling
+- Comprehensive error boundaries
+- User-friendly error messages
+- Automatic retry mechanisms
+
+### Performance
+- Optimized API calls with caching
+- Lazy loading of components
+- Efficient re-rendering with React 19
+
+## Available Scripts
+
+- `npm run dev` - Start development server
+- `npm run build` - Build for production
+- `npm run start` - Start production server
+- `npm run lint` - Run ESLint
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `NEXT_PUBLIC_API_URL` | Backend API URL | `http://localhost:3000/api` |
+| `NEXT_PUBLIC_APP_NAME` | Application name | `HonoBP Dashboard` |
+| `NEXT_PUBLIC_APP_VERSION` | Application version | `1.0.0` |
+
+## Authentication Flow
+
+1. User enters credentials on login page
+2. Client sends request to `/api/auth/login`
+3. Backend validates and returns JWT tokens
+4. Client stores tokens and redirects to dashboard
+5. Protected routes check authentication status
+6. Automatic token refresh when needed
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests if applicable
+5. Submit a pull request
+
+## License
+
+This project is licensed under the MIT License.
+
+## Support
+
+For support and questions:
+- Check the documentation
+- Open an issue on GitHub
+- Contact the development team
