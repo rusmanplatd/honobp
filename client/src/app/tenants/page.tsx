@@ -130,7 +130,7 @@ export default function TenantsPage() {
 
   const handleDeleteTenant = async (tenantId: string) => {
     try {
-      await deleteTenant({ id: tenantId });
+      await deleteTenant(tenantId);
       toast.success('Tenant deleted successfully');
       refetch();
     } catch (error) {

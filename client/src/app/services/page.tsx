@@ -136,7 +136,7 @@ export default function ServicesPage() {
 
   const handleDeleteService = async (serviceId: string) => {
     try {
-      await deleteService({ id: serviceId });
+      await deleteService(serviceId);
       toast.success('Service deleted successfully');
       refetch();
     } catch (error) {

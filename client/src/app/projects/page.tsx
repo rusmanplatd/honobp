@@ -121,7 +121,7 @@ export default function ProjectsPage() {
 
   const handleDeleteProject = async (projectId: string) => {
     try {
-      await deleteProject({ id: projectId });
+      await deleteProject(projectId);
       toast.success('Project deleted successfully');
       refetch();
     } catch (error) {

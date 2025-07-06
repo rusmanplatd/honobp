@@ -116,7 +116,7 @@ export default function UsersPage() {
 
   const handleDeleteUser = async (userId: string) => {
     try {
-      await deleteUser({ id: userId });
+      await deleteUser(userId);
       toast.success('User deleted successfully');
       refetch();
     } catch (error) {

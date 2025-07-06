@@ -696,6 +696,8 @@ import type {
   PutApiWebauthnCredentialsCredentialIdBody,
 } from "./generated.schemas";
 
+import { customInstance } from "../utils/api-mutator";
+
 /**
  * Returns cache dashboard data including statistics, recent activity, and performance metrics
  * @summary Get cache dashboard
@@ -726,21 +728,13 @@ export const getGetApiCacheDashboardUrl = () => {
 export const getApiCacheDashboard = async (
   options?: RequestInit,
 ): Promise<getApiCacheDashboardResponse> => {
-  const res = await fetch(getGetApiCacheDashboardUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheDashboardResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheDashboardResponse;
+  return customInstance<getApiCacheDashboardResponse>(
+    getGetApiCacheDashboardUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -785,19 +779,13 @@ export const getApiCacheKeys = async (
   params: GetApiCacheKeysParams,
   options?: RequestInit,
 ): Promise<getApiCacheKeysResponse> => {
-  const res = await fetch(getGetApiCacheKeysUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheKeysResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheKeysResponse;
+  return customInstance<getApiCacheKeysResponse>(
+    getGetApiCacheKeysUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -842,19 +830,13 @@ export const getApiCacheStats = async (
   params?: GetApiCacheStatsParams,
   options?: RequestInit,
 ): Promise<getApiCacheStatsResponse> => {
-  const res = await fetch(getGetApiCacheStatsUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheStatsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheStatsResponse;
+  return customInstance<getApiCacheStatsResponse>(
+    getGetApiCacheStatsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -899,19 +881,13 @@ export const getApiCacheTagTag = async (
   params?: GetApiCacheTagTagParams,
   options?: RequestInit,
 ): Promise<getApiCacheTagTagResponse> => {
-  const res = await fetch(getGetApiCacheTagTagUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheTagTagResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheTagTagResponse;
+  return customInstance<getApiCacheTagTagResponse>(
+    getGetApiCacheTagTagUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -959,21 +935,13 @@ export const deleteApiCacheTagTag = async (
   params?: DeleteApiCacheTagTagParams,
   options?: RequestInit,
 ): Promise<deleteApiCacheTagTagResponse> => {
-  const res = await fetch(getDeleteApiCacheTagTagUrl(params), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiCacheTagTagResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiCacheTagTagResponse;
+  return customInstance<deleteApiCacheTagTagResponse>(
+    getDeleteApiCacheTagTagUrl(params),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -1024,19 +992,10 @@ export const getApiCacheKey = async (
   params?: GetApiCacheKeyParams,
   options?: RequestInit,
 ): Promise<getApiCacheKeyResponse> => {
-  const res = await fetch(getGetApiCacheKeyUrl(params), {
+  return customInstance<getApiCacheKeyResponse>(getGetApiCacheKeyUrl(params), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheKeyResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheKeyResponse;
 };
 
 /**
@@ -1081,19 +1040,13 @@ export const deleteApiCacheKey = async (
   params?: DeleteApiCacheKeyParams,
   options?: RequestInit,
 ): Promise<deleteApiCacheKeyResponse> => {
-  const res = await fetch(getDeleteApiCacheKeyUrl(params), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiCacheKeyResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiCacheKeyResponse;
+  return customInstance<deleteApiCacheKeyResponse>(
+    getDeleteApiCacheKeyUrl(params),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -1139,21 +1092,12 @@ export const postApiCache = async (
   params?: PostApiCacheParams,
   options?: RequestInit,
 ): Promise<postApiCacheResponse> => {
-  const res = await fetch(getPostApiCacheUrl(params), {
+  return customInstance<postApiCacheResponse>(getPostApiCacheUrl(params), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiCacheBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiCacheResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiCacheResponse;
 };
 
 /**
@@ -1198,19 +1142,10 @@ export const deleteApiCache = async (
   params?: DeleteApiCacheParams,
   options?: RequestInit,
 ): Promise<deleteApiCacheResponse> => {
-  const res = await fetch(getDeleteApiCacheUrl(params), {
+  return customInstance<deleteApiCacheResponse>(getDeleteApiCacheUrl(params), {
     ...options,
     method: "DELETE",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiCacheResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiCacheResponse;
 };
 
 /**
@@ -1243,21 +1178,13 @@ export const getPostApiCacheWarmingStartUrl = () => {
 export const postApiCacheWarmingStart = async (
   options?: RequestInit,
 ): Promise<postApiCacheWarmingStartResponse> => {
-  const res = await fetch(getPostApiCacheWarmingStartUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiCacheWarmingStartResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiCacheWarmingStartResponse;
+  return customInstance<postApiCacheWarmingStartResponse>(
+    getPostApiCacheWarmingStartUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -1290,21 +1217,13 @@ export const getPostApiCacheWarmingStopUrl = () => {
 export const postApiCacheWarmingStop = async (
   options?: RequestInit,
 ): Promise<postApiCacheWarmingStopResponse> => {
-  const res = await fetch(getPostApiCacheWarmingStopUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiCacheWarmingStopResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiCacheWarmingStopResponse;
+  return customInstance<postApiCacheWarmingStopResponse>(
+    getPostApiCacheWarmingStopUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -1337,21 +1256,13 @@ export const getGetApiCacheWarmingStatsUrl = () => {
 export const getApiCacheWarmingStats = async (
   options?: RequestInit,
 ): Promise<getApiCacheWarmingStatsResponse> => {
-  const res = await fetch(getGetApiCacheWarmingStatsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiCacheWarmingStatsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiCacheWarmingStatsResponse;
+  return customInstance<getApiCacheWarmingStatsResponse>(
+    getGetApiCacheWarmingStatsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -1390,21 +1301,13 @@ export const getPostApiCacheWarmingTriggerPatternUrl = () => {
 export const postApiCacheWarmingTriggerPattern = async (
   options?: RequestInit,
 ): Promise<postApiCacheWarmingTriggerPatternResponse> => {
-  const res = await fetch(getPostApiCacheWarmingTriggerPatternUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiCacheWarmingTriggerPatternResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiCacheWarmingTriggerPatternResponse;
+  return customInstance<postApiCacheWarmingTriggerPatternResponse>(
+    getPostApiCacheWarmingTriggerPatternUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -1437,21 +1340,13 @@ export const getGetApiWebPushPublicKeyUrl = () => {
 export const getApiWebPushPublicKey = async (
   options?: RequestInit,
 ): Promise<getApiWebPushPublicKeyResponse> => {
-  const res = await fetch(getGetApiWebPushPublicKeyUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiWebPushPublicKeyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiWebPushPublicKeyResponse;
+  return customInstance<getApiWebPushPublicKeyResponse>(
+    getGetApiWebPushPublicKeyUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -1497,23 +1392,15 @@ export const postApiWebPushSubscribe = async (
   postApiWebPushSubscribeBody: PostApiWebPushSubscribeBody,
   options?: RequestInit,
 ): Promise<postApiWebPushSubscribeResponse> => {
-  const res = await fetch(getPostApiWebPushSubscribeUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiWebPushSubscribeBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebPushSubscribeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebPushSubscribeResponse;
+  return customInstance<postApiWebPushSubscribeResponse>(
+    getPostApiWebPushSubscribeUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiWebPushSubscribeBody),
+    },
+  );
 };
 
 /**
@@ -1559,23 +1446,15 @@ export const postApiWebPushUnsubscribe = async (
   postApiWebPushUnsubscribeBody: PostApiWebPushUnsubscribeBody,
   options?: RequestInit,
 ): Promise<postApiWebPushUnsubscribeResponse> => {
-  const res = await fetch(getPostApiWebPushUnsubscribeUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiWebPushUnsubscribeBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebPushUnsubscribeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebPushUnsubscribeResponse;
+  return customInstance<postApiWebPushUnsubscribeResponse>(
+    getPostApiWebPushUnsubscribeUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiWebPushUnsubscribeBody),
+    },
+  );
 };
 
 /**
@@ -1619,19 +1498,13 @@ export const getPostApiWebPushTestUrl = () => {
 export const postApiWebPushTest = async (
   options?: RequestInit,
 ): Promise<postApiWebPushTestResponse> => {
-  const res = await fetch(getPostApiWebPushTestUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebPushTestResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebPushTestResponse;
+  return customInstance<postApiWebPushTestResponse>(
+    getPostApiWebPushTestUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -1676,21 +1549,13 @@ export const getPostApiWebPushGenerateKeysUrl = () => {
 export const postApiWebPushGenerateKeys = async (
   options?: RequestInit,
 ): Promise<postApiWebPushGenerateKeysResponse> => {
-  const res = await fetch(getPostApiWebPushGenerateKeysUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebPushGenerateKeysResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebPushGenerateKeysResponse;
+  return customInstance<postApiWebPushGenerateKeysResponse>(
+    getPostApiWebPushGenerateKeysUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -1722,19 +1587,10 @@ export const getGetApiHealthUrl = () => {
 export const getApiHealth = async (
   options?: RequestInit,
 ): Promise<getApiHealthResponse> => {
-  const res = await fetch(getGetApiHealthUrl(), {
+  return customInstance<getApiHealthResponse>(getGetApiHealthUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiHealthResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiHealthResponse;
 };
 
 /**
@@ -1766,19 +1622,10 @@ export const getGetApiHealthLivezUrl = () => {
 export const getApiHealthLivez = async (
   options?: RequestInit,
 ): Promise<getApiHealthLivezResponse> => {
-  const res = await fetch(getGetApiHealthLivezUrl(), {
+  return customInstance<getApiHealthLivezResponse>(getGetApiHealthLivezUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiHealthLivezResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiHealthLivezResponse;
 };
 
 /**
@@ -1810,19 +1657,13 @@ export const getGetApiHealthReadyzUrl = () => {
 export const getApiHealthReadyz = async (
   options?: RequestInit,
 ): Promise<getApiHealthReadyzResponse> => {
-  const res = await fetch(getGetApiHealthReadyzUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiHealthReadyzResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiHealthReadyzResponse;
+  return customInstance<getApiHealthReadyzResponse>(
+    getGetApiHealthReadyzUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -1849,21 +1690,13 @@ export const getGetApiHealthDashboardUrl = () => {
 export const getApiHealthDashboard = async (
   options?: RequestInit,
 ): Promise<getApiHealthDashboardResponse> => {
-  const res = await fetch(getGetApiHealthDashboardUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiHealthDashboardResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiHealthDashboardResponse;
+  return customInstance<getApiHealthDashboardResponse>(
+    getGetApiHealthDashboardUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -1888,19 +1721,13 @@ export const getGetApiSsoProvidersUrl = () => {
 export const getApiSsoProviders = async (
   options?: RequestInit,
 ): Promise<getApiSsoProvidersResponse> => {
-  const res = await fetch(getGetApiSsoProvidersUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSsoProvidersResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSsoProvidersResponse;
+  return customInstance<getApiSsoProvidersResponse>(
+    getGetApiSsoProvidersUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -1934,23 +1761,15 @@ export const postApiSsoProviders = async (
   postApiSsoProvidersBody: PostApiSsoProvidersBody,
   options?: RequestInit,
 ): Promise<postApiSsoProvidersResponse> => {
-  const res = await fetch(getPostApiSsoProvidersUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiSsoProvidersBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiSsoProvidersResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiSsoProvidersResponse;
+  return customInstance<postApiSsoProvidersResponse>(
+    getPostApiSsoProvidersUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiSsoProvidersBody),
+    },
+  );
 };
 
 /**
@@ -1983,21 +1802,13 @@ export const getGetApiSsoProvidersProviderIdUrl = () => {
 export const getApiSsoProvidersProviderId = async (
   options?: RequestInit,
 ): Promise<getApiSsoProvidersProviderIdResponse> => {
-  const res = await fetch(getGetApiSsoProvidersProviderIdUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSsoProvidersProviderIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSsoProvidersProviderIdResponse;
+  return customInstance<getApiSsoProvidersProviderIdResponse>(
+    getGetApiSsoProvidersProviderIdUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2031,23 +1842,15 @@ export const putApiSsoProvidersProviderId = async (
   putApiSsoProvidersProviderIdBody: PutApiSsoProvidersProviderIdBody,
   options?: RequestInit,
 ): Promise<putApiSsoProvidersProviderIdResponse> => {
-  const res = await fetch(getPutApiSsoProvidersProviderIdUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiSsoProvidersProviderIdBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiSsoProvidersProviderIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiSsoProvidersProviderIdResponse;
+  return customInstance<putApiSsoProvidersProviderIdResponse>(
+    getPutApiSsoProvidersProviderIdUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiSsoProvidersProviderIdBody),
+    },
+  );
 };
 
 /**
@@ -2080,21 +1883,13 @@ export const getDeleteApiSsoProvidersProviderIdUrl = () => {
 export const deleteApiSsoProvidersProviderId = async (
   options?: RequestInit,
 ): Promise<deleteApiSsoProvidersProviderIdResponse> => {
-  const res = await fetch(getDeleteApiSsoProvidersProviderIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiSsoProvidersProviderIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiSsoProvidersProviderIdResponse;
+  return customInstance<deleteApiSsoProvidersProviderIdResponse>(
+    getDeleteApiSsoProvidersProviderIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -2128,23 +1923,15 @@ export const postApiSsoOauthInit = async (
   postApiSsoOauthInitBody: PostApiSsoOauthInitBody,
   options?: RequestInit,
 ): Promise<postApiSsoOauthInitResponse> => {
-  const res = await fetch(getPostApiSsoOauthInitUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiSsoOauthInitBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiSsoOauthInitResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiSsoOauthInitResponse;
+  return customInstance<postApiSsoOauthInitResponse>(
+    getPostApiSsoOauthInitUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiSsoOauthInitBody),
+    },
+  );
 };
 
 /**
@@ -2178,23 +1965,15 @@ export const postApiSsoOauthCallback = async (
   postApiSsoOauthCallbackBody: PostApiSsoOauthCallbackBody,
   options?: RequestInit,
 ): Promise<postApiSsoOauthCallbackResponse> => {
-  const res = await fetch(getPostApiSsoOauthCallbackUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiSsoOauthCallbackBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiSsoOauthCallbackResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiSsoOauthCallbackResponse;
+  return customInstance<postApiSsoOauthCallbackResponse>(
+    getPostApiSsoOauthCallbackUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiSsoOauthCallbackBody),
+    },
+  );
 };
 
 /**
@@ -2232,19 +2011,10 @@ export const getGetApiPermissionsUrl = () => {
 export const getApiPermissions = async (
   options?: RequestInit,
 ): Promise<getApiPermissionsResponse> => {
-  const res = await fetch(getGetApiPermissionsUrl(), {
+  return customInstance<getApiPermissionsResponse>(getGetApiPermissionsUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiPermissionsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiPermissionsResponse;
 };
 
 /**
@@ -2289,21 +2059,15 @@ export const postApiPermissions = async (
   postApiPermissionsBody: PostApiPermissionsBody,
   options?: RequestInit,
 ): Promise<postApiPermissionsResponse> => {
-  const res = await fetch(getPostApiPermissionsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiPermissionsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiPermissionsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiPermissionsResponse;
+  return customInstance<postApiPermissionsResponse>(
+    getPostApiPermissionsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiPermissionsBody),
+    },
+  );
 };
 
 /**
@@ -2354,21 +2118,13 @@ export const getGetApiPermissionsIdUrl = () => {
 export const getApiPermissionsId = async (
   options?: RequestInit,
 ): Promise<getApiPermissionsIdResponse> => {
-  const res = await fetch(getGetApiPermissionsIdUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiPermissionsIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiPermissionsIdResponse;
+  return customInstance<getApiPermissionsIdResponse>(
+    getGetApiPermissionsIdUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2420,23 +2176,15 @@ export const putApiPermissionsId = async (
   putApiPermissionsIdBody: PutApiPermissionsIdBody,
   options?: RequestInit,
 ): Promise<putApiPermissionsIdResponse> => {
-  const res = await fetch(getPutApiPermissionsIdUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPermissionsIdBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPermissionsIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPermissionsIdResponse;
+  return customInstance<putApiPermissionsIdResponse>(
+    getPutApiPermissionsIdUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPermissionsIdBody),
+    },
+  );
 };
 
 /**
@@ -2487,21 +2235,13 @@ export const getDeleteApiPermissionsIdUrl = () => {
 export const deleteApiPermissionsId = async (
   options?: RequestInit,
 ): Promise<deleteApiPermissionsIdResponse> => {
-  const res = await fetch(getDeleteApiPermissionsIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiPermissionsIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiPermissionsIdResponse;
+  return customInstance<deleteApiPermissionsIdResponse>(
+    getDeleteApiPermissionsIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -2535,23 +2275,15 @@ export const postApiEmailVerificationVerify = async (
   postApiEmailVerificationVerifyBody: PostApiEmailVerificationVerifyBody,
   options?: RequestInit,
 ): Promise<postApiEmailVerificationVerifyResponse> => {
-  const res = await fetch(getPostApiEmailVerificationVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiEmailVerificationVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiEmailVerificationVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiEmailVerificationVerifyResponse;
+  return customInstance<postApiEmailVerificationVerifyResponse>(
+    getPostApiEmailVerificationVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiEmailVerificationVerifyBody),
+    },
+  );
 };
 
 /**
@@ -2584,21 +2316,13 @@ export const getPostApiEmailVerificationResendUrl = () => {
 export const postApiEmailVerificationResend = async (
   options?: RequestInit,
 ): Promise<postApiEmailVerificationResendResponse> => {
-  const res = await fetch(getPostApiEmailVerificationResendUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiEmailVerificationResendResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiEmailVerificationResendResponse;
+  return customInstance<postApiEmailVerificationResendResponse>(
+    getPostApiEmailVerificationResendUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -2631,21 +2355,13 @@ export const getGetApiEmailVerificationStatusUrl = () => {
 export const getApiEmailVerificationStatus = async (
   options?: RequestInit,
 ): Promise<getApiEmailVerificationStatusResponse> => {
-  const res = await fetch(getGetApiEmailVerificationStatusUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiEmailVerificationStatusResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiEmailVerificationStatusResponse;
+  return customInstance<getApiEmailVerificationStatusResponse>(
+    getGetApiEmailVerificationStatusUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2684,21 +2400,13 @@ export const getGetApiSystemMetricsUrl = () => {
 export const getApiSystemMetrics = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsResponse> => {
-  const res = await fetch(getGetApiSystemMetricsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsResponse;
+  return customInstance<getApiSystemMetricsResponse>(
+    getGetApiSystemMetricsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2737,21 +2445,13 @@ export const getGetApiSystemMetricsHealthUrl = () => {
 export const getApiSystemMetricsHealth = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsHealthResponse> => {
-  const res = await fetch(getGetApiSystemMetricsHealthUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsHealthResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsHealthResponse;
+  return customInstance<getApiSystemMetricsHealthResponse>(
+    getGetApiSystemMetricsHealthUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2790,21 +2490,13 @@ export const getGetApiSystemMetricsDatabaseUrl = () => {
 export const getApiSystemMetricsDatabase = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsDatabaseResponse> => {
-  const res = await fetch(getGetApiSystemMetricsDatabaseUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsDatabaseResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsDatabaseResponse;
+  return customInstance<getApiSystemMetricsDatabaseResponse>(
+    getGetApiSystemMetricsDatabaseUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2843,21 +2535,13 @@ export const getGetApiSystemMetricsWebsocketUrl = () => {
 export const getApiSystemMetricsWebsocket = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsWebsocketResponse> => {
-  const res = await fetch(getGetApiSystemMetricsWebsocketUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsWebsocketResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsWebsocketResponse;
+  return customInstance<getApiSystemMetricsWebsocketResponse>(
+    getGetApiSystemMetricsWebsocketUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2896,21 +2580,13 @@ export const getGetApiSystemMetricsSecurityUrl = () => {
 export const getApiSystemMetricsSecurity = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsSecurityResponse> => {
-  const res = await fetch(getGetApiSystemMetricsSecurityUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsSecurityResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsSecurityResponse;
+  return customInstance<getApiSystemMetricsSecurityResponse>(
+    getGetApiSystemMetricsSecurityUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -2949,21 +2625,13 @@ export const getGetApiSystemMetricsJobsUrl = () => {
 export const getApiSystemMetricsJobs = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsJobsResponse> => {
-  const res = await fetch(getGetApiSystemMetricsJobsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsJobsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsJobsResponse;
+  return customInstance<getApiSystemMetricsJobsResponse>(
+    getGetApiSystemMetricsJobsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3002,21 +2670,13 @@ export const getGetApiSystemMetricsSystemUrl = () => {
 export const getApiSystemMetricsSystem = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsSystemResponse> => {
-  const res = await fetch(getGetApiSystemMetricsSystemUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsSystemResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsSystemResponse;
+  return customInstance<getApiSystemMetricsSystemResponse>(
+    getGetApiSystemMetricsSystemUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3055,21 +2715,13 @@ export const getGetApiSystemMetricsInsightsUrl = () => {
 export const getApiSystemMetricsInsights = async (
   options?: RequestInit,
 ): Promise<getApiSystemMetricsInsightsResponse> => {
-  const res = await fetch(getGetApiSystemMetricsInsightsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiSystemMetricsInsightsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiSystemMetricsInsightsResponse;
+  return customInstance<getApiSystemMetricsInsightsResponse>(
+    getGetApiSystemMetricsInsightsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3094,19 +2746,10 @@ export const getGetApiFilesInfoUrl = () => {
 export const getApiFilesInfo = async (
   options?: RequestInit,
 ): Promise<getApiFilesInfoResponse> => {
-  const res = await fetch(getGetApiFilesInfoUrl(), {
+  return customInstance<getApiFilesInfoResponse>(getGetApiFilesInfoUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesInfoResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesInfoResponse;
 };
 
 /**
@@ -3186,20 +2829,11 @@ export const postApiFiles = async (
     );
   }
 
-  const res = await fetch(getPostApiFilesUrl(), {
+  return customInstance<postApiFilesResponse>(getPostApiFilesUrl(), {
     ...options,
     method: "POST",
     body: formData,
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiFilesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiFilesResponse;
 };
 
 /**
@@ -3250,19 +2884,10 @@ export const getApiFilesId = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiFilesIdResponse> => {
-  const res = await fetch(getGetApiFilesIdUrl(id), {
+  return customInstance<getApiFilesIdResponse>(getGetApiFilesIdUrl(id), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesIdResponse;
 };
 
 /**
@@ -3313,19 +2938,10 @@ export const deleteApiFilesId = async (
   id: string,
   options?: RequestInit,
 ): Promise<deleteApiFilesIdResponse> => {
-  const res = await fetch(getDeleteApiFilesIdUrl(id), {
+  return customInstance<deleteApiFilesIdResponse>(getDeleteApiFilesIdUrl(id), {
     ...options,
     method: "DELETE",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiFilesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiFilesIdResponse;
 };
 
 /**
@@ -3377,21 +2993,13 @@ export const getApiFilesIdMetadata = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiFilesIdMetadataResponse> => {
-  const res = await fetch(getGetApiFilesIdMetadataUrl(id), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesIdMetadataResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesIdMetadataResponse;
+  return customInstance<getApiFilesIdMetadataResponse>(
+    getGetApiFilesIdMetadataUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3443,21 +3051,13 @@ export const getApiFilesIdThumbnail = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiFilesIdThumbnailResponse> => {
-  const res = await fetch(getGetApiFilesIdThumbnailUrl(id), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesIdThumbnailResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesIdThumbnailResponse;
+  return customInstance<getApiFilesIdThumbnailResponse>(
+    getGetApiFilesIdThumbnailUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3513,21 +3113,13 @@ export const getApiFilesIdVariantVariant = async (
   variant: string,
   options?: RequestInit,
 ): Promise<getApiFilesIdVariantVariantResponse> => {
-  const res = await fetch(getGetApiFilesIdVariantVariantUrl(id, variant), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesIdVariantVariantResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesIdVariantVariantResponse;
+  return customInstance<getApiFilesIdVariantVariantResponse>(
+    getGetApiFilesIdVariantVariantUrl(id, variant),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3580,23 +3172,15 @@ export const postApiFilesIdPresignedUrl = async (
   postApiFilesIdPresignedUrlBody: PostApiFilesIdPresignedUrlBody,
   options?: RequestInit,
 ): Promise<postApiFilesIdPresignedUrlResponse> => {
-  const res = await fetch(getPostApiFilesIdPresignedUrlUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiFilesIdPresignedUrlBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiFilesIdPresignedUrlResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiFilesIdPresignedUrlResponse;
+  return customInstance<postApiFilesIdPresignedUrlResponse>(
+    getPostApiFilesIdPresignedUrlUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiFilesIdPresignedUrlBody),
+    },
+  );
 };
 
 /**
@@ -3648,23 +3232,15 @@ export const postApiFilesSearchTags = async (
   postApiFilesSearchTagsBody: PostApiFilesSearchTagsBody,
   options?: RequestInit,
 ): Promise<postApiFilesSearchTagsResponse> => {
-  const res = await fetch(getPostApiFilesSearchTagsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiFilesSearchTagsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiFilesSearchTagsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiFilesSearchTagsResponse;
+  return customInstance<postApiFilesSearchTagsResponse>(
+    getPostApiFilesSearchTagsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiFilesSearchTagsBody),
+    },
+  );
 };
 
 /**
@@ -3721,19 +3297,13 @@ export const getApiFilesList = async (
   params?: GetApiFilesListParams,
   options?: RequestInit,
 ): Promise<getApiFilesListResponse> => {
-  const res = await fetch(getGetApiFilesListUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiFilesListResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiFilesListResponse;
+  return customInstance<getApiFilesListResponse>(
+    getGetApiFilesListUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -3758,19 +3328,10 @@ export const getGetApiMfaStatusUrl = () => {
 export const getApiMfaStatus = async (
   options?: RequestInit,
 ): Promise<getApiMfaStatusResponse> => {
-  const res = await fetch(getGetApiMfaStatusUrl(), {
+  return customInstance<getApiMfaStatusResponse>(getGetApiMfaStatusUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiMfaStatusResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiMfaStatusResponse;
 };
 
 /**
@@ -3796,21 +3357,15 @@ export const postApiMfaTotpInit = async (
   postApiMfaTotpInitBody: PostApiMfaTotpInitBody,
   options?: RequestInit,
 ): Promise<postApiMfaTotpInitResponse> => {
-  const res = await fetch(getPostApiMfaTotpInitUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiMfaTotpInitBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaTotpInitResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaTotpInitResponse;
+  return customInstance<postApiMfaTotpInitResponse>(
+    getPostApiMfaTotpInitUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiMfaTotpInitBody),
+    },
+  );
 };
 
 /**
@@ -3838,23 +3393,15 @@ export const postApiMfaTotpVerify = async (
   postApiMfaTotpVerifyBody: PostApiMfaTotpVerifyBody,
   options?: RequestInit,
 ): Promise<postApiMfaTotpVerifyResponse> => {
-  const res = await fetch(getPostApiMfaTotpVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiMfaTotpVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaTotpVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaTotpVerifyResponse;
+  return customInstance<postApiMfaTotpVerifyResponse>(
+    getPostApiMfaTotpVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiMfaTotpVerifyBody),
+    },
+  );
 };
 
 /**
@@ -3880,21 +3427,12 @@ export const postApiMfaSmsInit = async (
   postApiMfaSmsInitBody: PostApiMfaSmsInitBody,
   options?: RequestInit,
 ): Promise<postApiMfaSmsInitResponse> => {
-  const res = await fetch(getPostApiMfaSmsInitUrl(), {
+  return customInstance<postApiMfaSmsInitResponse>(getPostApiMfaSmsInitUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiMfaSmsInitBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaSmsInitResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaSmsInitResponse;
 };
 
 /**
@@ -3922,23 +3460,15 @@ export const postApiMfaSmsVerify = async (
   postApiMfaSmsVerifyBody: PostApiMfaSmsVerifyBody,
   options?: RequestInit,
 ): Promise<postApiMfaSmsVerifyResponse> => {
-  const res = await fetch(getPostApiMfaSmsVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiMfaSmsVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaSmsVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaSmsVerifyResponse;
+  return customInstance<postApiMfaSmsVerifyResponse>(
+    getPostApiMfaSmsVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiMfaSmsVerifyBody),
+    },
+  );
 };
 
 /**
@@ -3964,21 +3494,12 @@ export const postApiMfaSmsSend = async (
   postApiMfaSmsSendBody: PostApiMfaSmsSendBody,
   options?: RequestInit,
 ): Promise<postApiMfaSmsSendResponse> => {
-  const res = await fetch(getPostApiMfaSmsSendUrl(), {
+  return customInstance<postApiMfaSmsSendResponse>(getPostApiMfaSmsSendUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiMfaSmsSendBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaSmsSendResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaSmsSendResponse;
 };
 
 /**
@@ -4005,21 +3526,13 @@ export const getPostApiMfaBackupCodesGenerateUrl = () => {
 export const postApiMfaBackupCodesGenerate = async (
   options?: RequestInit,
 ): Promise<postApiMfaBackupCodesGenerateResponse> => {
-  const res = await fetch(getPostApiMfaBackupCodesGenerateUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiMfaBackupCodesGenerateResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiMfaBackupCodesGenerateResponse;
+  return customInstance<postApiMfaBackupCodesGenerateResponse>(
+    getPostApiMfaBackupCodesGenerateUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -4046,21 +3559,13 @@ export const getGetApiMfaBackupCodesUrl = () => {
 export const getApiMfaBackupCodes = async (
   options?: RequestInit,
 ): Promise<getApiMfaBackupCodesResponse> => {
-  const res = await fetch(getGetApiMfaBackupCodesUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiMfaBackupCodesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiMfaBackupCodesResponse;
+  return customInstance<getApiMfaBackupCodesResponse>(
+    getGetApiMfaBackupCodesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -4085,19 +3590,10 @@ export const getDeleteApiMfaUrl = () => {
 export const deleteApiMfa = async (
   options?: RequestInit,
 ): Promise<deleteApiMfaResponse> => {
-  const res = await fetch(getDeleteApiMfaUrl(), {
+  return customInstance<deleteApiMfaResponse>(getDeleteApiMfaUrl(), {
     ...options,
     method: "DELETE",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiMfaResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiMfaResponse;
 };
 
 /**
@@ -4122,19 +3618,10 @@ export const getGetApiRolesUrl = () => {
 export const getApiRoles = async (
   options?: RequestInit,
 ): Promise<getApiRolesResponse> => {
-  const res = await fetch(getGetApiRolesUrl(), {
+  return customInstance<getApiRolesResponse>(getGetApiRolesUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiRolesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiRolesResponse;
 };
 
 /**
@@ -4167,21 +3654,12 @@ export const postApiRoles = async (
   postApiRolesBody: PostApiRolesBody,
   options?: RequestInit,
 ): Promise<postApiRolesResponse> => {
-  const res = await fetch(getPostApiRolesUrl(), {
+  return customInstance<postApiRolesResponse>(getPostApiRolesUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiRolesBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiRolesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiRolesResponse;
 };
 
 /**
@@ -4214,19 +3692,10 @@ export const getApiRolesId = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiRolesIdResponse> => {
-  const res = await fetch(getGetApiRolesIdUrl(id), {
+  return customInstance<getApiRolesIdResponse>(getGetApiRolesIdUrl(id), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiRolesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiRolesIdResponse;
 };
 
 /**
@@ -4266,21 +3735,12 @@ export const putApiRolesId = async (
   putApiRolesIdBody: PutApiRolesIdBody,
   options?: RequestInit,
 ): Promise<putApiRolesIdResponse> => {
-  const res = await fetch(getPutApiRolesIdUrl(id), {
+  return customInstance<putApiRolesIdResponse>(getPutApiRolesIdUrl(id), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiRolesIdBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiRolesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiRolesIdResponse;
 };
 
 /**
@@ -4319,19 +3779,10 @@ export const deleteApiRolesId = async (
   id: string,
   options?: RequestInit,
 ): Promise<deleteApiRolesIdResponse> => {
-  const res = await fetch(getDeleteApiRolesIdUrl(id), {
+  return customInstance<deleteApiRolesIdResponse>(getDeleteApiRolesIdUrl(id), {
     ...options,
     method: "DELETE",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiRolesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiRolesIdResponse;
 };
 
 /**
@@ -4365,21 +3816,13 @@ export const getApiRolesIdPermissions = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiRolesIdPermissionsResponse> => {
-  const res = await fetch(getGetApiRolesIdPermissionsUrl(id), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiRolesIdPermissionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiRolesIdPermissionsResponse;
+  return customInstance<getApiRolesIdPermissionsResponse>(
+    getGetApiRolesIdPermissionsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -4420,23 +3863,15 @@ export const postApiRolesIdPermissions = async (
   postApiRolesIdPermissionsBody: PostApiRolesIdPermissionsBody,
   options?: RequestInit,
 ): Promise<postApiRolesIdPermissionsResponse> => {
-  const res = await fetch(getPostApiRolesIdPermissionsUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiRolesIdPermissionsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiRolesIdPermissionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiRolesIdPermissionsResponse;
+  return customInstance<postApiRolesIdPermissionsResponse>(
+    getPostApiRolesIdPermissionsUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiRolesIdPermissionsBody),
+    },
+  );
 };
 
 /**
@@ -4477,23 +3912,15 @@ export const deleteApiRolesIdPermissions = async (
   deleteApiRolesIdPermissionsBody: DeleteApiRolesIdPermissionsBody,
   options?: RequestInit,
 ): Promise<deleteApiRolesIdPermissionsResponse> => {
-  const res = await fetch(getDeleteApiRolesIdPermissionsUrl(id), {
-    ...options,
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(deleteApiRolesIdPermissionsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiRolesIdPermissionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiRolesIdPermissionsResponse;
+  return customInstance<deleteApiRolesIdPermissionsResponse>(
+    getDeleteApiRolesIdPermissionsUrl(id),
+    {
+      ...options,
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(deleteApiRolesIdPermissionsBody),
+    },
+  );
 };
 
 /**
@@ -4525,19 +3952,10 @@ export const getGetApiTenantsUrl = () => {
 export const getApiTenants = async (
   options?: RequestInit,
 ): Promise<getApiTenantsResponse> => {
-  const res = await fetch(getGetApiTenantsUrl(), {
+  return customInstance<getApiTenantsResponse>(getGetApiTenantsUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsResponse;
 };
 
 /**
@@ -4575,21 +3993,12 @@ export const postApiTenants = async (
   postApiTenantsBody: PostApiTenantsBody,
   options?: RequestInit,
 ): Promise<postApiTenantsResponse> => {
-  const res = await fetch(getPostApiTenantsUrl(), {
+  return customInstance<postApiTenantsResponse>(getPostApiTenantsUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiTenantsBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiTenantsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiTenantsResponse;
 };
 
 /**
@@ -4627,19 +4036,10 @@ export const getGetApiTenantsIdUrl = () => {
 export const getApiTenantsId = async (
   options?: RequestInit,
 ): Promise<getApiTenantsIdResponse> => {
-  const res = await fetch(getGetApiTenantsIdUrl(), {
+  return customInstance<getApiTenantsIdResponse>(getGetApiTenantsIdUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsIdResponse;
 };
 
 /**
@@ -4683,21 +4083,12 @@ export const putApiTenantsId = async (
   putApiTenantsIdBody: PutApiTenantsIdBody,
   options?: RequestInit,
 ): Promise<putApiTenantsIdResponse> => {
-  const res = await fetch(getPutApiTenantsIdUrl(), {
+  return customInstance<putApiTenantsIdResponse>(getPutApiTenantsIdUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiTenantsIdBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiTenantsIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiTenantsIdResponse;
 };
 
 /**
@@ -4740,19 +4131,13 @@ export const getDeleteApiTenantsIdUrl = () => {
 export const deleteApiTenantsId = async (
   options?: RequestInit,
 ): Promise<deleteApiTenantsIdResponse> => {
-  const res = await fetch(getDeleteApiTenantsIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiTenantsIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiTenantsIdResponse;
+  return customInstance<deleteApiTenantsIdResponse>(
+    getDeleteApiTenantsIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -4799,23 +4184,15 @@ export const postApiTenantsIdUsers = async (
   postApiTenantsIdUsersBody: PostApiTenantsIdUsersBody,
   options?: RequestInit,
 ): Promise<postApiTenantsIdUsersResponse> => {
-  const res = await fetch(getPostApiTenantsIdUsersUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiTenantsIdUsersBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiTenantsIdUsersResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiTenantsIdUsersResponse;
+  return customInstance<postApiTenantsIdUsersResponse>(
+    getPostApiTenantsIdUsersUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiTenantsIdUsersBody),
+    },
+  );
 };
 
 /**
@@ -4859,21 +4236,13 @@ export const deleteApiTenantsIdUsersUserId = async (
   userId: string,
   options?: RequestInit,
 ): Promise<deleteApiTenantsIdUsersUserIdResponse> => {
-  const res = await fetch(getDeleteApiTenantsIdUsersUserIdUrl(id, userId), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiTenantsIdUsersUserIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiTenantsIdUsersUserIdResponse;
+  return customInstance<deleteApiTenantsIdUsersUserIdResponse>(
+    getDeleteApiTenantsIdUsersUserIdUrl(id, userId),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -4917,21 +4286,13 @@ export const putApiTenantsIdUsersUserIdPrimary = async (
   userId: string,
   options?: RequestInit,
 ): Promise<putApiTenantsIdUsersUserIdPrimaryResponse> => {
-  const res = await fetch(getPutApiTenantsIdUsersUserIdPrimaryUrl(id, userId), {
-    ...options,
-    method: "PUT",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiTenantsIdUsersUserIdPrimaryResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiTenantsIdUsersUserIdPrimaryResponse;
+  return customInstance<putApiTenantsIdUsersUserIdPrimaryResponse>(
+    getPutApiTenantsIdUsersUserIdPrimaryUrl(id, userId),
+    {
+      ...options,
+      method: "PUT",
+    },
+  );
 };
 
 /**
@@ -4969,21 +4330,13 @@ export const getGetApiTenantsIdChildrenUrl = () => {
 export const getApiTenantsIdChildren = async (
   options?: RequestInit,
 ): Promise<getApiTenantsIdChildrenResponse> => {
-  const res = await fetch(getGetApiTenantsIdChildrenUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsIdChildrenResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsIdChildrenResponse;
+  return customInstance<getApiTenantsIdChildrenResponse>(
+    getGetApiTenantsIdChildrenUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5021,21 +4374,13 @@ export const getGetApiTenantsIdAncestorsUrl = () => {
 export const getApiTenantsIdAncestors = async (
   options?: RequestInit,
 ): Promise<getApiTenantsIdAncestorsResponse> => {
-  const res = await fetch(getGetApiTenantsIdAncestorsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsIdAncestorsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsIdAncestorsResponse;
+  return customInstance<getApiTenantsIdAncestorsResponse>(
+    getGetApiTenantsIdAncestorsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5073,21 +4418,13 @@ export const getGetApiTenantsIdTreeUrl = () => {
 export const getApiTenantsIdTree = async (
   options?: RequestInit,
 ): Promise<getApiTenantsIdTreeResponse> => {
-  const res = await fetch(getGetApiTenantsIdTreeUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsIdTreeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsIdTreeResponse;
+  return customInstance<getApiTenantsIdTreeResponse>(
+    getGetApiTenantsIdTreeUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5118,19 +4455,13 @@ export const getGetApiTenantsRootsUrl = () => {
 export const getApiTenantsRoots = async (
   options?: RequestInit,
 ): Promise<getApiTenantsRootsResponse> => {
-  const res = await fetch(getGetApiTenantsRootsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsRootsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsRootsResponse;
+  return customInstance<getApiTenantsRootsResponse>(
+    getGetApiTenantsRootsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5169,21 +4500,13 @@ export const getGetApiTenantsCurrentUrl = () => {
 export const getApiTenantsCurrent = async (
   options?: RequestInit,
 ): Promise<getApiTenantsCurrentResponse> => {
-  const res = await fetch(getGetApiTenantsCurrentUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsCurrentResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsCurrentResponse;
+  return customInstance<getApiTenantsCurrentResponse>(
+    getGetApiTenantsCurrentUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5223,21 +4546,13 @@ export const getApiTenantsIdAnalytics = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiTenantsIdAnalyticsResponse> => {
-  const res = await fetch(getGetApiTenantsIdAnalyticsUrl(id), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantsIdAnalyticsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantsIdAnalyticsResponse;
+  return customInstance<getApiTenantsIdAnalyticsResponse>(
+    getGetApiTenantsIdAnalyticsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5276,21 +4591,15 @@ export const postApiTenantsBulk = async (
   postApiTenantsBulkBody: PostApiTenantsBulkBody,
   options?: RequestInit,
 ): Promise<postApiTenantsBulkResponse> => {
-  const res = await fetch(getPostApiTenantsBulkUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiTenantsBulkBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiTenantsBulkResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiTenantsBulkResponse;
+  return customInstance<postApiTenantsBulkResponse>(
+    getPostApiTenantsBulkUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiTenantsBulkBody),
+    },
+  );
 };
 
 /**
@@ -5330,21 +4639,13 @@ export const patchApiTenantsIdArchive = async (
   id: string,
   options?: RequestInit,
 ): Promise<patchApiTenantsIdArchiveResponse> => {
-  const res = await fetch(getPatchApiTenantsIdArchiveUrl(id), {
-    ...options,
-    method: "PATCH",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: patchApiTenantsIdArchiveResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as patchApiTenantsIdArchiveResponse;
+  return customInstance<patchApiTenantsIdArchiveResponse>(
+    getPatchApiTenantsIdArchiveUrl(id),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
 };
 
 /**
@@ -5384,21 +4685,13 @@ export const patchApiTenantsIdRestore = async (
   id: string,
   options?: RequestInit,
 ): Promise<patchApiTenantsIdRestoreResponse> => {
-  const res = await fetch(getPatchApiTenantsIdRestoreUrl(id), {
-    ...options,
-    method: "PATCH",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: patchApiTenantsIdRestoreResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as patchApiTenantsIdRestoreResponse;
+  return customInstance<patchApiTenantsIdRestoreResponse>(
+    getPatchApiTenantsIdRestoreUrl(id),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
 };
 
 /**
@@ -5431,21 +4724,13 @@ export const getGetApiObservabilityMetricsUrl = () => {
 export const getApiObservabilityMetrics = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityMetricsResponse> => {
-  const res = await fetch(getGetApiObservabilityMetricsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityMetricsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityMetricsResponse;
+  return customInstance<getApiObservabilityMetricsResponse>(
+    getGetApiObservabilityMetricsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5472,21 +4757,13 @@ export const getGetApiObservabilityHealthUrl = () => {
 export const getApiObservabilityHealth = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityHealthResponse> => {
-  const res = await fetch(getGetApiObservabilityHealthUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityHealthResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityHealthResponse;
+  return customInstance<getApiObservabilityHealthResponse>(
+    getGetApiObservabilityHealthUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5513,21 +4790,13 @@ export const getGetApiObservabilityObservabilityStatusUrl = () => {
 export const getApiObservabilityObservabilityStatus = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityObservabilityStatusResponse> => {
-  const res = await fetch(getGetApiObservabilityObservabilityStatusUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityObservabilityStatusResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityObservabilityStatusResponse;
+  return customInstance<getApiObservabilityObservabilityStatusResponse>(
+    getGetApiObservabilityObservabilityStatusUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5554,21 +4823,13 @@ export const getGetApiObservabilityTracingConfigUrl = () => {
 export const getApiObservabilityTracingConfig = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityTracingConfigResponse> => {
-  const res = await fetch(getGetApiObservabilityTracingConfigUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityTracingConfigResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityTracingConfigResponse;
+  return customInstance<getApiObservabilityTracingConfigResponse>(
+    getGetApiObservabilityTracingConfigUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5595,21 +4856,13 @@ export const getGetApiObservabilityWebsocketStatusUrl = () => {
 export const getApiObservabilityWebsocketStatus = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityWebsocketStatusResponse> => {
-  const res = await fetch(getGetApiObservabilityWebsocketStatusUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityWebsocketStatusResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityWebsocketStatusResponse;
+  return customInstance<getApiObservabilityWebsocketStatusResponse>(
+    getGetApiObservabilityWebsocketStatusUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5649,23 +4902,15 @@ export const postApiObservabilityJobsRun = async (
   postApiObservabilityJobsRunBody: PostApiObservabilityJobsRunBody,
   options?: RequestInit,
 ): Promise<postApiObservabilityJobsRunResponse> => {
-  const res = await fetch(getPostApiObservabilityJobsRunUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiObservabilityJobsRunBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiObservabilityJobsRunResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiObservabilityJobsRunResponse;
+  return customInstance<postApiObservabilityJobsRunResponse>(
+    getPostApiObservabilityJobsRunUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiObservabilityJobsRunBody),
+    },
+  );
 };
 
 /**
@@ -5698,21 +4943,13 @@ export const getGetApiObservabilityCacheDashboardUrl = () => {
 export const getApiObservabilityCacheDashboard = async (
   options?: RequestInit,
 ): Promise<getApiObservabilityCacheDashboardResponse> => {
-  const res = await fetch(getGetApiObservabilityCacheDashboardUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityCacheDashboardResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityCacheDashboardResponse;
+  return customInstance<getApiObservabilityCacheDashboardResponse>(
+    getGetApiObservabilityCacheDashboardUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5752,21 +4989,13 @@ export const getApiObservabilityRateLimitsIp = async (
   ip: string,
   options?: RequestInit,
 ): Promise<getApiObservabilityRateLimitsIpResponse> => {
-  const res = await fetch(getGetApiObservabilityRateLimitsIpUrl(ip), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiObservabilityRateLimitsIpResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiObservabilityRateLimitsIpResponse;
+  return customInstance<getApiObservabilityRateLimitsIpResponse>(
+    getGetApiObservabilityRateLimitsIpUrl(ip),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -5806,23 +5035,15 @@ export const postApiObservabilityRateLimitsBlock = async (
   postApiObservabilityRateLimitsBlockBody: PostApiObservabilityRateLimitsBlockBody,
   options?: RequestInit,
 ): Promise<postApiObservabilityRateLimitsBlockResponse> => {
-  const res = await fetch(getPostApiObservabilityRateLimitsBlockUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiObservabilityRateLimitsBlockBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiObservabilityRateLimitsBlockResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiObservabilityRateLimitsBlockResponse;
+  return customInstance<postApiObservabilityRateLimitsBlockResponse>(
+    getPostApiObservabilityRateLimitsBlockUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiObservabilityRateLimitsBlockBody),
+    },
+  );
 };
 
 /**
@@ -5862,23 +5083,15 @@ export const postApiObservabilityRateLimitsUnblock = async (
   postApiObservabilityRateLimitsUnblockBody: PostApiObservabilityRateLimitsUnblockBody,
   options?: RequestInit,
 ): Promise<postApiObservabilityRateLimitsUnblockResponse> => {
-  const res = await fetch(getPostApiObservabilityRateLimitsUnblockUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiObservabilityRateLimitsUnblockBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiObservabilityRateLimitsUnblockResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiObservabilityRateLimitsUnblockResponse;
+  return customInstance<postApiObservabilityRateLimitsUnblockResponse>(
+    getPostApiObservabilityRateLimitsUnblockUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiObservabilityRateLimitsUnblockBody),
+    },
+  );
 };
 
 /**
@@ -5918,23 +5131,15 @@ export const postApiObservabilityRateLimitsReset = async (
   postApiObservabilityRateLimitsResetBody: PostApiObservabilityRateLimitsResetBody,
   options?: RequestInit,
 ): Promise<postApiObservabilityRateLimitsResetResponse> => {
-  const res = await fetch(getPostApiObservabilityRateLimitsResetUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiObservabilityRateLimitsResetBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiObservabilityRateLimitsResetResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiObservabilityRateLimitsResetResponse;
+  return customInstance<postApiObservabilityRateLimitsResetResponse>(
+    getPostApiObservabilityRateLimitsResetUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiObservabilityRateLimitsResetBody),
+    },
+  );
 };
 
 /**
@@ -5972,19 +5177,10 @@ export const getGetApiProfileUrl = () => {
 export const getApiProfile = async (
   options?: RequestInit,
 ): Promise<getApiProfileResponse> => {
-  const res = await fetch(getGetApiProfileUrl(), {
+  return customInstance<getApiProfileResponse>(getGetApiProfileUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiProfileResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiProfileResponse;
 };
 
 /**
@@ -6035,21 +5231,12 @@ export const putApiProfile = async (
   putApiProfileBody: PutApiProfileBody,
   options?: RequestInit,
 ): Promise<putApiProfileResponse> => {
-  const res = await fetch(getPutApiProfileUrl(), {
+  return customInstance<putApiProfileResponse>(getPutApiProfileUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiProfileBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiProfileResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiProfileResponse;
 };
 
 /**
@@ -6095,23 +5282,15 @@ export const putApiProfilePicture = async (
   putApiProfilePictureBody: PutApiProfilePictureBody,
   options?: RequestInit,
 ): Promise<putApiProfilePictureResponse> => {
-  const res = await fetch(getPutApiProfilePictureUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiProfilePictureBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiProfilePictureResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiProfilePictureResponse;
+  return customInstance<putApiProfilePictureResponse>(
+    getPutApiProfilePictureUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiProfilePictureBody),
+    },
+  );
 };
 
 /**
@@ -6145,23 +5324,15 @@ export const postApiPasswordRequestReset = async (
   postApiPasswordRequestResetBody: PostApiPasswordRequestResetBody,
   options?: RequestInit,
 ): Promise<postApiPasswordRequestResetResponse> => {
-  const res = await fetch(getPostApiPasswordRequestResetUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiPasswordRequestResetBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiPasswordRequestResetResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiPasswordRequestResetResponse;
+  return customInstance<postApiPasswordRequestResetResponse>(
+    getPostApiPasswordRequestResetUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiPasswordRequestResetBody),
+    },
+  );
 };
 
 /**
@@ -6201,23 +5372,15 @@ export const postApiPasswordVerifyToken = async (
   postApiPasswordVerifyTokenBody: PostApiPasswordVerifyTokenBody,
   options?: RequestInit,
 ): Promise<postApiPasswordVerifyTokenResponse> => {
-  const res = await fetch(getPostApiPasswordVerifyTokenUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiPasswordVerifyTokenBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiPasswordVerifyTokenResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiPasswordVerifyTokenResponse;
+  return customInstance<postApiPasswordVerifyTokenResponse>(
+    getPostApiPasswordVerifyTokenUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiPasswordVerifyTokenBody),
+    },
+  );
 };
 
 /**
@@ -6257,23 +5420,15 @@ export const postApiPasswordReset = async (
   postApiPasswordResetBody: PostApiPasswordResetBody,
   options?: RequestInit,
 ): Promise<postApiPasswordResetResponse> => {
-  const res = await fetch(getPostApiPasswordResetUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiPasswordResetBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiPasswordResetResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiPasswordResetResponse;
+  return customInstance<postApiPasswordResetResponse>(
+    getPostApiPasswordResetUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiPasswordResetBody),
+    },
+  );
 };
 
 /**
@@ -6319,23 +5474,15 @@ export const postApiPasswordChange = async (
   postApiPasswordChangeBody: PostApiPasswordChangeBody,
   options?: RequestInit,
 ): Promise<postApiPasswordChangeResponse> => {
-  const res = await fetch(getPostApiPasswordChangeUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiPasswordChangeBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiPasswordChangeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiPasswordChangeResponse;
+  return customInstance<postApiPasswordChangeResponse>(
+    getPostApiPasswordChangeUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiPasswordChangeBody),
+    },
+  );
 };
 
 /**
@@ -6375,23 +5522,15 @@ export const postApiAuthRegister = async (
   postApiAuthRegisterBody: PostApiAuthRegisterBody,
   options?: RequestInit,
 ): Promise<postApiAuthRegisterResponse> => {
-  const res = await fetch(getPostApiAuthRegisterUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthRegisterBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthRegisterResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthRegisterResponse;
+  return customInstance<postApiAuthRegisterResponse>(
+    getPostApiAuthRegisterUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthRegisterBody),
+    },
+  );
 };
 
 /**
@@ -6430,21 +5569,12 @@ export const postApiAuthLogin = async (
   postApiAuthLoginBody: PostApiAuthLoginBody,
   options?: RequestInit,
 ): Promise<postApiAuthLoginResponse> => {
-  const res = await fetch(getPostApiAuthLoginUrl(), {
+  return customInstance<postApiAuthLoginResponse>(getPostApiAuthLoginUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiAuthLoginBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthLoginResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthLoginResponse;
 };
 
 /**
@@ -6490,23 +5620,15 @@ export const postApiAuthRefreshToken = async (
   postApiAuthRefreshTokenBody: PostApiAuthRefreshTokenBody,
   options?: RequestInit,
 ): Promise<postApiAuthRefreshTokenResponse> => {
-  const res = await fetch(getPostApiAuthRefreshTokenUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthRefreshTokenBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthRefreshTokenResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthRefreshTokenResponse;
+  return customInstance<postApiAuthRefreshTokenResponse>(
+    getPostApiAuthRefreshTokenUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthRefreshTokenBody),
+    },
+  );
 };
 
 /**
@@ -6544,19 +5666,10 @@ export const getPostApiAuthLogoutUrl = () => {
 export const postApiAuthLogout = async (
   options?: RequestInit,
 ): Promise<postApiAuthLogoutResponse> => {
-  const res = await fetch(getPostApiAuthLogoutUrl(), {
+  return customInstance<postApiAuthLogoutResponse>(getPostApiAuthLogoutUrl(), {
     ...options,
     method: "POST",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthLogoutResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthLogoutResponse;
 };
 
 /**
@@ -6596,23 +5709,15 @@ export const postApiAuthVerifyMfa = async (
   postApiAuthVerifyMfaBody: PostApiAuthVerifyMfaBody,
   options?: RequestInit,
 ): Promise<postApiAuthVerifyMfaResponse> => {
-  const res = await fetch(getPostApiAuthVerifyMfaUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthVerifyMfaBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthVerifyMfaResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthVerifyMfaResponse;
+  return customInstance<postApiAuthVerifyMfaResponse>(
+    getPostApiAuthVerifyMfaUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthVerifyMfaBody),
+    },
+  );
 };
 
 /**
@@ -6651,21 +5756,13 @@ export const getGetApiAuthOauthProviderUrl = () => {
 export const getApiAuthOauthProvider = async (
   options?: RequestInit,
 ): Promise<getApiAuthOauthProviderResponse> => {
-  const res = await fetch(getGetApiAuthOauthProviderUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthOauthProviderResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthOauthProviderResponse;
+  return customInstance<getApiAuthOauthProviderResponse>(
+    getGetApiAuthOauthProviderUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -6719,21 +5816,13 @@ export const getApiAuthOauthProviderCallback = async (
   params?: GetApiAuthOauthProviderCallbackParams,
   options?: RequestInit,
 ): Promise<getApiAuthOauthProviderCallbackResponse> => {
-  const res = await fetch(getGetApiAuthOauthProviderCallbackUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthOauthProviderCallbackResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthOauthProviderCallbackResponse;
+  return customInstance<getApiAuthOauthProviderCallbackResponse>(
+    getGetApiAuthOauthProviderCallbackUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -6767,23 +5856,15 @@ export const postApiAuthWebauthnLoginOptions = async (
   postApiAuthWebauthnLoginOptionsBody: PostApiAuthWebauthnLoginOptionsBody,
   options?: RequestInit,
 ): Promise<postApiAuthWebauthnLoginOptionsResponse> => {
-  const res = await fetch(getPostApiAuthWebauthnLoginOptionsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthWebauthnLoginOptionsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthWebauthnLoginOptionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthWebauthnLoginOptionsResponse;
+  return customInstance<postApiAuthWebauthnLoginOptionsResponse>(
+    getPostApiAuthWebauthnLoginOptionsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthWebauthnLoginOptionsBody),
+    },
+  );
 };
 
 /**
@@ -6829,23 +5910,15 @@ export const postApiAuthWebauthnLoginVerify = async (
   postApiAuthWebauthnLoginVerifyBody: PostApiAuthWebauthnLoginVerifyBody,
   options?: RequestInit,
 ): Promise<postApiAuthWebauthnLoginVerifyResponse> => {
-  const res = await fetch(getPostApiAuthWebauthnLoginVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthWebauthnLoginVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthWebauthnLoginVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthWebauthnLoginVerifyResponse;
+  return customInstance<postApiAuthWebauthnLoginVerifyResponse>(
+    getPostApiAuthWebauthnLoginVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthWebauthnLoginVerifyBody),
+    },
+  );
 };
 
 /**
@@ -6884,21 +5957,13 @@ export const getGetApiAuthSessionsAnalyticsUrl = () => {
 export const getApiAuthSessionsAnalytics = async (
   options?: RequestInit,
 ): Promise<getApiAuthSessionsAnalyticsResponse> => {
-  const res = await fetch(getGetApiAuthSessionsAnalyticsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthSessionsAnalyticsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthSessionsAnalyticsResponse;
+  return customInstance<getApiAuthSessionsAnalyticsResponse>(
+    getGetApiAuthSessionsAnalyticsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -6943,21 +6008,13 @@ export const getGetApiAuthSessionsAnalyticsGlobalUrl = () => {
 export const getApiAuthSessionsAnalyticsGlobal = async (
   options?: RequestInit,
 ): Promise<getApiAuthSessionsAnalyticsGlobalResponse> => {
-  const res = await fetch(getGetApiAuthSessionsAnalyticsGlobalUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthSessionsAnalyticsGlobalResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthSessionsAnalyticsGlobalResponse;
+  return customInstance<getApiAuthSessionsAnalyticsGlobalResponse>(
+    getGetApiAuthSessionsAnalyticsGlobalUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -6996,21 +6053,13 @@ export const getGetApiAuthSessionsActiveUrl = () => {
 export const getApiAuthSessionsActive = async (
   options?: RequestInit,
 ): Promise<getApiAuthSessionsActiveResponse> => {
-  const res = await fetch(getGetApiAuthSessionsActiveUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthSessionsActiveResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthSessionsActiveResponse;
+  return customInstance<getApiAuthSessionsActiveResponse>(
+    getGetApiAuthSessionsActiveUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -7056,21 +6105,13 @@ export const deleteApiAuthSessionsSessionId = async (
   sessionId: string,
   options?: RequestInit,
 ): Promise<deleteApiAuthSessionsSessionIdResponse> => {
-  const res = await fetch(getDeleteApiAuthSessionsSessionIdUrl(sessionId), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiAuthSessionsSessionIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiAuthSessionsSessionIdResponse;
+  return customInstance<deleteApiAuthSessionsSessionIdResponse>(
+    getDeleteApiAuthSessionsSessionIdUrl(sessionId),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -7109,21 +6150,13 @@ export const getDeleteApiAuthSessionsTerminateOthersUrl = () => {
 export const deleteApiAuthSessionsTerminateOthers = async (
   options?: RequestInit,
 ): Promise<deleteApiAuthSessionsTerminateOthersResponse> => {
-  const res = await fetch(getDeleteApiAuthSessionsTerminateOthersUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiAuthSessionsTerminateOthersResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiAuthSessionsTerminateOthersResponse;
+  return customInstance<deleteApiAuthSessionsTerminateOthersResponse>(
+    getDeleteApiAuthSessionsTerminateOthersUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -7162,23 +6195,13 @@ export const getGetApiAuthSessionsSecuritySuspiciousActivityUrl = () => {
 export const getApiAuthSessionsSecuritySuspiciousActivity = async (
   options?: RequestInit,
 ): Promise<getApiAuthSessionsSecuritySuspiciousActivityResponse> => {
-  const res = await fetch(
+  return customInstance<getApiAuthSessionsSecuritySuspiciousActivityResponse>(
     getGetApiAuthSessionsSecuritySuspiciousActivityUrl(),
     {
       ...options,
       method: "GET",
     },
   );
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiAuthSessionsSecuritySuspiciousActivityResponse["data"] =
-    body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiAuthSessionsSecuritySuspiciousActivityResponse;
 };
 
 /**
@@ -7224,23 +6247,15 @@ export const postApiAuthSessionsRefresh = async (
   postApiAuthSessionsRefreshBody: PostApiAuthSessionsRefreshBody,
   options?: RequestInit,
 ): Promise<postApiAuthSessionsRefreshResponse> => {
-  const res = await fetch(getPostApiAuthSessionsRefreshUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiAuthSessionsRefreshBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiAuthSessionsRefreshResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiAuthSessionsRefreshResponse;
+  return customInstance<postApiAuthSessionsRefreshResponse>(
+    getPostApiAuthSessionsRefreshUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiAuthSessionsRefreshBody),
+    },
+  );
 };
 
 /**
@@ -7294,21 +6309,13 @@ export const getApiNotifications = async (
   params?: GetApiNotificationsParams,
   options?: RequestInit,
 ): Promise<getApiNotificationsResponse> => {
-  const res = await fetch(getGetApiNotificationsUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsResponse;
+  return customInstance<getApiNotificationsResponse>(
+    getGetApiNotificationsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -7347,21 +6354,13 @@ export const getDeleteApiNotificationsUrl = () => {
 export const deleteApiNotifications = async (
   options?: RequestInit,
 ): Promise<deleteApiNotificationsResponse> => {
-  const res = await fetch(getDeleteApiNotificationsUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiNotificationsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiNotificationsResponse;
+  return customInstance<deleteApiNotificationsResponse>(
+    getDeleteApiNotificationsUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -7401,23 +6400,15 @@ export const postApiNotifications = async (
   postApiNotificationsBody: PostApiNotificationsBody,
   options?: RequestInit,
 ): Promise<postApiNotificationsResponse> => {
-  const res = await fetch(getPostApiNotificationsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiNotificationsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiNotificationsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiNotificationsResponse;
+  return customInstance<postApiNotificationsResponse>(
+    getPostApiNotificationsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiNotificationsBody),
+    },
+  );
 };
 
 /**
@@ -7456,21 +6447,13 @@ export const getGetApiNotificationsUnreadCountUrl = () => {
 export const getApiNotificationsUnreadCount = async (
   options?: RequestInit,
 ): Promise<getApiNotificationsUnreadCountResponse> => {
-  const res = await fetch(getGetApiNotificationsUnreadCountUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsUnreadCountResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsUnreadCountResponse;
+  return customInstance<getApiNotificationsUnreadCountResponse>(
+    getGetApiNotificationsUnreadCountUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -7515,21 +6498,13 @@ export const getPatchApiNotificationsIdReadUrl = () => {
 export const patchApiNotificationsIdRead = async (
   options?: RequestInit,
 ): Promise<patchApiNotificationsIdReadResponse> => {
-  const res = await fetch(getPatchApiNotificationsIdReadUrl(), {
-    ...options,
-    method: "PATCH",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: patchApiNotificationsIdReadResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as patchApiNotificationsIdReadResponse;
+  return customInstance<patchApiNotificationsIdReadResponse>(
+    getPatchApiNotificationsIdReadUrl(),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
 };
 
 /**
@@ -7568,21 +6543,13 @@ export const getPatchApiNotificationsReadAllUrl = () => {
 export const patchApiNotificationsReadAll = async (
   options?: RequestInit,
 ): Promise<patchApiNotificationsReadAllResponse> => {
-  const res = await fetch(getPatchApiNotificationsReadAllUrl(), {
-    ...options,
-    method: "PATCH",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: patchApiNotificationsReadAllResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as patchApiNotificationsReadAllResponse;
+  return customInstance<patchApiNotificationsReadAllResponse>(
+    getPatchApiNotificationsReadAllUrl(),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
 };
 
 /**
@@ -7627,21 +6594,13 @@ export const getDeleteApiNotificationsIdUrl = () => {
 export const deleteApiNotificationsId = async (
   options?: RequestInit,
 ): Promise<deleteApiNotificationsIdResponse> => {
-  const res = await fetch(getDeleteApiNotificationsIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiNotificationsIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiNotificationsIdResponse;
+  return customInstance<deleteApiNotificationsIdResponse>(
+    getDeleteApiNotificationsIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -7693,23 +6652,15 @@ export const postApiNotificationsAdminCreate = async (
   postApiNotificationsAdminCreateBody: PostApiNotificationsAdminCreateBody,
   options?: RequestInit,
 ): Promise<postApiNotificationsAdminCreateResponse> => {
-  const res = await fetch(getPostApiNotificationsAdminCreateUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiNotificationsAdminCreateBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiNotificationsAdminCreateResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiNotificationsAdminCreateResponse;
+  return customInstance<postApiNotificationsAdminCreateResponse>(
+    getPostApiNotificationsAdminCreateUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiNotificationsAdminCreateBody),
+    },
+  );
 };
 
 /**
@@ -7754,21 +6705,13 @@ export const getGetApiNotificationsTemplatesUrl = () => {
 export const getApiNotificationsTemplates = async (
   options?: RequestInit,
 ): Promise<getApiNotificationsTemplatesResponse> => {
-  const res = await fetch(getGetApiNotificationsTemplatesUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsTemplatesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsTemplatesResponse;
+  return customInstance<getApiNotificationsTemplatesResponse>(
+    getGetApiNotificationsTemplatesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -7820,23 +6763,15 @@ export const postApiNotificationsTemplates = async (
   postApiNotificationsTemplatesBody: PostApiNotificationsTemplatesBody,
   options?: RequestInit,
 ): Promise<postApiNotificationsTemplatesResponse> => {
-  const res = await fetch(getPostApiNotificationsTemplatesUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiNotificationsTemplatesBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiNotificationsTemplatesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiNotificationsTemplatesResponse;
+  return customInstance<postApiNotificationsTemplatesResponse>(
+    getPostApiNotificationsTemplatesUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiNotificationsTemplatesBody),
+    },
+  );
 };
 
 /**
@@ -7896,21 +6831,13 @@ export const getApiNotificationsAnalyticsDashboard = async (
   params?: GetApiNotificationsAnalyticsDashboardParams,
   options?: RequestInit,
 ): Promise<getApiNotificationsAnalyticsDashboardResponse> => {
-  const res = await fetch(getGetApiNotificationsAnalyticsDashboardUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsAnalyticsDashboardResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsAnalyticsDashboardResponse;
+  return customInstance<getApiNotificationsAnalyticsDashboardResponse>(
+    getGetApiNotificationsAnalyticsDashboardUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -7955,21 +6882,13 @@ export const getGetApiNotificationsAnalyticsMetricsRealTimeUrl = () => {
 export const getApiNotificationsAnalyticsMetricsRealTime = async (
   options?: RequestInit,
 ): Promise<getApiNotificationsAnalyticsMetricsRealTimeResponse> => {
-  const res = await fetch(getGetApiNotificationsAnalyticsMetricsRealTimeUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsAnalyticsMetricsRealTimeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsAnalyticsMetricsRealTimeResponse;
+  return customInstance<getApiNotificationsAnalyticsMetricsRealTimeResponse>(
+    getGetApiNotificationsAnalyticsMetricsRealTimeUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -8035,21 +6954,13 @@ export const getApiNotificationsAnalyticsReport = async (
   params: GetApiNotificationsAnalyticsReportParams,
   options?: RequestInit,
 ): Promise<getApiNotificationsAnalyticsReportResponse> => {
-  const res = await fetch(getGetApiNotificationsAnalyticsReportUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsAnalyticsReportResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsAnalyticsReportResponse;
+  return customInstance<getApiNotificationsAnalyticsReportResponse>(
+    getGetApiNotificationsAnalyticsReportUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -8115,21 +7026,13 @@ export const getApiNotificationsAnalyticsInsights = async (
   params: GetApiNotificationsAnalyticsInsightsParams,
   options?: RequestInit,
 ): Promise<getApiNotificationsAnalyticsInsightsResponse> => {
-  const res = await fetch(getGetApiNotificationsAnalyticsInsightsUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiNotificationsAnalyticsInsightsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiNotificationsAnalyticsInsightsResponse;
+  return customInstance<getApiNotificationsAnalyticsInsightsResponse>(
+    getGetApiNotificationsAnalyticsInsightsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -8175,23 +7078,15 @@ export const postApiNotificationsAnalyticsEvents = async (
   postApiNotificationsAnalyticsEventsBody: PostApiNotificationsAnalyticsEventsBody,
   options?: RequestInit,
 ): Promise<postApiNotificationsAnalyticsEventsResponse> => {
-  const res = await fetch(getPostApiNotificationsAnalyticsEventsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiNotificationsAnalyticsEventsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiNotificationsAnalyticsEventsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiNotificationsAnalyticsEventsResponse;
+  return customInstance<postApiNotificationsAnalyticsEventsResponse>(
+    getPostApiNotificationsAnalyticsEventsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiNotificationsAnalyticsEventsBody),
+    },
+  );
 };
 
 /**
@@ -8231,23 +7126,15 @@ export const postApiWebauthnRegisterOptions = async (
   postApiWebauthnRegisterOptionsBody: PostApiWebauthnRegisterOptionsBody,
   options?: RequestInit,
 ): Promise<postApiWebauthnRegisterOptionsResponse> => {
-  const res = await fetch(getPostApiWebauthnRegisterOptionsUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiWebauthnRegisterOptionsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebauthnRegisterOptionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebauthnRegisterOptionsResponse;
+  return customInstance<postApiWebauthnRegisterOptionsResponse>(
+    getPostApiWebauthnRegisterOptionsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiWebauthnRegisterOptionsBody),
+    },
+  );
 };
 
 /**
@@ -8281,23 +7168,15 @@ export const postApiWebauthnRegisterVerify = async (
   postApiWebauthnRegisterVerifyBody: PostApiWebauthnRegisterVerifyBody,
   options?: RequestInit,
 ): Promise<postApiWebauthnRegisterVerifyResponse> => {
-  const res = await fetch(getPostApiWebauthnRegisterVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiWebauthnRegisterVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebauthnRegisterVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebauthnRegisterVerifyResponse;
+  return customInstance<postApiWebauthnRegisterVerifyResponse>(
+    getPostApiWebauthnRegisterVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiWebauthnRegisterVerifyBody),
+    },
+  );
 };
 
 /**
@@ -8324,21 +7203,13 @@ export const getPostApiWebauthnAuthenticateOptionsUrl = () => {
 export const postApiWebauthnAuthenticateOptions = async (
   options?: RequestInit,
 ): Promise<postApiWebauthnAuthenticateOptionsResponse> => {
-  const res = await fetch(getPostApiWebauthnAuthenticateOptionsUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebauthnAuthenticateOptionsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebauthnAuthenticateOptionsResponse;
+  return customInstance<postApiWebauthnAuthenticateOptionsResponse>(
+    getPostApiWebauthnAuthenticateOptionsUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -8372,23 +7243,15 @@ export const postApiWebauthnAuthenticateVerify = async (
   postApiWebauthnAuthenticateVerifyBody: PostApiWebauthnAuthenticateVerifyBody,
   options?: RequestInit,
 ): Promise<postApiWebauthnAuthenticateVerifyResponse> => {
-  const res = await fetch(getPostApiWebauthnAuthenticateVerifyUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiWebauthnAuthenticateVerifyBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiWebauthnAuthenticateVerifyResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiWebauthnAuthenticateVerifyResponse;
+  return customInstance<postApiWebauthnAuthenticateVerifyResponse>(
+    getPostApiWebauthnAuthenticateVerifyUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiWebauthnAuthenticateVerifyBody),
+    },
+  );
 };
 
 /**
@@ -8415,21 +7278,13 @@ export const getGetApiWebauthnCredentialsUrl = () => {
 export const getApiWebauthnCredentials = async (
   options?: RequestInit,
 ): Promise<getApiWebauthnCredentialsResponse> => {
-  const res = await fetch(getGetApiWebauthnCredentialsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiWebauthnCredentialsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiWebauthnCredentialsResponse;
+  return customInstance<getApiWebauthnCredentialsResponse>(
+    getGetApiWebauthnCredentialsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -8462,21 +7317,13 @@ export const getDeleteApiWebauthnCredentialsCredentialIdUrl = () => {
 export const deleteApiWebauthnCredentialsCredentialId = async (
   options?: RequestInit,
 ): Promise<deleteApiWebauthnCredentialsCredentialIdResponse> => {
-  const res = await fetch(getDeleteApiWebauthnCredentialsCredentialIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiWebauthnCredentialsCredentialIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiWebauthnCredentialsCredentialIdResponse;
+  return customInstance<deleteApiWebauthnCredentialsCredentialIdResponse>(
+    getDeleteApiWebauthnCredentialsCredentialIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -8510,23 +7357,15 @@ export const putApiWebauthnCredentialsCredentialId = async (
   putApiWebauthnCredentialsCredentialIdBody: PutApiWebauthnCredentialsCredentialIdBody,
   options?: RequestInit,
 ): Promise<putApiWebauthnCredentialsCredentialIdResponse> => {
-  const res = await fetch(getPutApiWebauthnCredentialsCredentialIdUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiWebauthnCredentialsCredentialIdBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiWebauthnCredentialsCredentialIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiWebauthnCredentialsCredentialIdResponse;
+  return customInstance<putApiWebauthnCredentialsCredentialIdResponse>(
+    getPutApiWebauthnCredentialsCredentialIdUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiWebauthnCredentialsCredentialIdBody),
+    },
+  );
 };
 
 /**
@@ -8558,19 +7397,10 @@ export const getGetApiPreferencesUrl = () => {
 export const getApiPreferences = async (
   options?: RequestInit,
 ): Promise<getApiPreferencesResponse> => {
-  const res = await fetch(getGetApiPreferencesUrl(), {
+  return customInstance<getApiPreferencesResponse>(getGetApiPreferencesUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiPreferencesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiPreferencesResponse;
 };
 
 /**
@@ -8609,21 +7439,12 @@ export const putApiPreferences = async (
   putApiPreferencesBody: PutApiPreferencesBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesResponse> => {
-  const res = await fetch(getPutApiPreferencesUrl(), {
+  return customInstance<putApiPreferencesResponse>(getPutApiPreferencesUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiPreferencesBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesResponse;
 };
 
 /**
@@ -8663,23 +7484,15 @@ export const putApiPreferencesTheme = async (
   putApiPreferencesThemeBody: PutApiPreferencesThemeBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesThemeResponse> => {
-  const res = await fetch(getPutApiPreferencesThemeUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesThemeBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesThemeResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesThemeResponse;
+  return customInstance<putApiPreferencesThemeResponse>(
+    getPutApiPreferencesThemeUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesThemeBody),
+    },
+  );
 };
 
 /**
@@ -8719,23 +7532,15 @@ export const putApiPreferencesLanguage = async (
   putApiPreferencesLanguageBody: PutApiPreferencesLanguageBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesLanguageResponse> => {
-  const res = await fetch(getPutApiPreferencesLanguageUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesLanguageBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesLanguageResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesLanguageResponse;
+  return customInstance<putApiPreferencesLanguageResponse>(
+    getPutApiPreferencesLanguageUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesLanguageBody),
+    },
+  );
 };
 
 /**
@@ -8775,23 +7580,15 @@ export const putApiPreferencesTimezone = async (
   putApiPreferencesTimezoneBody: PutApiPreferencesTimezoneBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesTimezoneResponse> => {
-  const res = await fetch(getPutApiPreferencesTimezoneUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesTimezoneBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesTimezoneResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesTimezoneResponse;
+  return customInstance<putApiPreferencesTimezoneResponse>(
+    getPutApiPreferencesTimezoneUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesTimezoneBody),
+    },
+  );
 };
 
 /**
@@ -8831,23 +7628,15 @@ export const putApiPreferencesDatetimeFormats = async (
   putApiPreferencesDatetimeFormatsBody: PutApiPreferencesDatetimeFormatsBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesDatetimeFormatsResponse> => {
-  const res = await fetch(getPutApiPreferencesDatetimeFormatsUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesDatetimeFormatsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesDatetimeFormatsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesDatetimeFormatsResponse;
+  return customInstance<putApiPreferencesDatetimeFormatsResponse>(
+    getPutApiPreferencesDatetimeFormatsUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesDatetimeFormatsBody),
+    },
+  );
 };
 
 /**
@@ -8887,23 +7676,15 @@ export const putApiPreferencesAccessibility = async (
   putApiPreferencesAccessibilityBody: PutApiPreferencesAccessibilityBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesAccessibilityResponse> => {
-  const res = await fetch(getPutApiPreferencesAccessibilityUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesAccessibilityBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesAccessibilityResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesAccessibilityResponse;
+  return customInstance<putApiPreferencesAccessibilityResponse>(
+    getPutApiPreferencesAccessibilityUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesAccessibilityBody),
+    },
+  );
 };
 
 /**
@@ -8943,23 +7724,15 @@ export const putApiPreferencesCustomSettings = async (
   putApiPreferencesCustomSettingsBody: PutApiPreferencesCustomSettingsBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesCustomSettingsResponse> => {
-  const res = await fetch(getPutApiPreferencesCustomSettingsUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesCustomSettingsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesCustomSettingsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesCustomSettingsResponse;
+  return customInstance<putApiPreferencesCustomSettingsResponse>(
+    getPutApiPreferencesCustomSettingsUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesCustomSettingsBody),
+    },
+  );
 };
 
 /**
@@ -8999,23 +7772,15 @@ export const putApiPreferencesDefaultTenant = async (
   putApiPreferencesDefaultTenantBody: PutApiPreferencesDefaultTenantBody,
   options?: RequestInit,
 ): Promise<putApiPreferencesDefaultTenantResponse> => {
-  const res = await fetch(getPutApiPreferencesDefaultTenantUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiPreferencesDefaultTenantBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiPreferencesDefaultTenantResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiPreferencesDefaultTenantResponse;
+  return customInstance<putApiPreferencesDefaultTenantResponse>(
+    getPutApiPreferencesDefaultTenantUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiPreferencesDefaultTenantBody),
+    },
+  );
 };
 
 /**
@@ -9054,21 +7819,13 @@ export const getGetApiTenantFeaturesTenantIdFeaturesUrl = () => {
 export const getApiTenantFeaturesTenantIdFeatures = async (
   options?: RequestInit,
 ): Promise<getApiTenantFeaturesTenantIdFeaturesResponse> => {
-  const res = await fetch(getGetApiTenantFeaturesTenantIdFeaturesUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantFeaturesTenantIdFeaturesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantFeaturesTenantIdFeaturesResponse;
+  return customInstance<getApiTenantFeaturesTenantIdFeaturesResponse>(
+    getGetApiTenantFeaturesTenantIdFeaturesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -9114,23 +7871,15 @@ export const putApiTenantFeaturesTenantIdFeatures = async (
   putApiTenantFeaturesTenantIdFeaturesBody: PutApiTenantFeaturesTenantIdFeaturesBody,
   options?: RequestInit,
 ): Promise<putApiTenantFeaturesTenantIdFeaturesResponse> => {
-  const res = await fetch(getPutApiTenantFeaturesTenantIdFeaturesUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiTenantFeaturesTenantIdFeaturesBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiTenantFeaturesTenantIdFeaturesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiTenantFeaturesTenantIdFeaturesResponse;
+  return customInstance<putApiTenantFeaturesTenantIdFeaturesResponse>(
+    getPutApiTenantFeaturesTenantIdFeaturesUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiTenantFeaturesTenantIdFeaturesBody),
+    },
+  );
 };
 
 /**
@@ -9169,23 +7918,13 @@ export const getGetApiTenantFeaturesTenantIdFeaturesFeatureKeyUrl = () => {
 export const getApiTenantFeaturesTenantIdFeaturesFeatureKey = async (
   options?: RequestInit,
 ): Promise<getApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse> => {
-  const res = await fetch(
+  return customInstance<getApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse>(
     getGetApiTenantFeaturesTenantIdFeaturesFeatureKeyUrl(),
     {
       ...options,
       method: "GET",
     },
   );
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse["data"] =
-    body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse;
 };
 
 /**
@@ -9231,7 +7970,7 @@ export const putApiTenantFeaturesTenantIdFeaturesFeatureKey = async (
   putApiTenantFeaturesTenantIdFeaturesFeatureKeyBody: PutApiTenantFeaturesTenantIdFeaturesFeatureKeyBody,
   options?: RequestInit,
 ): Promise<putApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse> => {
-  const res = await fetch(
+  return customInstance<putApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse>(
     getPutApiTenantFeaturesTenantIdFeaturesFeatureKeyUrl(),
     {
       ...options,
@@ -9240,16 +7979,6 @@ export const putApiTenantFeaturesTenantIdFeaturesFeatureKey = async (
       body: JSON.stringify(putApiTenantFeaturesTenantIdFeaturesFeatureKeyBody),
     },
   );
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse["data"] =
-    body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse;
 };
 
 /**
@@ -9289,23 +8018,13 @@ export const getDeleteApiTenantFeaturesTenantIdFeaturesFeatureKeyUrl = () => {
 export const deleteApiTenantFeaturesTenantIdFeaturesFeatureKey = async (
   options?: RequestInit,
 ): Promise<deleteApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse> => {
-  const res = await fetch(
+  return customInstance<deleteApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse>(
     getDeleteApiTenantFeaturesTenantIdFeaturesFeatureKeyUrl(),
     {
       ...options,
       method: "DELETE",
     },
   );
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse["data"] =
-    body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiTenantFeaturesTenantIdFeaturesFeatureKeyResponse;
 };
 
 /**
@@ -9343,19 +8062,10 @@ export const getGetApiServicesUrl = () => {
 export const getApiServices = async (
   options?: RequestInit,
 ): Promise<getApiServicesResponse> => {
-  const res = await fetch(getGetApiServicesUrl(), {
+  return customInstance<getApiServicesResponse>(getGetApiServicesUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiServicesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiServicesResponse;
 };
 
 /**
@@ -9400,21 +8110,12 @@ export const postApiServices = async (
   postApiServicesBody: PostApiServicesBody,
   options?: RequestInit,
 ): Promise<postApiServicesResponse> => {
-  const res = await fetch(getPostApiServicesUrl(), {
+  return customInstance<postApiServicesResponse>(getPostApiServicesUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiServicesBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiServicesResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiServicesResponse;
 };
 
 /**
@@ -9453,21 +8154,13 @@ export const getGetApiServicesCategoriesUrl = () => {
 export const getApiServicesCategories = async (
   options?: RequestInit,
 ): Promise<getApiServicesCategoriesResponse> => {
-  const res = await fetch(getGetApiServicesCategoriesUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiServicesCategoriesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiServicesCategoriesResponse;
+  return customInstance<getApiServicesCategoriesResponse>(
+    getGetApiServicesCategoriesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -9506,21 +8199,13 @@ export const getPostApiServicesSeedUrl = () => {
 export const postApiServicesSeed = async (
   options?: RequestInit,
 ): Promise<postApiServicesSeedResponse> => {
-  const res = await fetch(getPostApiServicesSeedUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiServicesSeedResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiServicesSeedResponse;
+  return customInstance<postApiServicesSeedResponse>(
+    getPostApiServicesSeedUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -9564,19 +8249,10 @@ export const getGetApiServicesIdUrl = () => {
 export const getApiServicesId = async (
   options?: RequestInit,
 ): Promise<getApiServicesIdResponse> => {
-  const res = await fetch(getGetApiServicesIdUrl(), {
+  return customInstance<getApiServicesIdResponse>(getGetApiServicesIdUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiServicesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiServicesIdResponse;
 };
 
 /**
@@ -9627,21 +8303,12 @@ export const putApiServicesId = async (
   putApiServicesIdBody: PutApiServicesIdBody,
   options?: RequestInit,
 ): Promise<putApiServicesIdResponse> => {
-  const res = await fetch(getPutApiServicesIdUrl(), {
+  return customInstance<putApiServicesIdResponse>(getPutApiServicesIdUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiServicesIdBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiServicesIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiServicesIdResponse;
 };
 
 /**
@@ -9686,21 +8353,13 @@ export const getDeleteApiServicesIdUrl = () => {
 export const deleteApiServicesId = async (
   options?: RequestInit,
 ): Promise<deleteApiServicesIdResponse> => {
-  const res = await fetch(getDeleteApiServicesIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiServicesIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiServicesIdResponse;
+  return customInstance<deleteApiServicesIdResponse>(
+    getDeleteApiServicesIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -9732,19 +8391,10 @@ export const getGetApiMetricsUrl = () => {
 export const getApiMetrics = async (
   options?: RequestInit,
 ): Promise<getApiMetricsResponse> => {
-  const res = await fetch(getGetApiMetricsUrl(), {
+  return customInstance<getApiMetricsResponse>(getGetApiMetricsUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiMetricsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiMetricsResponse;
 };
 
 /**
@@ -9776,19 +8426,13 @@ export const getGetApiMetricsCacheUrl = () => {
 export const getApiMetricsCache = async (
   options?: RequestInit,
 ): Promise<getApiMetricsCacheResponse> => {
-  const res = await fetch(getGetApiMetricsCacheUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiMetricsCacheResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiMetricsCacheResponse;
+  return customInstance<getApiMetricsCacheResponse>(
+    getGetApiMetricsCacheUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -9826,19 +8470,10 @@ export const getGetApiProjectsUrl = () => {
 export const getApiProjects = async (
   options?: RequestInit,
 ): Promise<getApiProjectsResponse> => {
-  const res = await fetch(getGetApiProjectsUrl(), {
+  return customInstance<getApiProjectsResponse>(getGetApiProjectsUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiProjectsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiProjectsResponse;
 };
 
 /**
@@ -9883,21 +8518,12 @@ export const postApiProjects = async (
   postApiProjectsBody: PostApiProjectsBody,
   options?: RequestInit,
 ): Promise<postApiProjectsResponse> => {
-  const res = await fetch(getPostApiProjectsUrl(), {
+  return customInstance<postApiProjectsResponse>(getPostApiProjectsUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiProjectsBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiProjectsResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiProjectsResponse;
 };
 
 /**
@@ -9936,21 +8562,13 @@ export const getGetApiProjectsFeaturesImagesStatusUrl = () => {
 export const getApiProjectsFeaturesImagesStatus = async (
   options?: RequestInit,
 ): Promise<getApiProjectsFeaturesImagesStatusResponse> => {
-  const res = await fetch(getGetApiProjectsFeaturesImagesStatusUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiProjectsFeaturesImagesStatusResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiProjectsFeaturesImagesStatusResponse;
+  return customInstance<getApiProjectsFeaturesImagesStatusResponse>(
+    getGetApiProjectsFeaturesImagesStatusUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -9989,21 +8607,13 @@ export const getPostApiProjectsFeaturesImagesToggleUrl = () => {
 export const postApiProjectsFeaturesImagesToggle = async (
   options?: RequestInit,
 ): Promise<postApiProjectsFeaturesImagesToggleResponse> => {
-  const res = await fetch(getPostApiProjectsFeaturesImagesToggleUrl(), {
-    ...options,
-    method: "POST",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiProjectsFeaturesImagesToggleResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiProjectsFeaturesImagesToggleResponse;
+  return customInstance<postApiProjectsFeaturesImagesToggleResponse>(
+    getPostApiProjectsFeaturesImagesToggleUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 /**
@@ -10047,19 +8657,10 @@ export const getGetApiProjectsIdUrl = () => {
 export const getApiProjectsId = async (
   options?: RequestInit,
 ): Promise<getApiProjectsIdResponse> => {
-  const res = await fetch(getGetApiProjectsIdUrl(), {
+  return customInstance<getApiProjectsIdResponse>(getGetApiProjectsIdUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiProjectsIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiProjectsIdResponse;
 };
 
 /**
@@ -10110,21 +8711,12 @@ export const putApiProjectsId = async (
   putApiProjectsIdBody: PutApiProjectsIdBody,
   options?: RequestInit,
 ): Promise<putApiProjectsIdResponse> => {
-  const res = await fetch(getPutApiProjectsIdUrl(), {
+  return customInstance<putApiProjectsIdResponse>(getPutApiProjectsIdUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiProjectsIdBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiProjectsIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiProjectsIdResponse;
 };
 
 /**
@@ -10169,21 +8761,13 @@ export const getDeleteApiProjectsIdUrl = () => {
 export const deleteApiProjectsId = async (
   options?: RequestInit,
 ): Promise<deleteApiProjectsIdResponse> => {
-  const res = await fetch(getDeleteApiProjectsIdUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiProjectsIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiProjectsIdResponse;
+  return customInstance<deleteApiProjectsIdResponse>(
+    getDeleteApiProjectsIdUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
 };
 
 /**
@@ -10228,21 +8812,13 @@ export const getGetApiProjectsIdServicesUrl = () => {
 export const getApiProjectsIdServices = async (
   options?: RequestInit,
 ): Promise<getApiProjectsIdServicesResponse> => {
-  const res = await fetch(getGetApiProjectsIdServicesUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiProjectsIdServicesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiProjectsIdServicesResponse;
+  return customInstance<getApiProjectsIdServicesResponse>(
+    getGetApiProjectsIdServicesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -10293,19 +8869,10 @@ export const getApiUsers = async (
   params: GetApiUsersParams,
   options?: RequestInit,
 ): Promise<getApiUsersResponse> => {
-  const res = await fetch(getGetApiUsersUrl(params), {
+  return customInstance<getApiUsersResponse>(getGetApiUsersUrl(params), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersResponse;
 };
 
 /**
@@ -10356,21 +8923,12 @@ export const postApiUsers = async (
   postApiUsersBody: PostApiUsersBody,
   options?: RequestInit,
 ): Promise<postApiUsersResponse> => {
-  const res = await fetch(getPostApiUsersUrl(), {
+  return customInstance<postApiUsersResponse>(getPostApiUsersUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiUsersBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiUsersResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiUsersResponse;
 };
 
 /**
@@ -10415,19 +8973,10 @@ export const getApiUsersId = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiUsersIdResponse> => {
-  const res = await fetch(getGetApiUsersIdUrl(id), {
+  return customInstance<getApiUsersIdResponse>(getGetApiUsersIdUrl(id), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersIdResponse;
 };
 
 /**
@@ -10485,21 +9034,12 @@ export const putApiUsersId = async (
   putApiUsersIdBody: PutApiUsersIdBody,
   options?: RequestInit,
 ): Promise<putApiUsersIdResponse> => {
-  const res = await fetch(getPutApiUsersIdUrl(id), {
+  return customInstance<putApiUsersIdResponse>(getPutApiUsersIdUrl(id), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiUsersIdBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiUsersIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiUsersIdResponse;
 };
 
 /**
@@ -10544,19 +9084,10 @@ export const deleteApiUsersId = async (
   id: string,
   options?: RequestInit,
 ): Promise<deleteApiUsersIdResponse> => {
-  const res = await fetch(getDeleteApiUsersIdUrl(id), {
+  return customInstance<deleteApiUsersIdResponse>(getDeleteApiUsersIdUrl(id), {
     ...options,
     method: "DELETE",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiUsersIdResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiUsersIdResponse;
 };
 
 /**
@@ -10601,21 +9132,12 @@ export const postApiUsersBulk = async (
   postApiUsersBulkBody: PostApiUsersBulkBody,
   options?: RequestInit,
 ): Promise<postApiUsersBulkResponse> => {
-  const res = await fetch(getPostApiUsersBulkUrl(), {
+  return customInstance<postApiUsersBulkResponse>(getPostApiUsersBulkUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(postApiUsersBulkBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiUsersBulkResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiUsersBulkResponse;
 };
 
 /**
@@ -10660,21 +9182,12 @@ export const putApiUsersBulk = async (
   putApiUsersBulkBody: PutApiUsersBulkBody,
   options?: RequestInit,
 ): Promise<putApiUsersBulkResponse> => {
-  const res = await fetch(getPutApiUsersBulkUrl(), {
+  return customInstance<putApiUsersBulkResponse>(getPutApiUsersBulkUrl(), {
     ...options,
     method: "PUT",
     headers: { "Content-Type": "application/json", ...options?.headers },
     body: JSON.stringify(putApiUsersBulkBody),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiUsersBulkResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiUsersBulkResponse;
 };
 
 /**
@@ -10719,21 +9232,15 @@ export const deleteApiUsersBulk = async (
   deleteApiUsersBulkBody: DeleteApiUsersBulkBody,
   options?: RequestInit,
 ): Promise<deleteApiUsersBulkResponse> => {
-  const res = await fetch(getDeleteApiUsersBulkUrl(), {
-    ...options,
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(deleteApiUsersBulkBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiUsersBulkResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiUsersBulkResponse;
+  return customInstance<deleteApiUsersBulkResponse>(
+    getDeleteApiUsersBulkUrl(),
+    {
+      ...options,
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(deleteApiUsersBulkBody),
+    },
+  );
 };
 
 /**
@@ -10765,19 +9272,10 @@ export const getGetApiUsersMeUrl = () => {
 export const getApiUsersMe = async (
   options?: RequestInit,
 ): Promise<getApiUsersMeResponse> => {
-  const res = await fetch(getGetApiUsersMeUrl(), {
+  return customInstance<getApiUsersMeResponse>(getGetApiUsersMeUrl(), {
     ...options,
     method: "GET",
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersMeResponse["data"] = body ? JSON.parse(body) : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersMeResponse;
 };
 
 /**
@@ -10830,23 +9328,15 @@ export const postApiUsersIdRoles = async (
   postApiUsersIdRolesBody: PostApiUsersIdRolesBody,
   options?: RequestInit,
 ): Promise<postApiUsersIdRolesResponse> => {
-  const res = await fetch(getPostApiUsersIdRolesUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiUsersIdRolesBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiUsersIdRolesResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiUsersIdRolesResponse;
+  return customInstance<postApiUsersIdRolesResponse>(
+    getPostApiUsersIdRolesUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiUsersIdRolesBody),
+    },
+  );
 };
 
 /**
@@ -10893,23 +9383,15 @@ export const postApiUsersIdPermissionsCheck = async (
   postApiUsersIdPermissionsCheckBody: PostApiUsersIdPermissionsCheckBody,
   options?: RequestInit,
 ): Promise<postApiUsersIdPermissionsCheckResponse> => {
-  const res = await fetch(getPostApiUsersIdPermissionsCheckUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiUsersIdPermissionsCheckBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiUsersIdPermissionsCheckResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiUsersIdPermissionsCheckResponse;
+  return customInstance<postApiUsersIdPermissionsCheckResponse>(
+    getPostApiUsersIdPermissionsCheckUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiUsersIdPermissionsCheckBody),
+    },
+  );
 };
 
 /**
@@ -10955,21 +9437,13 @@ export const getApiUsersByRoleRoleId = async (
   roleId: string,
   options?: RequestInit,
 ): Promise<getApiUsersByRoleRoleIdResponse> => {
-  const res = await fetch(getGetApiUsersByRoleRoleIdUrl(roleId), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersByRoleRoleIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersByRoleRoleIdResponse;
+  return customInstance<getApiUsersByRoleRoleIdResponse>(
+    getGetApiUsersByRoleRoleIdUrl(roleId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -11008,21 +9482,13 @@ export const getGetApiUsersAnalyticsUrl = () => {
 export const getApiUsersAnalytics = async (
   options?: RequestInit,
 ): Promise<getApiUsersAnalyticsResponse> => {
-  const res = await fetch(getGetApiUsersAnalyticsUrl(), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersAnalyticsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersAnalyticsResponse;
+  return customInstance<getApiUsersAnalyticsResponse>(
+    getGetApiUsersAnalyticsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -11076,21 +9542,13 @@ export const getApiUsersActivity = async (
   params: GetApiUsersActivityParams,
   options?: RequestInit,
 ): Promise<getApiUsersActivityResponse> => {
-  const res = await fetch(getGetApiUsersActivityUrl(params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersActivityResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersActivityResponse;
+  return customInstance<getApiUsersActivityResponse>(
+    getGetApiUsersActivityUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -11136,23 +9594,15 @@ export const putApiUsersBulkStatus = async (
   putApiUsersBulkStatusBody: PutApiUsersBulkStatusBody,
   options?: RequestInit,
 ): Promise<putApiUsersBulkStatusResponse> => {
-  const res = await fetch(getPutApiUsersBulkStatusUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiUsersBulkStatusBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiUsersBulkStatusResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiUsersBulkStatusResponse;
+  return customInstance<putApiUsersBulkStatusResponse>(
+    getPutApiUsersBulkStatusUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiUsersBulkStatusBody),
+    },
+  );
 };
 
 /**
@@ -11199,23 +9649,15 @@ export const postApiUsersIdTenants = async (
   postApiUsersIdTenantsBody: PostApiUsersIdTenantsBody,
   options?: RequestInit,
 ): Promise<postApiUsersIdTenantsResponse> => {
-  const res = await fetch(getPostApiUsersIdTenantsUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(postApiUsersIdTenantsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: postApiUsersIdTenantsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as postApiUsersIdTenantsResponse;
+  return customInstance<postApiUsersIdTenantsResponse>(
+    getPostApiUsersIdTenantsUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(postApiUsersIdTenantsBody),
+    },
+  );
 };
 
 /**
@@ -11262,23 +9704,15 @@ export const deleteApiUsersIdTenants = async (
   deleteApiUsersIdTenantsBody: DeleteApiUsersIdTenantsBody,
   options?: RequestInit,
 ): Promise<deleteApiUsersIdTenantsResponse> => {
-  const res = await fetch(getDeleteApiUsersIdTenantsUrl(id), {
-    ...options,
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(deleteApiUsersIdTenantsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: deleteApiUsersIdTenantsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as deleteApiUsersIdTenantsResponse;
+  return customInstance<deleteApiUsersIdTenantsResponse>(
+    getDeleteApiUsersIdTenantsUrl(id),
+    {
+      ...options,
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(deleteApiUsersIdTenantsBody),
+    },
+  );
 };
 
 /**
@@ -11324,21 +9758,13 @@ export const getApiUsersIdTenants = async (
   id: string,
   options?: RequestInit,
 ): Promise<getApiUsersIdTenantsResponse> => {
-  const res = await fetch(getGetApiUsersIdTenantsUrl(id), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersIdTenantsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersIdTenantsResponse;
+  return customInstance<getApiUsersIdTenantsResponse>(
+    getGetApiUsersIdTenantsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -11385,23 +9811,15 @@ export const putApiUsersIdTenantsPrimary = async (
   putApiUsersIdTenantsPrimaryBody: PutApiUsersIdTenantsPrimaryBody,
   options?: RequestInit,
 ): Promise<putApiUsersIdTenantsPrimaryResponse> => {
-  const res = await fetch(getPutApiUsersIdTenantsPrimaryUrl(id), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiUsersIdTenantsPrimaryBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiUsersIdTenantsPrimaryResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiUsersIdTenantsPrimaryResponse;
+  return customInstance<putApiUsersIdTenantsPrimaryResponse>(
+    getPutApiUsersIdTenantsPrimaryUrl(id),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiUsersIdTenantsPrimaryBody),
+    },
+  );
 };
 
 /**
@@ -11463,21 +9881,13 @@ export const getApiUsersByTenantTenantId = async (
   params: GetApiUsersByTenantTenantIdParams,
   options?: RequestInit,
 ): Promise<getApiUsersByTenantTenantIdResponse> => {
-  const res = await fetch(getGetApiUsersByTenantTenantIdUrl(tenantId, params), {
-    ...options,
-    method: "GET",
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: getApiUsersByTenantTenantIdResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getApiUsersByTenantTenantIdResponse;
+  return customInstance<getApiUsersByTenantTenantIdResponse>(
+    getGetApiUsersByTenantTenantIdUrl(tenantId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 /**
@@ -11524,21 +9934,13 @@ export const putApiUsersIdTenantsSettings = async (
   putApiUsersIdTenantsSettingsBody: PutApiUsersIdTenantsSettingsBody,
   options?: RequestInit,
 ): Promise<putApiUsersIdTenantsSettingsResponse> => {
-  const res = await fetch(getPutApiUsersIdTenantsSettingsUrl(id), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(putApiUsersIdTenantsSettingsBody),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-  const data: putApiUsersIdTenantsSettingsResponse["data"] = body
-    ? JSON.parse(body)
-    : {};
-
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as putApiUsersIdTenantsSettingsResponse;
+  return customInstance<putApiUsersIdTenantsSettingsResponse>(
+    getPutApiUsersIdTenantsSettingsUrl(id),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(putApiUsersIdTenantsSettingsBody),
+    },
+  );
 };

@@ -32,174 +32,240 @@ interface ApiError {
   code?: string;
 }
 
-// API Configuration is handled by the generated client
+interface AuthState {
+  isAuthenticated: boolean;
+  user: GetApiUsersMe200User | null;
+  token: string | null;
+  loading: boolean;
+}
 
-// Helper to get auth headers
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('auth_token');
-  const tenantId = localStorage.getItem('tenant_id');
-  
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  };
-  
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  
-  if (tenantId) {
-    headers['X-Tenant-ID'] = tenantId;
-  }
-  
-  return headers;
+interface TenantState {
+  tenantId: string | null;
+  tenant: any | null;
 }
 
 // Helper to handle API errors
-function handleApiError(error: unknown): ApiError {
-  const err = error as any;
-  if (err.response) {
+function handleApiError(error: any): ApiError {
+  if (error?.response?.data?.message) {
     return {
-      message: err.response.data?.message || err.response.data?.error || 'An error occurred',
-      status: err.response.status,
-      code: err.response.data?.code
+      message: error.response.data.message,
+      status: error.response.status,
+      code: error.response.data.code,
+    };
+  }
+  
+  if (error?.message) {
+    return {
+      message: error.message,
+      status: error.status,
     };
   }
   
   return {
-    message: err.message || 'Network error occurred',
-    status: 0
+    message: 'An unexpected error occurred',
+    status: 500,
   };
 }
 
-// Auth hook
+// Authentication hook
 export function useAuth() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<GetApiUsersMe200User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authState, setAuthState] = useState<AuthState>({
+    isAuthenticated: false,
+    user: null,
+    token: null,
+    loading: true,
+  });
 
-  const fetchCurrentUser = useCallback(async () => {
-    try {
-      const response = await getApiUsersMe({
-        headers: getAuthHeaders()
-      });
-      
-      if (response.status === 200) {
-        setUser(response.data.user);
-        setIsAuthenticated(true);
+  // Initialize auth state on mount
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    const userStr = localStorage.getItem('user');
+    
+    if (token && userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        setAuthState({
+          isAuthenticated: true,
+          user,
+          token,
+          loading: false,
+        });
+      } catch (error) {
+        // Clear invalid data
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('user');
+        setAuthState({
+          isAuthenticated: false,
+          user: null,
+          token: null,
+          loading: false,
+        });
       }
-    } catch (error) {
-      console.error('Failed to fetch current user:', error);
-      logout();
-    } finally {
-      setLoading(false);
+    } else {
+      setAuthState({
+        isAuthenticated: false,
+        user: null,
+        token: null,
+        loading: false,
+      });
     }
   }, []);
 
-  useEffect(() => {
-    // Check if user is authenticated on mount
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      setIsAuthenticated(true);
-      // Fetch current user data
-      fetchCurrentUser();
-    } else {
-      setLoading(false);
-    }
-  }, [fetchCurrentUser]);
-
   const login = useCallback(async (email: string, password: string) => {
     try {
-      const response = await postApiAuthLogin({
-        email,
-        password
-      } as PostApiAuthLoginBody);
+      const response = await postApiAuthLogin({ email, password });
       
-      if (response.status === 200 && response.data.accessToken) {
-        localStorage.setItem('auth_token', response.data.accessToken);
+      if (response.status === 200 && response.data.success && response.data.accessToken) {
+        const token = response.data.accessToken;
+        
+        // Store token
+        localStorage.setItem('auth_token', token);
         if (response.data.refreshToken) {
           localStorage.setItem('refresh_token', response.data.refreshToken);
         }
-        setIsAuthenticated(true);
-        await fetchCurrentUser();
+        
+                 // Fetch user data
+         try {
+           const userResponse = await getApiUsersMe();
+           if (userResponse.status === 200) {
+             const user = userResponse.data.user;
+             localStorage.setItem('user', JSON.stringify(user));
+             
+             setAuthState({
+               isAuthenticated: true,
+               user,
+               token,
+               loading: false,
+             });
+             
+             return { success: true };
+           }
+         } catch (userError) {
+           console.warn('Failed to fetch user data:', userError);
+         }
+        
+        // If user fetch fails, still consider login successful
+        setAuthState({
+          isAuthenticated: true,
+          user: null,
+          token,
+          loading: false,
+        });
+        
         return { success: true };
-      }
-      
-      return { success: false, error: 'Invalid credentials' };
+             } else {
+         // Handle error responses
+         if (response.status === 401 || response.status === 500) {
+           const errorData = response.data as any;
+           return { 
+             success: false, 
+             error: errorData.error?.message || 'Login failed' 
+           };
+         }
+         return { 
+           success: false, 
+           error: 'Login failed' 
+         };
+       }
     } catch (error) {
-      const apiError = handleApiError(error);
-      return { success: false, error: apiError.message };
+      console.error('Login error:', error);
+      return { 
+        success: false, 
+        error: handleApiError(error).message 
+      };
     }
-  }, [fetchCurrentUser]);
+  }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('refresh_token');
+    localStorage.removeItem('user');
     localStorage.removeItem('tenant_id');
-    setIsAuthenticated(false);
-    setUser(null);
+    
+    setAuthState({
+      isAuthenticated: false,
+      user: null,
+      token: null,
+      loading: false,
+    });
+  }, []);
+
+  const updateUser = useCallback((user: GetApiUsersMe200User) => {
+    localStorage.setItem('user', JSON.stringify(user));
+    setAuthState(prev => ({
+      ...prev,
+      user,
+    }));
   }, []);
 
   return {
-    isAuthenticated,
-    user,
-    loading,
+    ...authState,
     login,
     logout,
-    refetch: fetchCurrentUser
+    updateUser,
   };
 }
 
 // Tenant hook
 export function useTenant() {
-  const [tenantId, setTenantIdState] = useState<string | null>(null);
-  const [currentTenant, setCurrentTenant] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
+  const [tenantState, setTenantState] = useState<TenantState>({
+    tenantId: null,
+    tenant: null,
+  });
 
+  // Initialize tenant state on mount
   useEffect(() => {
-    // Load tenant ID from localStorage on mount
-    const savedTenantId = localStorage.getItem('tenant_id');
-    if (savedTenantId) {
-      setTenantIdState(savedTenantId);
-      fetchCurrentTenant();
+    const tenantId = localStorage.getItem('tenant_id');
+    const tenantStr = localStorage.getItem('tenant');
+    
+    if (tenantId) {
+      try {
+        const tenant = tenantStr ? JSON.parse(tenantStr) : null;
+        setTenantState({
+          tenantId,
+          tenant,
+        });
+      } catch (error) {
+        localStorage.removeItem('tenant_id');
+        localStorage.removeItem('tenant');
+        setTenantState({
+          tenantId: null,
+          tenant: null,
+        });
+      }
     }
   }, []);
 
-  const fetchCurrentTenant = async () => {
-    try {
-      setLoading(true);
-      const response = await getApiTenantsCurrent({
-        headers: getAuthHeaders()
-      });
-      
-      if (response.status === 200) {
-        setCurrentTenant(response.data.data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch current tenant:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const setTenantId = useCallback((id: string) => {
-    localStorage.setItem('tenant_id', id);
-    setTenantIdState(id);
-    fetchCurrentTenant();
+  const setTenantId = useCallback((tenantId: string) => {
+    localStorage.setItem('tenant_id', tenantId);
+    setTenantState(prev => ({
+      ...prev,
+      tenantId,
+    }));
   }, []);
 
   const clearTenant = useCallback(() => {
     localStorage.removeItem('tenant_id');
-    setTenantIdState(null);
-    setCurrentTenant(null);
+    localStorage.removeItem('tenant');
+    setTenantState({
+      tenantId: null,
+      tenant: null,
+    });
+  }, []);
+
+  const updateTenant = useCallback((tenant: any) => {
+    localStorage.setItem('tenant', JSON.stringify(tenant));
+    setTenantState(prev => ({
+      ...prev,
+      tenant,
+    }));
   }, []);
 
   return {
-    tenantId,
-    currentTenant,
-    loading,
+    ...tenantState,
     setTenantId,
     clearTenant,
-    refetch: fetchCurrentTenant
+    updateTenant,
   };
 }
 
@@ -237,18 +303,18 @@ export function useApi<T>(
   };
 }
 
-// Mutation hook
-export function useMutation<T, P>(
-  apiCall: (params: P) => Promise<T>
+// Mutation hook for POST/PUT/DELETE operations
+export function useMutation<TData, TVariables = void>(
+  mutationFn: (variables: TVariables) => Promise<TData>
 ) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
-  const mutate = useCallback(async (params: P) => {
+  const mutate = useCallback(async (variables: TVariables): Promise<TData> => {
     try {
       setLoading(true);
       setError(null);
-      const result = await apiCall(params);
+      const result = await mutationFn(variables);
       return result;
     } catch (err) {
       const apiError = handleApiError(err);
@@ -257,345 +323,172 @@ export function useMutation<T, P>(
     } finally {
       setLoading(false);
     }
-  }, [apiCall]);
+  }, [mutationFn]);
+
+  const reset = useCallback(() => {
+    setError(null);
+    setLoading(false);
+  }, []);
 
   return {
     mutate,
     loading,
-    error
+    error,
+    reset,
   };
 }
 
-// Specific API hooks for common operations
-export function useUsers(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  active?: boolean;
-  roles?: string;
-  sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
-}) {
-  return useApi(() => getApiUsers({
-    page: params?.page || 1,
-    limit: params?.limit || 20,
-    q: params?.search,
-    roles: params?.roles,
-    sortBy: params?.sortBy || 'createdAt',
-    sortOrder: params?.sortOrder || 'desc'
-  }, {
-    headers: getAuthHeaders()
-  }), [params]);
+// Specific hooks for common operations
+export function useUsers(params?: any) {
+  return useApi(() => getApiUsers(params), [params]);
 }
 
-export function useTenants(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  active?: boolean;
-}) {
-  return useApi(() => getApiTenants({
-    headers: getAuthHeaders()
-  }), [params]);
+export function useProjects(params?: any) {
+  return useApi(() => getApiProjects(params), [params]);
 }
 
-export function useProjects(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  status?: string;
-}) {
-  return useApi(() => getApiProjects({
-    headers: getAuthHeaders()
-  }), [params]);
+export function useServices(params?: any) {
+  return useApi(() => getApiServices(params), [params]);
 }
 
-export function useServices(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  status?: string;
-}) {
-  return useApi(() => getApiServices({
-    headers: getAuthHeaders()
-  }), [params]);
+export function useRoles(params?: any) {
+  return useApi(() => getApiRoles(params), [params]);
 }
 
-export function useRoles() {
-  return useApi(() => getApiRoles({
-    headers: getAuthHeaders()
-  }), []);
+export function useTenants(params?: any) {
+  return useApi(() => getApiTenants(params), [params]);
 }
 
-export function useUserAnalytics() {
-  return useApi(() => getApiUsersAnalytics({
-    headers: getAuthHeaders()
-  }), []);
+export function useNotifications(params?: any) {
+  return useApi(() => getApiNotifications(params), [params]);
 }
 
-// Mutation hooks for common operations
+export function useSystemMetrics() {
+  return useApi(() => getApiSystemMetrics(), []);
+}
+
+export function useHealth() {
+  return useApi(() => getApiHealth(), []);
+}
+
+// Additional hooks for mutations
+export function useRegister() {
+  return useMutation((data: PostApiAuthRegisterBody) => postApiAuthRegister(data));
+}
+
 export function useCreateUser() {
-  return useMutation((userData: PostApiUsersBody) => 
-    postApiUsers(userData, {
-      headers: getAuthHeaders()
-    })
-  );
+  return useMutation((data: PostApiUsersBody) => postApiUsers(data));
 }
 
 export function useUpdateUser() {
-  return useMutation(({ id, ...userData }: { id: string } & Partial<PostApiUsersBody>) => 
-    // Mock response for update user
-    Promise.resolve({
-      status: 200,
-      data: {
-        id,
-        ...userData,
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual update function from generated client
+    throw new Error('Update user function not implemented');
+  });
 }
 
 export function useDeleteUser() {
-  return useMutation(({ id }: { id: string }) => 
-    // Mock response for delete user
-    Promise.resolve({
-      status: 200,
-      data: { message: 'User deleted successfully' }
-    })
-  );
+  return useMutation((userId: string) => {
+    // This would need the actual delete function from generated client
+    throw new Error('Delete user function not implemented');
+  });
 }
 
-// Project mutation hooks
 export function useCreateProject() {
-  return useMutation((projectData: any) => 
-    // Mock response for create project
-    Promise.resolve({
-      status: 200,
-      data: {
-        id: Date.now().toString(),
-        ...projectData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual create project function from generated client
+    throw new Error('Create project function not implemented');
+  });
 }
 
 export function useUpdateProject() {
-  return useMutation(({ id, ...projectData }: { id: string } & any) => 
-    // Mock response for update project
-    Promise.resolve({
-      status: 200,
-      data: {
-        id,
-        ...projectData,
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual update project function from generated client
+    throw new Error('Update project function not implemented');
+  });
 }
 
 export function useDeleteProject() {
-  return useMutation(({ id }: { id: string }) => 
-    // Mock response for delete project
-    Promise.resolve({
-      status: 200,
-      data: { message: 'Project deleted successfully' }
-    })
-  );
+  return useMutation((projectId: string) => {
+    // This would need the actual delete project function from generated client
+    throw new Error('Delete project function not implemented');
+  });
 }
 
-// Service mutation hooks
 export function useCreateService() {
-  return useMutation((serviceData: any) => 
-    // Mock response for create service
-    Promise.resolve({
-      status: 200,
-      data: {
-        id: Date.now().toString(),
-        ...serviceData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual create service function from generated client
+    throw new Error('Create service function not implemented');
+  });
 }
 
 export function useUpdateService() {
-  return useMutation(({ id, ...serviceData }: { id: string } & any) => 
-    // Mock response for update service
-    Promise.resolve({
-      status: 200,
-      data: {
-        id,
-        ...serviceData,
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual update service function from generated client
+    throw new Error('Update service function not implemented');
+  });
 }
 
 export function useDeleteService() {
-  return useMutation(({ id }: { id: string }) => 
-    // Mock response for delete service
-    Promise.resolve({
-      status: 200,
-      data: { message: 'Service deleted successfully' }
-    })
-  );
+  return useMutation((serviceId: string) => {
+    // This would need the actual delete service function from generated client
+    throw new Error('Delete service function not implemented');
+  });
 }
 
-// Tenant mutation hooks
 export function useCreateTenant() {
-  return useMutation((tenantData: any) => 
-    // Mock response for create tenant
-    Promise.resolve({
-      status: 200,
-      data: {
-        id: Date.now().toString(),
-        ...tenantData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual create tenant function from generated client
+    throw new Error('Create tenant function not implemented');
+  });
 }
 
 export function useUpdateTenant() {
-  return useMutation(({ id, ...tenantData }: { id: string } & any) => 
-    // Mock response for update tenant
-    Promise.resolve({
-      status: 200,
-      data: {
-        id,
-        ...tenantData,
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual update tenant function from generated client
+    throw new Error('Update tenant function not implemented');
+  });
 }
 
 export function useDeleteTenant() {
-  return useMutation(({ id }: { id: string }) => 
-    // Mock response for delete tenant
-    Promise.resolve({
-      status: 200,
-      data: { message: 'Tenant deleted successfully' }
-    })
-  );
-}
-
-// Notification hooks
-export function useNotifications(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  type?: string;
-  status?: string;
-}) {
-  return useApi(() => getApiNotifications(undefined, {
-    headers: getAuthHeaders()
-  }), [params]);
+  return useMutation((tenantId: string) => {
+    // This would need the actual delete tenant function from generated client
+    throw new Error('Delete tenant function not implemented');
+  });
 }
 
 export function useCreateNotification() {
-  return useMutation((notificationData: any) => 
-    // Mock response for create notification
-    Promise.resolve({
-      status: 200,
-      data: {
-        id: Date.now().toString(),
-        ...notificationData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual create notification function from generated client
+    throw new Error('Create notification function not implemented');
+  });
 }
 
 export function useUpdateNotification() {
-  return useMutation(({ id, ...notificationData }: { id: string } & any) => 
-    // Mock response for update notification
-    Promise.resolve({
-      status: 200,
-      data: {
-        id,
-        ...notificationData,
-        updatedAt: new Date().toISOString()
-      }
-    })
-  );
+  return useMutation((data: any) => {
+    // This would need the actual update notification function from generated client
+    throw new Error('Update notification function not implemented');
+  });
 }
 
 export function useDeleteNotification() {
-  return useMutation(({ id }: { id: string }) => 
-    // Mock response for delete notification
-    Promise.resolve({
-      status: 200,
-      data: { message: 'Notification deleted successfully' }
-    })
-  );
+  return useMutation((notificationId: string) => {
+    // This would need the actual delete notification function from generated client
+    throw new Error('Delete notification function not implemented');
+  });
 }
 
-// System metrics hooks
-export function useSystemMetrics() {
-  return useApi(() => getApiSystemMetrics({
-    headers: getAuthHeaders()
-  }), []);
+export function useUserAnalytics() {
+  return useApi(() => getApiUsersAnalytics(), []);
 }
 
 export function useHealthCheck() {
-  return useApi(() => getApiHealth({
-    headers: getAuthHeaders()
-  }), []);
+  return useApi(() => getApiHealth(), []);
 }
 
 export function useObservabilityMetrics() {
-  return useApi(() => getApiSystemMetrics({
-    headers: getAuthHeaders()
-  }), []);
-}
-
-// Registration hook
-export function useRegister() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  const register = useCallback(async (userData: {
-    name: string;
-    email: string;
-    password: string;
-    tenantName: string;
-  }) => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const response = await postApiAuthRegister({
-        name: userData.name,
-        email: userData.email,
-        password: userData.password,
-        tenantName: userData.tenantName
-      } as PostApiAuthRegisterBody);
-      
-      if (response.status === 200) {
-        return { success: true };
-      }
-      
-      return { success: false, error: 'Registration failed' };
-    } catch (err) {
-      const apiError = handleApiError(err);
-      setError(apiError);
-      return { success: false, error: apiError.message };
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return {
-    register,
-    loading,
-    error
-  };
+  return useMutation((data: any) => {
+    // This would need the actual observability metrics function from generated client
+    throw new Error('Observability metrics function not implemented');
+  });
 } 

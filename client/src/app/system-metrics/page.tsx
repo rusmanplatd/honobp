@@ -59,7 +59,7 @@ export default function SystemMetricsPage() {
 
   const { data: metricsData, loading: metricsLoading, error: metricsError, refetch: refetchMetrics } = useSystemMetrics();
   const { data: healthData, loading: healthLoading, error: healthError, refetch: refetchHealth } = useHealthCheck();
-  const { data: observabilityData, loading: observabilityLoading, error: observabilityError, refetch: refetchObservability } = useObservabilityMetrics();
+  const { mutate: fetchObservabilityMetrics, loading: observabilityLoading, error: observabilityError } = useObservabilityMetrics();
 
   // Auto-refresh functionality
   useEffect(() => {
@@ -68,17 +68,17 @@ export default function SystemMetricsPage() {
     const interval = setInterval(() => {
       refetchMetrics();
       refetchHealth();
-      refetchObservability();
+      // fetchObservabilityMetrics(); // Would need to implement proper data fetching
       setLastRefresh(new Date());
     }, refreshInterval);
 
     return () => clearInterval(interval);
-  }, [isAutoRefresh, refreshInterval, refetchMetrics, refetchHealth, refetchObservability]);
+  }, [isAutoRefresh, refreshInterval, refetchMetrics, refetchHealth]);
 
   const handleManualRefresh = () => {
     refetchMetrics();
     refetchHealth();
-    refetchObservability();
+    // fetchObservabilityMetrics(); // Would need to implement proper data fetching
     setLastRefresh(new Date());
   };
 

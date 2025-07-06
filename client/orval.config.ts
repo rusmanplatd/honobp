@@ -11,6 +11,12 @@ export default defineConfig({
       mode: 'split',
       clean: true,
       prettier: true,
+      override: {
+        mutator: {
+          path: './src/lib/utils/api-mutator.ts',
+          name: 'customInstance',
+        },
+      },
     },
     hooks: {
       afterAllFilesWrite: 'prettier --write',

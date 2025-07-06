@@ -178,7 +178,7 @@ export default function NotificationsPage() {
 
   const handleDeleteNotification = async (notificationId: string) => {
     try {
-      await deleteNotification({ id: notificationId });
+      await deleteNotification(notificationId);
       toast.success('Notification deleted successfully');
       refetch();
     } catch (error) {

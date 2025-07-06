@@ -22,7 +22,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
-  const { register, loading } = useRegister();
+  const { mutate: register, loading } = useRegister();
   const router = useRouter();
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,14 +51,13 @@ export default function RegisterPage() {
         name: formData.name,
         email: formData.email,
         password: formData.password,
-        tenantName: formData.tenantName,
       });
 
-      if (result.success) {
+      if (result.status === 200) {
         // Registration successful, redirect to login
         router.push('/login?message=Registration successful. Please log in.');
       } else {
-        setError(result.error || 'Registration failed. Please try again.');
+        setError('Registration failed. Please try again.');
       }
     } catch (err: unknown) {
       console.error('Registration error:', err);
